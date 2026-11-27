@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DRAFT_BADGE } from "@/components/badges";
@@ -50,9 +51,7 @@ export default function StudentHome() {
           Return to parent
         </button>
       </header>
-      <p className="note">
-        Voice lessons are not available yet. This is a read-only preview of your Class {home.grade} material.
-      </p>
+      <p className="note">Class {home.grade}. Pick a lesson, or take a chapter test. Below each chapter you can also preview the material.</p>
       <div className="row-actions" role="group" aria-label="Language">
         {home.supported_locales.map((l) => (
           <button key={l} type="button" aria-pressed={l === locale} className={l === locale ? "" : "secondary"} onClick={() => setLocale(l)}>
@@ -68,6 +67,23 @@ export default function StudentHome() {
             <h2>
               {ch.textbook_title}: Chapter {ch.number}, {ch.title}
             </h2>
+            <ul className="lesson-links">
+              {ch.objectives.map((o) => (
+                <li key={o.id}>
+                  <Link className="button big" href={`/student/lesson/${encodeURIComponent(`${o.id}.lesson`)}`}>
+                    Learn: {o.titles[locale] ?? o.titles["en-IN"]}
+                  </Link>
+                </li>
+              ))}
+              {ch.objectives.length > 0 && (
+                <li>
+                  <Link className="button big secondary" href={`/student/lesson/${encodeURIComponent(`${ch.objectives[ch.objectives.length - 1].id}.lesson`)}?test=1`}>
+                    Chapter test
+                  </Link>
+                </li>
+              )}
+            </ul>
+            <p className="kind">Preview material</p>
             <div className="row-actions">
               {ch.objectives.map((o) => (
                 <button key={o.id} type="button" className={o.id === objective ? "" : "secondary"} onClick={() => setObjective(o.id)}>
