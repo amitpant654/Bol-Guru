@@ -225,6 +225,9 @@ class ContentItem(Base):
 
 
 class ContentVariant(Base):
+    """`search` (generated tsvector) and `embedding` (vector) exist in the table (migration 0006)
+    but are read only through app/tutor/retrieval.py's SQL, so they are not mapped here."""
+
     __tablename__ = "content_variants"
     item_id: Mapped[str] = mapped_column(
         ForeignKey("content_items.id", ondelete="CASCADE"), primary_key=True
@@ -237,6 +240,7 @@ class ContentVariant(Base):
     reviewed_by: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     review_note: Mapped[str | None] = mapped_column(Text)
+    embedding_model: Mapped[str | None] = mapped_column(String(64))
 
 
 class LanguagePack(Base):
@@ -341,3 +345,20 @@ class RevisionItem(Base):
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = _created()
+
+
+class DoubtGap(Base):
+    """A child's question that no served content answered (ADR-0008): the authoring backlog.
+    Holds the child's words (synthetic profiles only); deleted with the child (SAFE-03)."""
+
+    __tablename__ = "doubt_gaps"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"))
+    session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("lesson_sessions.id", ondelete="SET NULL")
+    )
+    subject: Mapped[str | None] = mapped_column(String(16))
+    locale: Mapped[str] = mapped_column(String(16))
+    question_text: Mapped[str] = mapped_column(Text)
+    best_score: Mapped[float | None] = mapped_column(Float)
+    created_at: Mapped[datetime] = _created()
