@@ -1,6 +1,6 @@
 {"send": {"type": "response.function_call_arguments.done", "event_id": "ev_2", "response_id": "resp_1", "item_id": "fc_1", "output_index": 0, "call_id": "call_1", "name": "get_next_question", "arguments": "{\"purpose\": \"diagnostic\"}"}}
-{"expect": "response.create", "count": 1}
+{"expect": "response.create", "count": 2}
 {"send": {"type": "input_audio_buffer.speech_started", "event_id": "ev_3", "audio_start_ms": 1000, "item_id": "item_u1"}}
 {"send": {"type": "conversation.item.input_audio_transcription.failed", "event_id": "ev_4", "item_id": "item_u1", "content_index": 0, "error": {"type": "transcription_error", "code": "audio_unintelligible", "message": "Audio could not be transcribed", "param": null}}}
 {"send": {"type": "response.function_call_arguments.done", "event_id": "ev_6", "response_id": "resp_2", "item_id": "fc_2", "output_index": 0, "call_id": "call_2", "name": "evaluate_answer", "arguments": "{\"question_id\": \"{Q}\", \"attempt_key\": \"k\", \"answer_text\": \"3/4\"}"}}
-{"expect": "response.create", "count": 2}
+{"expect": "response.create", "count": 3}

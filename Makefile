@@ -3,7 +3,7 @@ COMPOSE := docker compose
 RUN := $(COMPOSE) --profile test run --rm --build
 GITLEAKS := zricethezav/gitleaks:v8.30.1
 
-.PHONY: up down test test-e2e test-live check content-check secret-scan no-fakes
+.PHONY: up down test test-e2e test-live test-e2e-live audio-fixtures check content-check secret-scan no-fakes
 
 up:            ## run everything at http://localhost:3000
 	$(COMPOSE) up --build
@@ -21,6 +21,13 @@ test-e2e:      ## Playwright against the running compose stack
 
 test-live:     ## live provider tests; skipped with a reason unless OPENAI_API_KEY is set
 	$(RUN) api-test pytest -m live
+
+test-e2e-live: ## @live voice E2E (needs OPENAI_API_KEY and `make audio-fixtures`); skipped without a key
+	$(COMPOSE) up --build --detach --wait --wait-timeout 300
+	$(RUN) e2e npx playwright test --project=live
+
+audio-fixtures: ## OBS-04: synthetic TTS clips + manifest into tests/e2e/fixtures/audio (needs OPENAI_API_KEY)
+	$(RUN) --no-deps -v ./scripts:/scripts:ro -v ./tests/e2e/fixtures:/out api-test python /scripts/make_audio_fixtures.py /out/audio
 
 check: no-fakes secret-scan content-check   ## lint + typecheck + tests
 	$(RUN) api-test sh -c "ruff check . && ruff format --check . && mypy . && pytest"

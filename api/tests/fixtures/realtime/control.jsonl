@@ -1,2 +1,2 @@
 {"send": {"type": "session.created", "event_id": "ev_1", "session": {"type": "realtime", "id": "sess_1"}}}
-{"expect": "response.create", "count": 1}
+{"expect": "response.create", "count": 2}

@@ -33,6 +33,10 @@ LEASE_MS = 15_000
 LEASE_RENEW_S = 5.0
 TRANSCRIPT_WAIT_S = 3.0
 DEDUP_TTL_S = 3600
+OPENING = (
+    "Start now: call get_lesson_context, say its text, then call get_next_question with purpose "
+    '"diagnostic" and ask what it returns.'
+)
 
 
 class CallRunner:
@@ -89,6 +93,7 @@ class CallRunner:
                     asyncio.create_task(self._renew_lease()),
                     asyncio.create_task(self._session_cap(started.timestamp())),
                 ]
+                await self._open()
                 done, pending = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
                 for job in pending:
                     job.cancel()
@@ -112,6 +117,15 @@ class CallRunner:
         async with self.sessions() as db:
             sess = await db.get(LessonSession, self.session_id)
             return realtime.safety_identifier(self.cfg, str(sess.student_id if sess else ""))
+
+    async def _open(self) -> None:
+        """The tutor speaks first: greet with the authored line, then let the engine lead."""
+        await self._send(
+            {
+                "type": "response.create",
+                "response": {"instructions": await self._instructions(OPENING)},
+            }
+        )
 
     async def _renew_lease(self) -> None:
         while True:

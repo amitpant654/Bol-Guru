@@ -76,6 +76,8 @@ async def test_tool_dispatch_grades_the_transcript_and_records_usage(new_client:
     fake, _ = await run("math_01", sid, call_id)
     assert fake.request_path == f"/v1/realtime?call_id={call_id}"
     assert fake.auth == "Bearer sk-test-not-real"
+    opening = fake.sent("response.create")[0]["response"]["instructions"]
+    assert "Start now: call get_lesson_context" in opening  # the tutor speaks first
     first, second = fake.outputs()
     assert first["question_id"] == Q and first["awaiting"] == "answer"
     assert "What is 1/2 + 1/4?" in first["say"]
@@ -170,7 +172,7 @@ async def test_on_screen_control_is_voiced_from_authored_text(new_client: NewCli
     pressing = asyncio.create_task(press())
     fake, _ = await run("control", sid, call_id)
     await pressing
-    instructions = fake.sent("response.create")[0]["response"]["instructions"]
+    instructions = fake.sent("response.create")[-1]["response"]["instructions"]
     assert "pressed 'next'" in instructions and "What is 1/2 + 1/4?" in instructions
 
 

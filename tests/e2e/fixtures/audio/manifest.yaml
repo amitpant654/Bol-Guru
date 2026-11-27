@@ -1,0 +1,11 @@
+# OBS-04 provenance manifest, written by scripts/make_audio_fixtures.py. Do not edit.
+generated_at: 2026-11-27T19:50:46+00:00
+model: gpt-4o-mini-tts
+voice: marin
+instructions: "Speak clearly and calmly, like an Indian school student answering a teacher."
+source: https://developers.openai.com/api/docs/guides/text-to-speech
+disclosure: "AI-generated voice (OpenAI TTS), not a human voice. Used only as test input; never played to end users."
+licence: OpenAI API output under the OpenAI terms and usage policies (see source).
+children_voices: none
+clips:
+  - {"id": "silence", "file": "silence.wav", "text": null, "generator": "python wave module (zeros)", "licence": "no content"}
