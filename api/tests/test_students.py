@@ -206,6 +206,13 @@ async def test_delete_is_hard_across_all_tables_and_cache(new_client: NewClient)
             ),
             {"a": SESSION_ID, "sid": SESSION_ID, "s": child},
         )
+        await conn.execute(
+            text(
+                "INSERT INTO revision_items (student_id, objective_id, step, due_at) "
+                "VALUES (:s, 'math.c6.fractions.o1-equivalent', 0, now())"
+            ),
+            {"s": child},
+        )
     redis = get_redis()
     await redis.set(f"student:{child}:checkpoint", "x")
 
@@ -231,6 +238,7 @@ async def test_delete_is_hard_across_all_tables_and_cache(new_client: NewClient)
             "objective_mastery",
             "lesson_sessions",
             "attempts",
+            "revision_items",
         }
         for table in tables:
             n = await conn.scalar(

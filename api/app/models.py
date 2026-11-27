@@ -322,4 +322,22 @@ class Attempt(Base):
     rubric_version: Mapped[int | None] = mapped_column(Integer)
     confidence: Mapped[float | None] = mapped_column(Float)
     evidence: Mapped[dict[str, Any]] = mapped_column(JsonB, server_default="{}")
+    hints_used: Mapped[int] = mapped_column(Integer, server_default="0")
+    independent: Mapped[bool] = mapped_column(Boolean, server_default="false")  # ENG-04 evidence
     created_at: Mapped[datetime] = _created()
+
+
+class RevisionItem(Base):
+    """ENG-07: one spaced-revision schedule per mastered objective."""
+
+    __tablename__ = "revision_items"
+    student_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"), primary_key=True
+    )
+    objective_id: Mapped[str] = mapped_column(
+        ForeignKey("objectives.id", ondelete="CASCADE"), primary_key=True
+    )
+    step: Mapped[int] = mapped_column(Integer, server_default="0")
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = _created()
