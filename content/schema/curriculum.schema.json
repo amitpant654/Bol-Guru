@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "curriculum.schema.json",
+  "title": "Curriculum roots: grades and subjects",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "grades", "subjects"],
+  "properties": {
+    "schema": {"const": "curriculum/1"},
+    "grades": {"type": "array", "items": {"type": "integer", "minimum": 4, "maximum": 10}, "uniqueItems": true, "minItems": 1},
+    "subjects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "names"],
+        "properties": {
+          "id": {"enum": ["mathematics", "english", "science"]},
+          "names": {"$ref": "common.schema.json#/$defs/localeText"}
+        }
+      }
+    }
+  }
+}

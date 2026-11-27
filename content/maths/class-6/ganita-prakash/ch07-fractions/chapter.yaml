@@ -1,0 +1,34 @@
+schema: chapter/1
+# Metadata only (CUR-02), verified in Phase 0: docs/research/ncert.md. No NCERT text is copied.
+textbook:
+  id: ncert.c6.mathematics.fegp1
+  class: 6
+  subject: mathematics
+  title: Ganita Prakash
+  medium: en
+  ncert_code: fegp1
+  edition: "First edition August 2024; reprinted December 2024 and January 2026"
+  source_url: https://ncert.nic.in/textbook/pdf/fegp1ps.pdf
+  verification_status: verified
+  verified_at: 2026-11-27
+  verified_by: "Phase 0 research by Claude Code from ncert.nic.in (docs/research/ncert.md)"
+  version: 1
+chapter:
+  id: ncert.c6.mathematics.fegp1.ch07
+  number: 7
+  title: Fractions
+  source_url: https://ncert.nic.in/textbook/pdf/fegp107.pdf
+  verification_status: verified
+  verified_at: 2026-11-27
+  verified_by: "Phase 0 research by Claude Code from ncert.nic.in (docs/research/ncert.md)"
+  version: 1
+topics:
+  - id: math.c6.fractions.adding
+    version: 1
+    titles:
+      en-IN: Adding fractions
+      hi-IN: भिन्नों को जोड़ना
+    objectives:
+      - o1-equivalent
+      - o2-add-like
+      - o3-add-unlike

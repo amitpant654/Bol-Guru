@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "chapter.schema.json",
+  "title": "One NCERT chapter: verified metadata only (CUR-02) plus authored topics",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "textbook", "chapter", "topics"],
+  "properties": {
+    "schema": {"const": "chapter/1"},
+    "textbook": {
+      "allOf": [{"$ref": "common.schema.json#/$defs/verified"}],
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["id", "class", "subject", "title", "medium", "edition", "ncert_code", "version"],
+      "properties": {
+        "id": {"$ref": "common.schema.json#/$defs/stableId"},
+        "class": {"type": "integer", "minimum": 4, "maximum": 10},
+        "subject": {"enum": ["mathematics", "english", "science"]},
+        "title": {"type": ["string", "null"]},
+        "medium": {"enum": ["en", "hi"]},
+        "edition": {"type": ["string", "null"]},
+        "ncert_code": {"type": ["string", "null"], "pattern": "^[a-z]{4,6}[0-9]$"},
+        "version": {"type": "integer", "minimum": 1},
+        "source_url": true, "verification_status": true, "verified_at": true, "verified_by": true
+      }
+    },
+    "chapter": {
+      "allOf": [{"$ref": "common.schema.json#/$defs/verified"}],
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["id", "number", "title", "version"],
+      "properties": {
+        "id": {"$ref": "common.schema.json#/$defs/stableId"},
+        "number": {"type": ["integer", "null"], "minimum": 1},
+        "title": {"type": ["string", "null"]},
+        "version": {"type": "integer", "minimum": 1},
+        "source_url": true, "verification_status": true, "verified_at": true, "verified_by": true
+      }
+    },
+    "topics": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "version", "titles", "objectives"],
+        "properties": {
+          "id": {"$ref": "common.schema.json#/$defs/stableId"},
+          "version": {"type": "integer", "minimum": 1},
+          "titles": {"$ref": "common.schema.json#/$defs/localeText"},
+          "objectives": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "Objective file names (without .yaml) under objectives/, in teaching order"}
+        }
+      }
+    }
+  }
+}

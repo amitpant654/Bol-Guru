@@ -1,0 +1,292 @@
+schema: objective/1
+id: math.c6.fractions.o2-add-like
+version: 1
+titles:
+  en-IN: Adding fractions with the same denominator
+  hi-IN: समान हर वाली भिन्नों को जोड़ना
+prerequisites:
+  - math.c6.fractions.o1-equivalent
+rights: original_authored
+provenance:
+  author: Claude (AI draft)
+  created: 2026-11-27
+  sources_consulted:
+    - "NCERT Class 6 Ganita Prakash, Ch 7 'Fractions': chapter metadata only (docs/research/ncert.md)"
+  notes: Independently authored; no NCERT text or images copied. Needs teacher review.
+mastery:
+  min_correct_practice: 2
+  require_reasoning: true
+  require_transfer_without_hints: true
+items:
+  # ---------------------------------------------------------------- diagnostic
+  - id: math.c6.fractions.o2-add-like.diag-1
+    kind: diagnostic_question
+    structure:
+      answer: {type: fraction, value: "5/7", accept_equivalent: true}
+      misconceptions:
+        - {answer: "5/14", tag: added_denominators}
+        - {answer: "5/49", tag: multiplied_denominators}
+    locales:
+      en-IN:
+        prompt: What is 2/7 + 3/7?
+      hi-IN:
+        prompt: 2/7 + 3/7 कितना होगा?
+        needs_native_review: true
+  - id: math.c6.fractions.o2-add-like.diag-2
+    kind: diagnostic_question
+    structure:
+      answer: {type: fraction, value: "3/5", accept_equivalent: true}
+      misconceptions:
+        - {answer: "3/10", tag: added_denominators}
+    locales:
+      en-IN:
+        prompt: What is 1/5 + 2/5?
+      hi-IN:
+        prompt: 1/5 + 2/5 कितना होगा?
+        needs_native_review: true
+  # ---------------------------------------------------------------- explanation
+  - id: math.c6.fractions.o2-add-like.step-1
+    kind: explanation_step
+    structure: {order: 1}
+    locales:
+      en-IN:
+        title: Same denominator means same-size pieces
+        text: >-
+          In 2/7 and 3/7, the denominator 7 says the whole is cut into 7 equal pieces. Both
+          fractions talk about the same size of piece: sevenths.
+      hi-IN:
+        title: समान हर मतलब एक जैसे टुकड़े
+        text: >-
+          2/7 और 3/7 में हर 7 बताता है कि पूरे को 7 बराबर टुकड़ों में काटा गया है। दोनों भिन्नें एक ही
+          नाप के टुकड़ों की बात कर रही हैं: सातवाँ हिस्सा।
+        needs_native_review: true
+  - id: math.c6.fractions.o2-add-like.step-2
+    kind: explanation_step
+    structure: {order: 2}
+    locales:
+      en-IN:
+        title: Count the pieces
+        text: >-
+          Adding means counting the pieces together. 2 sevenths and 3 sevenths make 5 sevenths. So
+          add the numerators: 2 + 3 = 5.
+      hi-IN:
+        title: टुकड़े गिनो
+        text: >-
+          जोड़ने का मतलब है टुकड़ों को साथ गिनना। 2 सातवें और 3 सातवें मिलकर 5 सातवें होते हैं। तो
+          अंश जोड़ो: 2 + 3 = 5।
+        needs_native_review: true
+  - id: math.c6.fractions.o2-add-like.step-3
+    kind: explanation_step
+    structure: {order: 3}
+    locales:
+      en-IN:
+        title: The denominator stays the same
+        text: >-
+          The size of each piece does not change when you put pieces together, so the denominator
+          stays 7. 2/7 + 3/7 = 5/7, not 5/14.
+      hi-IN:
+        title: हर वही रहता है
+        text: >-
+          टुकड़े साथ रखने से हर टुकड़े का नाप नहीं बदलता, इसलिए हर 7 ही रहता है। 2/7 + 3/7 = 5/7,
+          5/14 नहीं।
+        needs_native_review: true
+  - id: math.c6.fractions.o2-add-like.step-4
+    kind: explanation_step
+    structure: {order: 4}
+    locales:
+      en-IN:
+        title: Simplify if you can
+        text: >-
+          Sometimes the answer can be simplified. 3/8 + 1/8 = 4/8, and 4/8 = 1/2 in simplest form.
+      hi-IN:
+        title: हो सके तो सरल करो
+        text: >-
+          कभी-कभी जवाब को सरल किया जा सकता है। 3/8 + 1/8 = 4/8, और सरलतम रूप में 4/8 = 1/2।
+        needs_native_review: true
+  # ---------------------------------------------------------------- worked example
+  - id: math.c6.fractions.o2-add-like.example-1
+    kind: worked_example
+    structure:
+      answer: {type: fraction, value: "1/2", accept_equivalent: true}
+    locales:
+      en-IN:
+        problem: Add 3/8 + 1/8.
+        steps:
+          - "The denominators are the same (8), so the pieces are the same size."
+          - "Add the numerators: 3 + 1 = 4. Keep the denominator: 4/8."
+          - "Simplify: 4 and 8 can both be divided by 4, so 4/8 = 1/2."
+        answer: 4/8 = 1/2
+      hi-IN:
+        problem: 3/8 + 1/8 जोड़ो।
+        steps:
+          - "दोनों का हर एक ही है (8), इसलिए टुकड़े एक नाप के हैं।"
+          - "अंश जोड़ो: 3 + 1 = 4। हर वही रखो: 4/8।"
+          - "सरल करो: 4 और 8 दोनों 4 से कटते हैं, इसलिए 4/8 = 1/2।"
+        answer: 4/8 = 1/2
+        needs_native_review: true
+  # ---------------------------------------------------------------- misconceptions
+  - id: math.c6.fractions.o2-add-like.misc-added-denominators
+    kind: misconception
+    structure: {tag: added_denominators}
+    locales:
+      en-IN:
+        title: Added the denominators too
+        description: The child adds tops and bottoms (2/7 + 3/7 → 5/14).
+        remediation: >-
+          5/14 is smaller than 3/7 on its own, so the total cannot be right: adding should make it
+          bigger. The pieces are still sevenths, so only the number of pieces changes.
+      hi-IN:
+        title: हर भी जोड़ दिए
+        description: बच्चा अंश और हर दोनों जोड़ देता है (2/7 + 3/7 → 5/14)।
+        remediation: >-
+          5/14 तो अकेले 3/7 से भी छोटा है, तो यह कुल नहीं हो सकता: जोड़ने से बढ़ना चाहिए। टुकड़े अब
+          भी सातवें हिस्से हैं, बस टुकड़ों की गिनती बदली है।
+        needs_native_review: true
+  - id: math.c6.fractions.o2-add-like.misc-multiplied-denominators
+    kind: misconception
+    structure: {tag: multiplied_denominators}
+    locales:
+      en-IN:
+        title: Multiplied the denominators
+        description: The child adds the numerators but multiplies the denominators (2/7 + 3/7 → 5/49).
+        remediation: >-
+          Putting pieces together never makes each piece smaller. Sevenths plus sevenths are still
+          sevenths.
+      hi-IN:
+        title: हरों को गुणा कर दिया
+        description: बच्चा अंश जोड़ता है पर हरों को गुणा कर देता है (2/7 + 3/7 → 5/49)।
+        remediation: टुकड़े साथ रखने से कोई टुकड़ा छोटा नहीं होता। सातवें और सातवें मिलकर सातवें ही रहते हैं।
+        needs_native_review: true
+  # ---------------------------------------------------------------- practice
+  - id: math.c6.fractions.o2-add-like.practice-1
+    kind: practice_question
+    structure:
+      answer: {type: fraction, value: "5/6", accept_equivalent: true}
+      misconceptions:
+        - {answer: "5/12", tag: added_denominators}
+        - {answer: "5/36", tag: multiplied_denominators}
+    locales:
+      en-IN:
+        prompt: What is 1/6 + 4/6?
+        hints:
+          - "Are the denominators the same?"
+          - "Both are sixths, so just add the numerators: 1 + 4."
+          - "1 + 4 = 5, and the pieces are still sixths: 5/6."
+      hi-IN:
+        prompt: 1/6 + 4/6 कितना होगा?
+        hints:
+          - "क्या दोनों के हर एक जैसे हैं?"
+          - "दोनों छठे हिस्से हैं, तो सिर्फ़ अंश जोड़ो: 1 + 4।"
+          - "1 + 4 = 5, और टुकड़े अब भी छठे हिस्से हैं: 5/6।"
+        needs_native_review: true
+  - id: math.c6.fractions.o2-add-like.practice-2
+    kind: practice_question
+    structure:
+      answer: {type: fraction, value: "7/9", accept_equivalent: true}
+      misconceptions:
+        - {answer: "7/18", tag: added_denominators}
+        - {answer: "7/81", tag: multiplied_denominators}
+    locales:
+      en-IN:
+        prompt: What is 2/9 + 5/9?
+        hints:
+          - "What size are the pieces in both fractions?"
+          - "They are all ninths. How many ninths in total?"
+          - "2 + 5 = 7 ninths, which is 7/9."
+      hi-IN:
+        prompt: 2/9 + 5/9 कितना होगा?
+        hints:
+          - "दोनों भिन्नों में टुकड़ों का नाप क्या है?"
+          - "सब नौवें हिस्से हैं। कुल कितने नौवें हिस्से हुए?"
+          - "2 + 5 = 7 नौवें, यानी 7/9।"
+        needs_native_review: true
+  - id: math.c6.fractions.o2-add-like.practice-3
+    kind: practice_question
+    structure:
+      answer: {type: fraction, value: "3/5", accept_equivalent: false}
+      misconceptions:
+        - {answer: "6/20", tag: added_denominators}
+    locales:
+      en-IN:
+        prompt: What is 3/10 + 3/10? Give the answer in simplest form.
+        hints:
+          - "Add the numerators and keep the denominator."
+          - "3 + 3 = 6, so you get 6/10. Can 6 and 10 both be divided by the same number?"
+          - "Divide both by 2: 6/10 = 3/5."
+      hi-IN:
+        prompt: 3/10 + 3/10 कितना होगा? जवाब सरलतम रूप में दो।
+        hints:
+          - "अंश जोड़ो और हर वही रखो।"
+          - "3 + 3 = 6, तो 6/10 मिला। क्या 6 और 10 दोनों किसी एक संख्या से कटते हैं?"
+          - "दोनों को 2 से भाग दो: 6/10 = 3/5।"
+        needs_native_review: true
+  # ---------------------------------------------------------------- transfer
+  - id: math.c6.fractions.o2-add-like.transfer-1
+    kind: transfer_question
+    structure:
+      answer: {type: fraction, value: "5/8", accept_equivalent: true}
+      misconceptions:
+        - {answer: "5/16", tag: added_denominators}
+    locales:
+      en-IN:
+        prompt: >-
+          A chocolate bar has 8 equal pieces. Arjun eats 3 pieces and his sister eats 2 pieces.
+          What fraction of the bar did they eat together?
+      hi-IN:
+        prompt: >-
+          एक चॉकलेट में 8 बराबर टुकड़े हैं। अर्जुन 3 टुकड़े खाता है और उसकी बहन 2 टुकड़े। दोनों ने
+          मिलकर चॉकलेट का कितना हिस्सा खाया?
+        needs_native_review: true
+  # ---------------------------------------------------------------- assessment
+  - id: math.c6.fractions.o2-add-like.assess-1
+    kind: assessment_question
+    structure:
+      answer: {type: fraction, value: "9/11", accept_equivalent: true}
+      misconceptions:
+        - {answer: "9/22", tag: added_denominators}
+    locales:
+      en-IN:
+        prompt: What is 4/11 + 5/11?
+      hi-IN:
+        prompt: 4/11 + 5/11 कितना होगा?
+        needs_native_review: true
+  - id: math.c6.fractions.o2-add-like.assess-2
+    kind: assessment_question
+    structure:
+      answer: {type: fraction, value: "1/2", accept_equivalent: true}
+      misconceptions:
+        - {answer: "2/8", tag: added_denominators}
+    locales:
+      en-IN:
+        prompt: What is 1/4 + 1/4?
+      hi-IN:
+        prompt: 1/4 + 1/4 कितना होगा?
+        needs_native_review: true
+  # ---------------------------------------------------------------- rubric and revision
+  - id: math.c6.fractions.o2-add-like.rubric
+    kind: rubric
+    structure:
+      criteria:
+        - {id: answer_correct, kind: answer, weight: 0.5}
+        - {id: reasoning_same_piece_size, kind: reasoning, weight: 0.3}
+        - {id: transfer_correct, kind: transfer, weight: 0.2}
+    locales:
+      en-IN:
+        criteria:
+          answer_correct: The sum is correct (an equivalent form counts unless simplest form was asked).
+          reasoning_same_piece_size: >-
+            Explains that the numerators are added and the denominator stays because the pieces are
+            the same size.
+          transfer_correct: Solves the new real-life problem correctly without hints.
+      hi-IN:
+        criteria:
+          answer_correct: योग सही है (तुल्य रूप भी मान्य, जब तक सरलतम रूप न माँगा हो)।
+          reasoning_same_piece_size: >-
+            समझाता है कि अंश जोड़े जाते हैं और हर वही रहता है क्योंकि टुकड़े एक ही नाप के हैं।
+          transfer_correct: नया असल-ज़िंदगी वाला सवाल बिना संकेत के सही हल करता है।
+        needs_native_review: true
+  - id: math.c6.fractions.o2-add-like.revision
+    kind: revision_config
+    structure:
+      intervals_days: [1, 3, 7, 21]
+      items_per_review: 2

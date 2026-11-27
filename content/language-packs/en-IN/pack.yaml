@@ -1,0 +1,39 @@
+schema: language-pack/1
+code: en-IN
+script: Latn
+version: 1
+status: supported
+names: {en: English (India), native: English (India)}
+glossary:
+  - {id: fraction, subject: mathematics, term: fraction, review_status: draft}
+  - {id: numerator, subject: mathematics, term: numerator, also_heard: [top number], review_status: draft}
+  - {id: denominator, subject: mathematics, term: denominator, also_heard: [bottom number], review_status: draft}
+  - {id: equivalent_fractions, subject: mathematics, term: equivalent fractions, also_heard: [equal fractions], review_status: draft}
+  - {id: common_denominator, subject: mathematics, term: common denominator, review_status: draft}
+  - {id: lcm, subject: mathematics, term: least common multiple (LCM), also_heard: [LCM, lowest common multiple], review_status: draft}
+  - {id: simplest_form, subject: mathematics, term: simplest form, also_heard: [lowest terms], review_status: draft}
+number_words:
+  - {id: half, kind: value, value: "1/2", forms: [half, a half, one half], review_status: draft}
+  - {id: quarter, kind: value, value: "1/4", forms: [quarter, a quarter, one quarter, one fourth], review_status: draft}
+  - {id: three_quarters, kind: value, value: "3/4", forms: [three quarters, three fourths], review_status: draft}
+  - {id: third, kind: value, value: "1/3", forms: [a third, one third], review_status: draft}
+  - {id: two_thirds, kind: value, value: "2/3", forms: [two thirds], review_status: draft}
+speech:
+  voice: marin
+  transcription_language: en
+  verification_status: unverified
+  notes: >-
+    Voice and transcription settings come from docs/research/openai-realtime.md. Indian-English
+    accent handling is untested until the Phase 2 live tests (research items H1, H2).
+ui_strings:
+  draft_badge: "Draft – not yet teacher-reviewed"
+  voice_unavailable: "Voice unavailable"
+  hint: "Hint"
+  repeat: "Repeat"
+  pause: "Pause"
+  stop: "Stop"
+test_set:
+  - {utterance: "half", expected: "1/2"}
+  - {utterance: "three quarters", expected: "3/4"}
+  - {utterance: "one third", expected: "1/3"}
+  - {utterance: "two sixths", expected: "2/6"}

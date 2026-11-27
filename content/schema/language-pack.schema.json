@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "language-pack.schema.json",
+  "title": "Versioned language pack (LANG-02, LANG-03, LANG-06)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "code", "script", "version", "status", "names"],
+  "properties": {
+    "schema": {"const": "language-pack/1"},
+    "code": {"$ref": "common.schema.json#/$defs/locale"},
+    "script": {"enum": ["Latn", "Deva"]},
+    "version": {"type": "integer", "minimum": 1},
+    "status": {"enum": ["supported", "planned"]},
+    "names": {"type": "object", "additionalProperties": false, "required": ["en", "native"], "properties": {"en": {"type": "string"}, "native": {"type": "string"}}},
+    "limitation_message": {"$ref": "common.schema.json#/$defs/localeText"},
+    "glossary": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "subject", "term", "review_status"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z_]+$"},
+          "subject": {"enum": ["mathematics", "english", "science", "general"]},
+          "term": {"type": "string"},
+          "also_heard": {"type": "array", "items": {"type": "string"}},
+          "review_status": {"$ref": "common.schema.json#/$defs/reviewStatus"}
+        }
+      }
+    },
+    "number_words": {
+      "type": "array",
+      "description": "LANG-06 lexicon (data only; the parser arrives with grading). value: a fraction/number; modifier: applied to the following number (e.g. sawa 2 = 2 + 1/4).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "forms", "review_status"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z_]+$"},
+          "kind": {"enum": ["value", "modifier"]},
+          "value": {"type": "string", "pattern": "^[0-9]+(/[0-9]+)?$"},
+          "op": {"enum": ["add", "subtract"]},
+          "operand": {"type": "string", "pattern": "^[0-9]+(/[0-9]+)?$"},
+          "standalone": {"enum": ["value", "needs_confirmation"], "description": "How the word alone (no following number) is read"},
+          "standalone_value": {"type": "string"},
+          "forms": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+          "review_status": {"$ref": "common.schema.json#/$defs/reviewStatus"}
+        },
+        "allOf": [
+          {"if": {"properties": {"kind": {"const": "value"}}}, "then": {"required": ["value"]}},
+          {"if": {"properties": {"kind": {"const": "modifier"}}}, "then": {"required": ["op", "operand", "standalone"]}}
+        ]
+      }
+    },
+    "speech": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "voice": {"type": ["string", "null"]},
+        "transcription_language": {"type": ["string", "null"]},
+        "verification_status": {"enum": ["verified", "unverified"]},
+        "notes": {"type": "string"}
+      }
+    },
+    "ui_strings": {"type": "object", "additionalProperties": {"type": "string"}},
+    "test_set": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["utterance", "expected"],
+        "properties": {"utterance": {"type": "string"}, "expected": {"type": "string", "description": "A number/fraction like 7/4, or needs_confirmation"}}
+      }
+    }
+  },
+  "if": {"properties": {"status": {"const": "planned"}}},
+  "then": {
+    "required": ["limitation_message"],
+    "properties": {"glossary": {"maxItems": 0}, "number_words": {"maxItems": 0}, "ui_strings": {"maxProperties": 0}, "test_set": {"maxItems": 0}}
+  },
+  "else": {"required": ["glossary", "speech", "ui_strings", "test_set"]}
+}

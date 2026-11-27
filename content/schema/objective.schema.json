@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "objective.schema.json",
+  "title": "One learning objective with all of its authored material (CUR-06, CUR-04)",
+  "description": "Files never carry review decisions: review_status lives only in the database and changes only through the reviewer UI (CONTENT-04).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "version", "titles", "prerequisites", "rights", "provenance", "mastery", "items"],
+  "properties": {
+    "schema": {"const": "objective/1"},
+    "id": {"$ref": "common.schema.json#/$defs/stableId"},
+    "version": {"type": "integer", "minimum": 1},
+    "titles": {"$ref": "common.schema.json#/$defs/localeText"},
+    "prerequisites": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/stableId"}, "uniqueItems": true},
+    "entry_point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason"],
+      "properties": {"reason": {"type": "string", "minLength": 10}},
+      "description": "Required when prerequisites is empty: why this objective has no prerequisite in the seed."
+    },
+    "rights": {"$ref": "common.schema.json#/$defs/rights"},
+    "provenance": {"$ref": "common.schema.json#/$defs/provenance"},
+    "mastery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min_correct_practice", "require_reasoning", "require_transfer_without_hints"],
+      "properties": {
+        "min_correct_practice": {"type": "integer", "minimum": 1},
+        "require_reasoning": {"type": "boolean"},
+        "require_transfer_without_hints": {"type": "boolean"}
+      }
+    },
+    "items": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/item"}}
+  },
+  "$defs": {
+    "answer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value"],
+      "properties": {
+        "type": {"enum": ["fraction", "integer", "mcq", "text"]},
+        "value": {"type": "string", "minLength": 1},
+        "accept_equivalent": {"type": "boolean", "description": "fraction: equivalent forms (e.g. 6/8 for 3/4) count as correct"}
+      }
+    },
+    "questionStructure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["answer"],
+      "properties": {
+        "answer": {"$ref": "#/$defs/answer"},
+        "options": {"type": "array", "items": {"type": "string"}, "minItems": 2},
+        "misconceptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["answer", "tag"],
+            "properties": {"answer": {"type": "string"}, "tag": {"type": "string", "pattern": "^[a-z_]+$"}}
+          }
+        }
+      }
+    },
+    "variantBase": {
+      "type": "object",
+      "properties": {"needs_native_review": {"type": "boolean"}}
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "structure"],
+      "properties": {
+        "id": {"$ref": "common.schema.json#/$defs/stableId"},
+        "kind": {"enum": ["explanation_step", "worked_example", "diagnostic_question", "practice_question", "transfer_question", "assessment_question", "misconception", "rubric", "revision_config"]},
+        "structure": {"type": "object"},
+        "locales": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "common.schema.json#/$defs/locale"},
+          "additionalProperties": {"type": "object"}
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"const": "explanation_step"}}},
+          "then": {
+            "required": ["locales"],
+            "properties": {
+              "structure": {"type": "object", "additionalProperties": false, "required": ["order"], "properties": {"order": {"type": "integer", "minimum": 1}}},
+              "locales": {"additionalProperties": {"allOf": [{"$ref": "#/$defs/variantBase"}], "type": "object", "unevaluatedProperties": false, "required": ["text"], "properties": {"title": {"type": "string"}, "text": {"type": "string", "minLength": 1}, "caption": {"type": "string"}, "needs_native_review": true}}}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"const": "worked_example"}}},
+          "then": {
+            "required": ["locales"],
+            "properties": {
+              "structure": {"type": "object", "additionalProperties": false, "properties": {"answer": {"$ref": "#/$defs/answer"}}},
+              "locales": {"additionalProperties": {"type": "object", "unevaluatedProperties": false, "required": ["problem", "steps", "answer"], "properties": {"problem": {"type": "string"}, "steps": {"type": "array", "items": {"type": "string"}, "minItems": 2}, "answer": {"type": "string"}, "needs_native_review": {"type": "boolean"}}}}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"enum": ["diagnostic_question", "practice_question", "transfer_question", "assessment_question"]}}},
+          "then": {
+            "required": ["locales"],
+            "properties": {
+              "structure": {"$ref": "#/$defs/questionStructure"},
+              "locales": {"additionalProperties": {"type": "object", "unevaluatedProperties": false, "required": ["prompt"], "properties": {"prompt": {"type": "string", "minLength": 1}, "hints": {"type": "array", "items": {"type": "string", "minLength": 1}}, "options": {"type": "array", "items": {"type": "string"}}, "needs_native_review": {"type": "boolean"}}}}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"const": "misconception"}}},
+          "then": {
+            "required": ["locales"],
+            "properties": {
+              "structure": {"type": "object", "additionalProperties": false, "required": ["tag"], "properties": {"tag": {"type": "string", "pattern": "^[a-z_]+$"}}},
+              "locales": {"additionalProperties": {"type": "object", "unevaluatedProperties": false, "required": ["title", "description", "remediation"], "properties": {"title": {"type": "string"}, "description": {"type": "string"}, "remediation": {"type": "string"}, "needs_native_review": {"type": "boolean"}}}}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"const": "rubric"}}},
+          "then": {
+            "required": ["locales"],
+            "properties": {
+              "structure": {"type": "object", "additionalProperties": false, "required": ["criteria"], "properties": {"criteria": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["id", "kind", "weight"], "properties": {"id": {"type": "string", "pattern": "^[a-z_]+$"}, "kind": {"enum": ["answer", "reasoning", "transfer"]}, "weight": {"type": "number", "exclusiveMinimum": 0}}}}}},
+              "locales": {"additionalProperties": {"type": "object", "unevaluatedProperties": false, "required": ["criteria"], "properties": {"criteria": {"type": "object", "additionalProperties": {"type": "string"}}, "needs_native_review": {"type": "boolean"}}}}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"const": "revision_config"}}},
+          "then": {
+            "not": {"required": ["locales"]},
+            "properties": {
+              "structure": {"type": "object", "additionalProperties": false, "required": ["intervals_days", "items_per_review"], "properties": {"intervals_days": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 1}, "items_per_review": {"type": "integer", "minimum": 1}}}
+            }
+          }
+        }
+      ]
+    }
+  }
+}

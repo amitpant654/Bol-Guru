@@ -1,0 +1,311 @@
+schema: objective/1
+id: math.c6.fractions.o1-equivalent
+version: 1
+titles:
+  en-IN: Equivalent fractions
+  hi-IN: तुल्य भिन्न
+prerequisites: []
+entry_point:
+  reason: >-
+    First objective of this seed. It assumes the meaning of a fraction (parts of a whole)
+    from earlier classes, which is not seeded yet.
+rights: original_authored
+provenance:
+  author: Claude (AI draft)
+  created: 2026-11-27
+  sources_consulted:
+    - "NCERT Class 6 Ganita Prakash, Ch 7 'Fractions': chapter metadata only (docs/research/ncert.md)"
+  notes: Independently authored; no NCERT text or images copied. Needs teacher review.
+mastery:
+  min_correct_practice: 2
+  require_reasoning: true
+  require_transfer_without_hints: true
+items:
+  # ---------------------------------------------------------------- diagnostic
+  - id: math.c6.fractions.o1-equivalent.diag-1
+    kind: diagnostic_question
+    structure:
+      answer: {type: fraction, value: "3/6"}
+      misconceptions:
+        - {answer: "1/6", tag: changed_denominator_only}
+        - {answer: "2/3", tag: added_same_number}
+    locales:
+      en-IN:
+        prompt: Write a fraction equal to 1/2 that has 6 as its denominator.
+      hi-IN:
+        prompt: 1/2 के बराबर ऐसी भिन्न लिखो जिसका हर (denominator) 6 हो।
+        needs_native_review: true
+  - id: math.c6.fractions.o1-equivalent.diag-2
+    kind: diagnostic_question
+    structure:
+      answer: {type: mcq, value: "yes"}
+      options: ["yes", "no"]
+      misconceptions:
+        - {answer: "no", tag: bigger_numbers_bigger_fraction}
+    locales:
+      en-IN:
+        prompt: Is 2/4 the same amount as 1/2?
+        options: ["Yes", "No"]
+      hi-IN:
+        prompt: क्या 2/4 और 1/2 बराबर मात्रा हैं?
+        options: ["हाँ", "नहीं"]
+        needs_native_review: true
+  # ---------------------------------------------------------------- explanation
+  - id: math.c6.fractions.o1-equivalent.step-1
+    kind: explanation_step
+    structure: {order: 1}
+    locales:
+      en-IN:
+        title: Same amount, different names
+        text: >-
+          Cut a roti into 2 equal pieces and take 1: that is 1/2. Cut the same roti into 4 equal
+          pieces and take 2: that is 2/4. You are holding exactly the same amount of roti. So 1/2
+          and 2/4 are equivalent fractions.
+      hi-IN:
+        title: मात्रा वही, नाम अलग
+        text: >-
+          एक रोटी के 2 बराबर टुकड़े करो और 1 टुकड़ा लो: यह 1/2 है। उसी रोटी के 4 बराबर टुकड़े करो और
+          2 टुकड़े लो: यह 2/4 है। तुम्हारे हाथ में रोटी उतनी ही है। इसलिए 1/2 और 2/4 तुल्य भिन्न
+          (equivalent fractions) हैं।
+        needs_native_review: true
+  - id: math.c6.fractions.o1-equivalent.step-2
+    kind: explanation_step
+    structure: {order: 2}
+    locales:
+      en-IN:
+        title: Multiply top and bottom by the same number
+        text: >-
+          To get an equivalent fraction, multiply the numerator and the denominator by the same
+          number. 1/2 = (1 × 3)/(2 × 3) = 3/6. Cutting every piece into 3 smaller pieces gives 3 times
+          as many pieces, and 3 times as many of them are taken, so the amount does not change.
+      hi-IN:
+        title: ऊपर और नीचे, दोनों को एक ही संख्या से गुणा करो
+        text: >-
+          तुल्य भिन्न बनाने के लिए अंश (numerator) और हर (denominator) दोनों को एक ही संख्या से गुणा
+          करो। 1/2 = (1 × 3)/(2 × 3) = 3/6। हर टुकड़े को 3 छोटे टुकड़ों में काटने पर टुकड़े 3 गुना हो
+          जाते हैं, और लिए गए टुकड़े भी 3 गुना, इसलिए मात्रा नहीं बदलती।
+        needs_native_review: true
+  - id: math.c6.fractions.o1-equivalent.step-3
+    kind: explanation_step
+    structure: {order: 3}
+    locales:
+      en-IN:
+        title: Divide to reach the simplest form
+        text: >-
+          You can also divide the numerator and denominator by the same number. 6/9: both 6 and 9
+          can be divided by 3, so 6/9 = 2/3. When no number other than 1 divides both, the fraction
+          is in its simplest form.
+      hi-IN:
+        title: भाग देकर सरलतम रूप तक पहुँचो
+        text: >-
+          अंश और हर दोनों को एक ही संख्या से भाग भी दे सकते हो। 6/9 में 6 और 9 दोनों 3 से कटते हैं,
+          इसलिए 6/9 = 2/3। जब 1 के सिवा कोई संख्या दोनों को न काटे, तो भिन्न अपने सरलतम रूप
+          (simplest form) में है।
+        needs_native_review: true
+  # ---------------------------------------------------------------- worked example
+  - id: math.c6.fractions.o1-equivalent.example-1
+    kind: worked_example
+    structure:
+      answer: {type: fraction, value: "8/12"}
+    locales:
+      en-IN:
+        problem: Write 2/3 as a fraction with denominator 12.
+        steps:
+          - "Ask: 3 times what makes 12? 3 × 4 = 12."
+          - "Multiply the numerator by the same number: 2 × 4 = 8."
+          - "So 2/3 = 8/12."
+        answer: 8/12
+      hi-IN:
+        problem: 2/3 को ऐसी भिन्न में लिखो जिसका हर 12 हो।
+        steps:
+          - "सोचो: 3 को किससे गुणा करें कि 12 बने? 3 × 4 = 12।"
+          - "अंश को भी उसी संख्या से गुणा करो: 2 × 4 = 8।"
+          - "इसलिए 2/3 = 8/12।"
+        answer: 8/12
+        needs_native_review: true
+  # ---------------------------------------------------------------- misconceptions
+  - id: math.c6.fractions.o1-equivalent.misc-changed-denominator-only
+    kind: misconception
+    structure: {tag: changed_denominator_only}
+    locales:
+      en-IN:
+        title: Changed only the denominator
+        description: The child multiplies the denominator but leaves the numerator as it is (1/2 → 1/6).
+        remediation: >-
+          If each piece is cut into 3, you also hold 3 times as many pieces. Whatever you do to
+          the denominator, do to the numerator too.
+      hi-IN:
+        title: सिर्फ़ हर बदला
+        description: बच्चा हर को गुणा करता है पर अंश वैसा ही छोड़ देता है (1/2 → 1/6)।
+        remediation: >-
+          अगर हर टुकड़े को 3 में काटा, तो तुम्हारे पास टुकड़े भी 3 गुना होंगे। हर के साथ जो करो,
+          वही अंश के साथ भी करो।
+        needs_native_review: true
+  - id: math.c6.fractions.o1-equivalent.misc-added-same-number
+    kind: misconception
+    structure: {tag: added_same_number}
+    locales:
+      en-IN:
+        title: Added or subtracted the same number
+        description: The child adds (or subtracts) the same number to the top and bottom (1/2 → 2/3).
+        remediation: >-
+          Adding 1 to both does not keep the amount the same: 1/2 is half a roti, but 2/3 is more
+          than half. Only multiplying or dividing both by the same number keeps the amount.
+      hi-IN:
+        title: ऊपर-नीचे एक ही संख्या जोड़ी या घटाई
+        description: बच्चा अंश और हर दोनों में एक ही संख्या जोड़ता (या घटाता) है (1/2 → 2/3)।
+        remediation: >-
+          दोनों में 1 जोड़ने से मात्रा वही नहीं रहती: 1/2 आधी रोटी है, पर 2/3 आधी से ज़्यादा है।
+          मात्रा तभी वही रहती है जब दोनों को एक ही संख्या से गुणा या भाग दो।
+        needs_native_review: true
+  - id: math.c6.fractions.o1-equivalent.misc-bigger-numbers
+    kind: misconception
+    structure: {tag: bigger_numbers_bigger_fraction}
+    locales:
+      en-IN:
+        title: Bigger numbers mean a bigger fraction
+        description: The child thinks 2/4 is more than 1/2 because 2 and 4 are bigger numbers.
+        remediation: >-
+          Draw both on the same strip. 2 of 4 small pieces cover exactly the same length as 1 of 2
+          big pieces.
+      hi-IN:
+        title: बड़ी संख्याएँ मतलब बड़ी भिन्न
+        description: बच्चा सोचता है कि 2/4, 1/2 से बड़ा है क्योंकि 2 और 4 बड़ी संख्याएँ हैं।
+        remediation: >-
+          दोनों को एक ही पट्टी पर बनाओ। 4 छोटे टुकड़ों में से 2 उतनी ही लंबाई ढकते हैं जितना 2 बड़े
+          टुकड़ों में से 1।
+        needs_native_review: true
+  # ---------------------------------------------------------------- practice
+  - id: math.c6.fractions.o1-equivalent.practice-1
+    kind: practice_question
+    structure:
+      answer: {type: fraction, value: "6/8"}
+      misconceptions:
+        - {answer: "3/8", tag: changed_denominator_only}
+        - {answer: "4/5", tag: added_same_number}
+    locales:
+      en-IN:
+        prompt: Write 3/4 as a fraction with denominator 8.
+        hints:
+          - "What do you multiply 4 by to get 8?"
+          - "4 × 2 = 8. Now multiply the numerator by the same number."
+          - "3 × 2 = 6, so the answer is 6 over 8."
+      hi-IN:
+        prompt: 3/4 को ऐसी भिन्न में लिखो जिसका हर 8 हो।
+        hints:
+          - "4 को किससे गुणा करें कि 8 बने?"
+          - "4 × 2 = 8। अब अंश को भी उसी संख्या से गुणा करो।"
+          - "3 × 2 = 6, तो जवाब है 6 बटा 8।"
+        needs_native_review: true
+  - id: math.c6.fractions.o1-equivalent.practice-2
+    kind: practice_question
+    structure:
+      answer: {type: fraction, value: "6/15"}
+      misconceptions:
+        - {answer: "2/15", tag: changed_denominator_only}
+        - {answer: "3/6", tag: added_same_number}
+    locales:
+      en-IN:
+        prompt: Write 2/5 as a fraction with denominator 15.
+        hints:
+          - "5 times what makes 15?"
+          - "5 × 3 = 15. Do the same to the numerator."
+          - "2 × 3 = 6, so 2/5 = 6/15."
+      hi-IN:
+        prompt: 2/5 को ऐसी भिन्न में लिखो जिसका हर 15 हो।
+        hints:
+          - "5 को किससे गुणा करें कि 15 बने?"
+          - "5 × 3 = 15। अंश के साथ भी यही करो।"
+          - "2 × 3 = 6, इसलिए 2/5 = 6/15।"
+        needs_native_review: true
+  - id: math.c6.fractions.o1-equivalent.practice-3
+    kind: practice_question
+    structure:
+      answer: {type: fraction, value: "2/3"}
+      misconceptions:
+        - {answer: "3/6", tag: added_same_number}
+    locales:
+      en-IN:
+        prompt: Write 6/9 in its simplest form.
+        hints:
+          - "Find a number that divides both 6 and 9."
+          - "Both 6 and 9 can be divided by 3."
+          - "6 ÷ 3 = 2 and 9 ÷ 3 = 3, so the simplest form is 2/3."
+      hi-IN:
+        prompt: 6/9 को सरलतम रूप में लिखो।
+        hints:
+          - "ऐसी संख्या ढूँढो जो 6 और 9 दोनों को काटे।"
+          - "6 और 9 दोनों 3 से कटते हैं।"
+          - "6 ÷ 3 = 2 और 9 ÷ 3 = 3, तो सरलतम रूप 2/3 है।"
+        needs_native_review: true
+  # ---------------------------------------------------------------- transfer
+  - id: math.c6.fractions.o1-equivalent.transfer-1
+    kind: transfer_question
+    structure:
+      answer: {type: fraction, value: "2/4"}
+      misconceptions:
+        - {answer: "1/4", tag: changed_denominator_only}
+    locales:
+      en-IN:
+        prompt: >-
+          A recipe needs 1/2 cup of sugar, but your only measuring cup holds 1/4 cup. Write 1/2 as
+          a number of quarter cups, as a fraction with denominator 4.
+      hi-IN:
+        prompt: >-
+          एक रेसिपी में 1/2 कप चीनी चाहिए, पर तुम्हारे पास सिर्फ़ 1/4 कप वाला नाप है। 1/2 को ऐसी
+          भिन्न में लिखो जिसका हर 4 हो, यानी कितने चौथाई कप।
+        needs_native_review: true
+  # ---------------------------------------------------------------- assessment
+  - id: math.c6.fractions.o1-equivalent.assess-1
+    kind: assessment_question
+    structure:
+      answer: {type: fraction, value: "3/9"}
+      misconceptions:
+        - {answer: "1/9", tag: changed_denominator_only}
+    locales:
+      en-IN:
+        prompt: Write 1/3 as a fraction with denominator 9.
+      hi-IN:
+        prompt: 1/3 को ऐसी भिन्न में लिखो जिसका हर 9 हो।
+        needs_native_review: true
+  - id: math.c6.fractions.o1-equivalent.assess-2
+    kind: assessment_question
+    structure:
+      answer: {type: fraction, value: "2/5", accept_equivalent: false}
+      misconceptions:
+        - {answer: "3/9", tag: added_same_number}
+    locales:
+      en-IN:
+        prompt: Write 4/10 in its simplest form.
+      hi-IN:
+        prompt: 4/10 को सरलतम रूप में लिखो।
+        needs_native_review: true
+  # ---------------------------------------------------------------- rubric and revision
+  - id: math.c6.fractions.o1-equivalent.rubric
+    kind: rubric
+    structure:
+      criteria:
+        - {id: answer_correct, kind: answer, weight: 0.5}
+        - {id: reasoning_same_factor, kind: reasoning, weight: 0.3}
+        - {id: transfer_correct, kind: transfer, weight: 0.2}
+    locales:
+      en-IN:
+        criteria:
+          answer_correct: The fraction is equivalent to the one given (or in simplest form when asked).
+          reasoning_same_factor: >-
+            Explains that the numerator and denominator were multiplied (or divided) by the same
+            number, e.g. "2 times 4 is 8 and 3 times 4 is 12".
+          transfer_correct: Solves the new real-life problem correctly without hints.
+      hi-IN:
+        criteria:
+          answer_correct: भिन्न दी गई भिन्न के तुल्य है (या पूछे जाने पर सरलतम रूप में है)।
+          reasoning_same_factor: >-
+            समझाता है कि अंश और हर दोनों को एक ही संख्या से गुणा (या भाग) किया, जैसे "2 गुणा 4 = 8 और
+            3 गुणा 4 = 12"।
+          transfer_correct: नया असल-ज़िंदगी वाला सवाल बिना संकेत के सही हल करता है।
+        needs_native_review: true
+  - id: math.c6.fractions.o1-equivalent.revision
+    kind: revision_config
+    structure:
+      intervals_days: [1, 3, 7, 21]
+      items_per_review: 2

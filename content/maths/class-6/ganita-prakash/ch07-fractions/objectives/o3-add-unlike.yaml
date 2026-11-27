@@ -1,0 +1,332 @@
+schema: objective/1
+id: math.c6.fractions.o3-add-unlike
+version: 1
+titles:
+  en-IN: Adding fractions with different denominators
+  hi-IN: अलग-अलग हर वाली भिन्नों को जोड़ना
+prerequisites:
+  - math.c6.fractions.o1-equivalent
+  - math.c6.fractions.o2-add-like
+rights: original_authored
+provenance:
+  author: Claude (AI draft)
+  created: 2026-11-27
+  sources_consulted:
+    - "NCERT Class 6 Ganita Prakash, Ch 7 'Fractions', section 7.8: chapter metadata only (docs/research/ncert.md)"
+  notes: Independently authored; no NCERT text or images copied. Needs teacher review.
+mastery:
+  min_correct_practice: 2
+  require_reasoning: true
+  require_transfer_without_hints: true
+items:
+  # ---------------------------------------------------------------- diagnostic
+  # SCN-MATH-01: "Aadha plus one-fourth?" -> "Two sixths" is tagged added_denominators.
+  - id: math.c6.fractions.o3-add-unlike.diag-1
+    kind: diagnostic_question
+    structure:
+      answer: {type: fraction, value: "3/4", accept_equivalent: true}
+      misconceptions:
+        - {answer: "2/6", tag: added_denominators}
+        - {answer: "2/4", tag: numerators_not_scaled}
+    locales:
+      en-IN:
+        prompt: What is 1/2 + 1/4?
+      hi-IN:
+        prompt: आधा (1/2) + एक चौथाई (1/4) कितना होगा?
+        needs_native_review: true
+  - id: math.c6.fractions.o3-add-unlike.diag-2
+    kind: diagnostic_question
+    structure:
+      answer: {type: fraction, value: "1/2", accept_equivalent: true}
+      misconceptions:
+        - {answer: "2/9", tag: added_denominators}
+        - {answer: "2/6", tag: numerators_not_scaled}
+    locales:
+      en-IN:
+        prompt: What is 1/3 + 1/6?
+      hi-IN:
+        prompt: 1/3 + 1/6 कितना होगा?
+        needs_native_review: true
+  # ---------------------------------------------------------------- explanation
+  - id: math.c6.fractions.o3-add-unlike.step-1
+    kind: explanation_step
+    structure: {order: 1}
+    locales:
+      en-IN:
+        title: Different denominators, different-size pieces
+        text: >-
+          1/2 is one big piece (a half). 1/4 is one smaller piece (a quarter). You cannot just
+          count them together, because they are not the same size. First make the pieces the same
+          size.
+      hi-IN:
+        title: अलग हर, अलग नाप के टुकड़े
+        text: >-
+          1/2 एक बड़ा टुकड़ा है (आधा)। 1/4 एक छोटा टुकड़ा है (चौथाई)। इन्हें सीधे साथ नहीं गिन सकते,
+          क्योंकि ये एक नाप के नहीं हैं। पहले टुकड़ों को एक नाप का बनाओ।
+        needs_native_review: true
+  - id: math.c6.fractions.o3-add-unlike.step-2
+    kind: explanation_step
+    structure: {order: 2}
+    locales:
+      en-IN:
+        title: Find a common denominator
+        text: >-
+          Look for a number that both denominators divide into: a common multiple. For 2 and 4, the
+          smallest is 4. For 2 and 3, it is 6. Using the least common multiple (LCM) keeps the
+          numbers small.
+      hi-IN:
+        title: समान हर ढूँढो
+        text: >-
+          ऐसी संख्या ढूँढो जिसमें दोनों हर पूरे-पूरे चले जाएँ: एक समापवर्त्य (common multiple)।
+          2 और 4 के लिए सबसे छोटा 4 है। 2 और 3 के लिए 6। लघुत्तम समापवर्त्य (LCM) लेने से संख्याएँ
+          छोटी रहती हैं।
+        needs_native_review: true
+  - id: math.c6.fractions.o3-add-unlike.step-3
+    kind: explanation_step
+    structure: {order: 3}
+    locales:
+      en-IN:
+        title: Rewrite both fractions with that denominator
+        text: >-
+          Use equivalent fractions. 1/2 = 2/4, because 1 × 2 = 2 and 2 × 2 = 4. Remember to multiply
+          the numerator too. Now both fractions are quarters: 2/4 and 1/4.
+      hi-IN:
+        title: दोनों भिन्नों को उसी हर में लिखो
+        text: >-
+          तुल्य भिन्न का इस्तेमाल करो। 1/2 = 2/4, क्योंकि 1 × 2 = 2 और 2 × 2 = 4। अंश को भी गुणा
+          करना मत भूलो। अब दोनों चौथाई हैं: 2/4 और 1/4।
+        needs_native_review: true
+  - id: math.c6.fractions.o3-add-unlike.step-4
+    kind: explanation_step
+    structure: {order: 4}
+    locales:
+      en-IN:
+        title: Add the numerators and simplify
+        text: >-
+          Same-size pieces can be counted: 2/4 + 1/4 = 3/4. Keep the common denominator, add the
+          numerators, then simplify if you can.
+      hi-IN:
+        title: अंश जोड़ो और सरल करो
+        text: >-
+          एक नाप के टुकड़े गिने जा सकते हैं: 2/4 + 1/4 = 3/4। समान हर वही रखो, अंश जोड़ो, फिर हो सके
+          तो सरल करो।
+        needs_native_review: true
+  # ---------------------------------------------------------------- worked examples
+  # SCN-MATH-01 uses this as the authored equivalent-fractions worked example.
+  - id: math.c6.fractions.o3-add-unlike.example-1
+    kind: worked_example
+    structure:
+      answer: {type: fraction, value: "3/4", accept_equivalent: true}
+    locales:
+      en-IN:
+        problem: Add 1/2 + 1/4.
+        steps:
+          - "The denominators are 2 and 4. 4 is a multiple of 2, so use 4 as the common denominator."
+          - "Rewrite 1/2 in quarters: 1/2 = (1 × 2)/(2 × 2) = 2/4."
+          - "Now add same-size pieces: 2/4 + 1/4 = 3/4."
+        answer: 3/4
+      hi-IN:
+        problem: 1/2 + 1/4 जोड़ो।
+        steps:
+          - "हर 2 और 4 हैं। 4, 2 का गुणज है, इसलिए समान हर 4 लो।"
+          - "1/2 को चौथाई में लिखो: 1/2 = (1 × 2)/(2 × 2) = 2/4।"
+          - "अब एक नाप के टुकड़े जोड़ो: 2/4 + 1/4 = 3/4।"
+        answer: 3/4
+        needs_native_review: true
+  - id: math.c6.fractions.o3-add-unlike.example-2
+    kind: worked_example
+    structure:
+      answer: {type: fraction, value: "11/12", accept_equivalent: true}
+    locales:
+      en-IN:
+        problem: Add 2/3 + 1/4.
+        steps:
+          - "Multiples of 3: 3, 6, 9, 12. Multiples of 4: 4, 8, 12. The LCM is 12."
+          - "2/3 = (2 × 4)/(3 × 4) = 8/12 and 1/4 = (1 × 3)/(4 × 3) = 3/12."
+          - "8/12 + 3/12 = 11/12. 11 and 12 share no factor, so this is the simplest form."
+        answer: 11/12
+      hi-IN:
+        problem: 2/3 + 1/4 जोड़ो।
+        steps:
+          - "3 के गुणज: 3, 6, 9, 12। 4 के गुणज: 4, 8, 12। ल.स. (LCM) 12 है।"
+          - "2/3 = (2 × 4)/(3 × 4) = 8/12 और 1/4 = (1 × 3)/(4 × 3) = 3/12।"
+          - "8/12 + 3/12 = 11/12। 11 और 12 का कोई साझा गुणनखंड नहीं, इसलिए यही सरलतम रूप है।"
+        answer: 11/12
+        needs_native_review: true
+  # ---------------------------------------------------------------- misconceptions
+  - id: math.c6.fractions.o3-add-unlike.misc-added-denominators
+    kind: misconception
+    structure: {tag: added_denominators}
+    locales:
+      en-IN:
+        title: Added the numerators and the denominators
+        description: The child adds tops and bottoms (1/2 + 1/4 → 2/6).
+        remediation: >-
+          2/6 is less than 1/2 on its own, so it cannot be the total. Make the pieces the same size
+          first: 1/2 is the same as 2/4. Then 2/4 + 1/4 = 3/4.
+      hi-IN:
+        title: अंश भी जोड़े और हर भी
+        description: बच्चा ऊपर-ऊपर और नीचे-नीचे जोड़ देता है (1/2 + 1/4 → 2/6)।
+        remediation: >-
+          2/6 तो अकेले 1/2 से भी कम है, तो यह कुल नहीं हो सकता। पहले टुकड़ों को एक नाप का बनाओ: 1/2
+          वही है जो 2/4। फिर 2/4 + 1/4 = 3/4।
+        needs_native_review: true
+  - id: math.c6.fractions.o3-add-unlike.misc-numerators-not-scaled
+    kind: misconception
+    structure: {tag: numerators_not_scaled}
+    locales:
+      en-IN:
+        title: Changed the denominator but not the numerator
+        description: >-
+          The child finds a common denominator but keeps the old numerators (1/2 + 1/4 → 1/4 + 1/4
+          = 2/4).
+        remediation: >-
+          When 1/2 becomes quarters, each half is cut into 2, so you hold 2 quarters, not 1.
+          Multiply the numerator by the same number as the denominator.
+      hi-IN:
+        title: हर बदला, पर अंश नहीं
+        description: >-
+          बच्चा समान हर तो निकाल लेता है, पर पुराने अंश ही रखता है (1/2 + 1/4 → 1/4 + 1/4 = 2/4)।
+        remediation: >-
+          जब 1/2 को चौथाई में बदला, तो आधे को 2 में काटा, इसलिए तुम्हारे पास 2 चौथाई हैं, 1 नहीं। अंश
+          को भी उसी संख्या से गुणा करो जिससे हर को किया।
+        needs_native_review: true
+  # ---------------------------------------------------------------- practice
+  - id: math.c6.fractions.o3-add-unlike.practice-1
+    kind: practice_question
+    structure:
+      answer: {type: fraction, value: "5/6", accept_equivalent: true}
+      misconceptions:
+        - {answer: "2/5", tag: added_denominators}
+        - {answer: "2/6", tag: numerators_not_scaled}
+    locales:
+      en-IN:
+        prompt: What is 1/2 + 1/3?
+        hints:
+          - "Find a number that both 2 and 3 divide into."
+          - "6 works. Write 1/2 and 1/3 as sixths: multiply top and bottom by the same number."
+          - "1/2 = 3/6 and 1/3 = 2/6. Now add the sixths."
+      hi-IN:
+        prompt: 1/2 + 1/3 कितना होगा?
+        hints:
+          - "ऐसी संख्या ढूँढो जिसमें 2 और 3 दोनों पूरे-पूरे चले जाएँ।"
+          - "6 चलेगा। 1/2 और 1/3 को छठे हिस्सों में लिखो: ऊपर-नीचे एक ही संख्या से गुणा करो।"
+          - "1/2 = 3/6 और 1/3 = 2/6। अब छठे हिस्से जोड़ो।"
+        needs_native_review: true
+  - id: math.c6.fractions.o3-add-unlike.practice-2
+    kind: practice_question
+    structure:
+      answer: {type: fraction, value: "7/8", accept_equivalent: true}
+      misconceptions:
+        - {answer: "4/12", tag: added_denominators}
+        - {answer: "4/8", tag: numerators_not_scaled}
+    locales:
+      en-IN:
+        prompt: What is 3/4 + 1/8?
+        hints:
+          - "Is 8 a multiple of 4?"
+          - "Yes, so use 8. How many eighths is 3/4?"
+          - "3/4 = 6/8. Then 6/8 + 1/8 = ?"
+      hi-IN:
+        prompt: 3/4 + 1/8 कितना होगा?
+        hints:
+          - "क्या 8, 4 का गुणज है?"
+          - "हाँ, तो 8 लो। 3/4 कितने आठवें हिस्से हैं?"
+          - "3/4 = 6/8। अब 6/8 + 1/8 = ?"
+        needs_native_review: true
+  - id: math.c6.fractions.o3-add-unlike.practice-3
+    kind: practice_question
+    structure:
+      answer: {type: fraction, value: "1/2", accept_equivalent: false}
+      misconceptions:
+        - {answer: "3/15", tag: added_denominators}
+        - {answer: "3/10", tag: numerators_not_scaled}
+    locales:
+      en-IN:
+        prompt: What is 2/5 + 1/10? Give the answer in simplest form.
+        hints:
+          - "10 is a multiple of 5. Write 2/5 in tenths."
+          - "2/5 = 4/10, so the sum is 4/10 + 1/10 = 5/10."
+          - "5 and 10 can both be divided by 5. What is 5/10 in simplest form?"
+      hi-IN:
+        prompt: 2/5 + 1/10 कितना होगा? जवाब सरलतम रूप में दो।
+        hints:
+          - "10, 5 का गुणज है। 2/5 को दसवें हिस्सों में लिखो।"
+          - "2/5 = 4/10, तो योग है 4/10 + 1/10 = 5/10।"
+          - "5 और 10 दोनों 5 से कटते हैं। 5/10 का सरलतम रूप क्या है?"
+        needs_native_review: true
+  # ---------------------------------------------------------------- transfer
+  - id: math.c6.fractions.o3-add-unlike.transfer-1
+    kind: transfer_question
+    structure:
+      answer: {type: fraction, value: "11/12", accept_equivalent: true}
+      misconceptions:
+        - {answer: "3/7", tag: added_denominators}
+        - {answer: "3/12", tag: numerators_not_scaled}
+    locales:
+      en-IN:
+        prompt: >-
+          A water tank is 1/4 full in the morning. In the afternoon, 2/3 of a tank more is pumped
+          in. What fraction of the tank is full now?
+      hi-IN:
+        prompt: >-
+          सुबह पानी की टंकी 1/4 भरी है। दोपहर में टंकी का 2/3 हिस्सा और भरा जाता है। अब टंकी का
+          कितना हिस्सा भरा है?
+        needs_native_review: true
+  # ---------------------------------------------------------------- assessment
+  - id: math.c6.fractions.o3-add-unlike.assess-1
+    kind: assessment_question
+    structure:
+      answer: {type: fraction, value: "5/6", accept_equivalent: true}
+      misconceptions:
+        - {answer: "3/9", tag: added_denominators}
+        - {answer: "3/6", tag: numerators_not_scaled}
+    locales:
+      en-IN:
+        prompt: What is 1/6 + 2/3?
+      hi-IN:
+        prompt: 1/6 + 2/3 कितना होगा?
+        needs_native_review: true
+  - id: math.c6.fractions.o3-add-unlike.assess-2
+    kind: assessment_question
+    structure:
+      answer: {type: fraction, value: "7/10", accept_equivalent: true}
+      misconceptions:
+        - {answer: "5/15", tag: added_denominators}
+        - {answer: "5/10", tag: numerators_not_scaled}
+    locales:
+      en-IN:
+        prompt: What is 3/10 + 2/5?
+      hi-IN:
+        prompt: 3/10 + 2/5 कितना होगा?
+        needs_native_review: true
+  # ---------------------------------------------------------------- rubric and revision
+  # ENG-04 / SCN-MATH-01: "Kaise nikala?" answers are checked against reasoning_common_denominator.
+  - id: math.c6.fractions.o3-add-unlike.rubric
+    kind: rubric
+    structure:
+      criteria:
+        - {id: answer_correct, kind: answer, weight: 0.5}
+        - {id: reasoning_common_denominator, kind: reasoning, weight: 0.3}
+        - {id: transfer_correct, kind: transfer, weight: 0.2}
+    locales:
+      en-IN:
+        criteria:
+          answer_correct: The sum is correct (an equivalent form counts unless simplest form was asked).
+          reasoning_common_denominator: >-
+            Explains making the denominators the same first (e.g. "half is two quarters, so two
+            quarters plus one quarter is three quarters"), including scaling the numerator.
+          transfer_correct: Solves the new real-life problem correctly without hints.
+      hi-IN:
+        criteria:
+          answer_correct: योग सही है (तुल्य रूप भी मान्य, जब तक सरलतम रूप न माँगा हो)।
+          reasoning_common_denominator: >-
+            समझाता है कि पहले हर एक जैसे किए (जैसे "आधा मतलब दो चौथाई, तो दो चौथाई और एक चौथाई
+            मिलकर तीन चौथाई"), और अंश को भी उसी हिसाब से बदला।
+          transfer_correct: नया असल-ज़िंदगी वाला सवाल बिना संकेत के सही हल करता है।
+        needs_native_review: true
+  - id: math.c6.fractions.o3-add-unlike.revision
+    kind: revision_config
+    structure:
+      intervals_days: [1, 3, 7, 21]
+      items_per_review: 2

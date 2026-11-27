@@ -1,0 +1,10 @@
+schema: language-pack/1
+code: mr-IN
+script: Deva
+version: 1
+status: planned
+names: {en: Marathi, native: मराठी}
+# LANG-03: planned only. No content, no claimed support.
+limitation_message:
+  en-IN: "I can't teach in Marathi yet. Shall we continue in Hindi or English?"
+  hi-IN: "मैं अभी मराठी में नहीं पढ़ा सकता। क्या हम हिन्दी या अंग्रेज़ी में आगे बढ़ें?"
