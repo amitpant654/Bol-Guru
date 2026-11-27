@@ -35,6 +35,8 @@ You can also create your own guardian account at `/signup`. All child profiles m
 **Demo path:**
 1. Sign in as the guardian and open *Asha (synthetic)*. Choose *Start session* to enter kid mode.
 2. **Text-mode lesson (no key needed, SCN-MATH-01):** choose *Learn: …different denominators* (Asha's language is Hindi; add an `en-IN` child for English) → *Start the lesson* → *Continue*. Answer `two sixths` (the tutor tags the mistake and shows the worked example) → *Continue* → `three fourths` → explain how you got it (stored ungraded without a key) → answer the water-tank problem with `11/12` → summary.
+   - Phase 3: after the worked example appears, the **viewer** shows its illustration and steps; *Next step* moves the highlight. After the recheck and the explanation come two new practice items, then the transfer problem. *My progress* shows "Covered 2 of 8 lesson blocks" and "Not mastered yet: … explanation not checked (no grader)" (mastery needs a checked explanation, ADR-0007).
+   - **Gap routing:** answer `2/4` to the first question: you are sent to *Equivalent fractions* first, and *Continue where I stopped* brings you back to the same question.
 3. **Chapter test (SCN-TEST-01):** back on *My lessons*, choose *Chapter test*. Answer one question at a time; try `nau gyarah` (you are asked to confirm 9/11), type `bas karo` mid-test, reload, and choose *Continue where I stopped*.
 4. **Voice:** without a key the lesson page shows "Voice unavailable: OPENAI_API_KEY is not set on the server". With a key in `.env`, choose *Talk instead (voice)* on a secure origin (`http://localhost:3000` counts) and allow the microphone.
 5. Choose *Return to parent*, then sign in as the reviewer. Open an item and compare `en-IN` with `hi-IN`, then approve or reject.
@@ -118,19 +120,20 @@ Every variable has a default in `compose.yaml`, so `.env` is optional. [.env.exa
 |---|---|
 | `api/` | FastAPI app (`app/`), Alembic migrations (`migrations/`), pytest suite |
 | `api/app/worker.py`, `api/app/voice/` | The worker process (heartbeat, sideband per call) and the Realtime client. The `worker` service runs the api image (ADR-0006). |
-| `api/app/tutor/`, `api/app/grading/` | Engine (pure state machine), lesson service, voice tools, number parser and graders |
+| `api/app/tutor/`, `api/app/grading/` | Engine (pure state machine), lesson service, mastery rule, spaced revision, voice tools, number parser and graders |
 | `web/` | Next.js App Router (TypeScript strict) with a PWA manifest. The status page is at `/`. |
 | `content/` | Authored content (YAML), JSON Schemas, language packs. See [content/README.md](content/README.md). |
-| `evals/` | Eval sets. Phase 2: the fraction/number parser table (`evals/parser/fractions.yaml`). |
+| `evals/` | Eval sets: the fraction/number parser table (`evals/parser/fractions.yaml`) and the misconception tagger (`evals/misconceptions/tagger.yaml`). |
 | `config/pricing.yaml` | Provider prices with source URL and retrieval date (OBS-02) |
 | `docs/` | Spec, phase status, research (`research/`), decisions (`decisions/`), metrics (`metrics/`) |
 | `tests/e2e/` | Playwright end-to-end tests |
 
-## Known limitations (Phase 2)
+## Known limitations (Phase 3)
 
 - Voice has **not been run live yet** (no key during the build). Research items H1–H4 and H10 are open; see `docs/PHASES.md`.
-- No mastery decisions (ENG-04), remediation beyond one misconception block plus a worked example, material viewer or parent dashboard yet (Phases 3 and 6).
-- Without a key, reasoning answers ("Kaise nikala?") are stored **ungraded** with the reason.
+- Without a key, reasoning answers ("Kaise nikala?") are stored **ungraded**, so no objective can be *mastered* keyless; progress says so plainly (ADR-0007).
+- Only o3 has an authored gap mapping (to o1); the 3 illustrations and the mapping are AI drafts awaiting teacher review.
+- No parent dashboard yet (Phase 6).
 - Transcripts in `attempts.answer_text` are not purged yet (SAFE-02 job is later). All data is synthetic.
 - All content is an **AI-drafted, unreviewed** set for one chapter (Class 6 *Ganita Prakash* Ch 7, three objectives). The Hindi text needs a native-speaker review.
 - The UI is in English. The Hindi UI strings exist in the language pack but aren't wired in yet.
