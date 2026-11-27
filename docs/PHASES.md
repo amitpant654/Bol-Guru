@@ -4,8 +4,8 @@ Claude Code updates this file at the end of every phase. A phase is "done" only 
 
 | Phase | Status | Git tag | Report |
 |---|---|---|---|
-| 0 Verify and scaffold | exit gate passed locally (2026-11-27); not committed | | Phase 0 report (in session) |
-| 1 Auth, curriculum and bilingual material | exit gate passed locally (2026-11-27); not committed, awaiting audit | | Phase 1 report (in session) |
+| 0 Verify and scaffold | exit gate passed locally (2026-11-27) | `phase-0` | Phase 0 report (in session) |
+| 1 Auth, curriculum and bilingual material | exit gate passed locally (2026-11-27); committed, awaiting audit and sign-off | | Phase 1 report (in session) |
 | 2 Live Maths voice and grading | not started | | |
 | 3 Remediation and material viewer | not started | | |
 | 4 English and Science | not started | | |
@@ -14,7 +14,7 @@ Claude Code updates this file at the end of every phase. A phase is "done" only 
 | 7 Security, testing and deployment | not started | | |
 
 ## Current phase
-Phase 1, auth, curriculum and bilingual material. The exit gate passed locally on 2026-11-27. Nothing is committed or pushed (blocker 1).
+Phase 1, auth, curriculum and bilingual material. The exit gate passed locally on 2026-11-27. It is committed locally on `main` but not pushed, and `phase-1` is not tagged until the owner signs off (blocker 1).
 
 ## What works (with demo steps)
 From a clean clone, run `docker compose up --build` and open http://localhost:3000. The demo credentials are in the README; the password is `bologuru-demo`.
@@ -51,9 +51,10 @@ From a clean clone, run `docker compose up --build` and open http://localhost:30
 - Logout doesn't revoke a copied token before it expires (ADR-0005; Phase 7 hardening).
 
 ## Blockers (numbered: what's needed and from whom)
-1. **Git identity, commits, push and CI (owner).**
-   - `git config user.name` and `user.email` are still unset, so Phase 0 and Phase 1 are staged but not committed.
-   - Once they're set, I'll commit Phase 0 as 7 commits and Phase 1 as small conventional commits. A push needs your approval, and CI has never run on GitHub.
+1. **Push, CI and the `phase-1` tag (owner).**
+   - Both phases are committed locally. `phase-0` tags a faithful rebuild of the Phase 0 tree: the originals were never committed, and the rebuild was re-verified with `make check` and `make test-e2e` before tagging.
+   - Pushing `main` and the tags needs your approval. CI has never run on GitHub.
+   - `phase-1` is tagged after your sign-off.
 2. **English seed chapter (owner, before Phase 4).** Class 4 *Santoor* Ch 9, or Class 6 *Poorvi* Unit 2? See `docs/research/ncert.md`.
 3. **Content review (teacher and native Hindi speaker).** All 98 Maths variants are drafts. Hindi wording, terminology (हर/अंश, ल.स.) and the lexicon entries need a native review. Leave approval to a human reviewer.
 4. **Live provider checks (owner provides an `OPENAI_API_KEY` in Phase 2).** Research items H1–H9 in `docs/research/openai-realtime.md`.
