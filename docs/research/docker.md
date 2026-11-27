@@ -175,3 +175,18 @@ How these were verified: on 2026-11-27 I ran a throwaway `compose.yaml` in the s
 6. **First publication dates of Docker tags.** The Hub API exposes only `tag_last_pushed`. Upstream release dates are used instead where available.
 7. **Docs features beyond v5.1.3.** I verified on the host only the features marked "yes" above. Other options on the current docs pages may postdate v5.1.3.
 8. **Compatibility between redis-py 8.1.0 and Redis server 8.10.** I found no compatibility matrix to check.
+
+## Phase 1 additions (accessed 2026-11-27)
+
+These were checked against the PyPI JSON API (`https://pypi.org/pypi/<pkg>/json`). Each pick is the latest stable release published before 2026-11-13.
+
+| Package | Chosen | Release date | Notes |
+|---|---|---|---|
+| argon2-cffi | 25.1.0 | 2025-06-03 | `PasswordHasher` defaults to argon2id |
+| pyjwt | 2.15.1 | 2026-09-28 | HS256 session tokens |
+| jsonschema | 4.26.0 | 2026-01-07 | Draft 2020-12 validation of `content/` |
+| pyyaml | 6.0.3 | 2025-09-25 | Moved from the dev group to runtime: the seed reads YAML |
+| types-jsonschema | 4.26.0.20261006 | 2026-10-06 | dev only |
+| email-validator | dropped | n/a | 2.3.0 was evaluated, but it rejects the reserved `.test` TLD used by the demo accounts. Email is shape-checked instead (ADR-0005). |
+
+Also verified in practice: Compose v5.1.3 supports `build.additional_contexts`, which bakes `content/` into the api image. The stack built and seeded from a clean volume.

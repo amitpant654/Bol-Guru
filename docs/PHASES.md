@@ -4,8 +4,8 @@ Claude Code updates this file at the end of every phase. A phase is "done" only 
 
 | Phase | Status | Git tag | Report |
 |---|---|---|---|
-| 0 Verify and scaffold | exit gate passed locally; awaiting audit and push | | Phase 0 report (in the session; summary below) |
-| 1 Auth, curriculum and bilingual material | not started | | |
+| 0 Verify and scaffold | exit gate passed locally (2026-11-27); not committed | | Phase 0 report (in session) |
+| 1 Auth, curriculum and bilingual material | exit gate passed locally (2026-11-27); not committed, awaiting audit | | Phase 1 report (in session) |
 | 2 Live Maths voice and grading | not started | | |
 | 3 Remediation and material viewer | not started | | |
 | 4 English and Science | not started | | |
@@ -14,47 +14,57 @@ Claude Code updates this file at the end of every phase. A phase is "done" only 
 | 7 Security, testing and deployment | not started | | |
 
 ## Current phase
-Phase 0, verify and scaffold. The exit gate passed locally on 2026-11-27. Nothing is committed or pushed, and CI on GitHub has not run yet (blocker 1).
+Phase 1, auth, curriculum and bilingual material. The exit gate passed locally on 2026-11-27. Nothing is committed or pushed (blocker 1).
 
 ## What works (with demo steps)
-1. Run `git clone … && cd Bol-Guru && docker compose up --build`.
-2. All six services come up: `db`, `redis`, `api`, `worker` and `web` report healthy, and `migrate` exits 0.
-3. Open http://localhost:3000. The status page shows:
-   - Database OK, Redis OK and Worker OK, each from a real check
-   - **"Voice unavailable: OPENAI_API_KEY is not set on the server"**
-4. `GET /api/health`, directly or through the web proxy, returns the same data as JSON.
-5. Tests:
-   - `make check` is green: no-fakes, gitleaks, content-check, ruff, mypy, ESLint, tsc, 9 pytest tests and 3 Vitest tests.
-   - `make test-e2e` passes 4 Playwright tests.
-6. Research is in `docs/research/` (openai-realtime, ncert, dpdp, docker), with URLs and access dates. The ADRs are in `docs/decisions/` (0001–0003). Prices are in `config/pricing.yaml`.
+From a clean clone, run `docker compose up --build` and open http://localhost:3000. The demo credentials are in the README; the password is `bologuru-demo`.
+
+1. **Guardian** (`guardian@demo.bologuru.test`, or sign up at `/signup`):
+   - Accept consent (AUTH-06).
+   - Add or edit synthetic children: class, subjects, language (en-IN or hi-IN only), goals.
+   - Set a weekly schedule in Asia/Kolkata, with overlap and subject checks.
+   - Delete a child: a hard delete plus an audit record (SAFE-03).
+2. **Kid mode** (AUTH-03):
+   - Choose *Start session as Asha* to switch the browser to a student session.
+   - It shows a read-only preview of the Class 6 Fractions material in English or Hindi. Every draft carries the "Draft – not yet teacher-reviewed" badge (CONTENT-03).
+   - Parent pages and APIs are blocked (403, then a redirect). *Return to parent* signs out.
+3. **Reviewer** (`reviewer@demo.bologuru.test`):
+   - `/review` filters by status, locale and kind.
+   - Each item shows en-IN and hi-IN side by side, with the rights and provenance, the answer-key structure and the history.
+   - Approve or reject with a note. Every decision is audit-logged and can be revised.
+4. **Admin** (`admin@demo.bologuru.test`): `/admin` shows the audit log (ids only, no names). `POST /api/admin/users` creates reviewers.
+5. **Content pipeline:**
+   - `content/` YAML is validated by JSON Schema and linted for CUR-06 in both locales (`make content-check`).
+   - It is loaded by the idempotent seed on every `up`. Review decisions survive a reseed unless the text changes.
+6. **Policy layer:**
+   - Every `/api` route declares its roles, and a meta-test checks each route against all 5 caller types.
+   - Another family's child returns 404 on every student route.
+   - Real (non-synthetic) child profiles are refused (SAFE-01), backed by a DB constraint.
 
 ## What doesn't work yet
-- Every product feature (auth, curriculum, lessons, voice, grading, dashboards) belongs to Phases 1–7.
-- The PWA has no service worker, so there's no offline mode. The manifest and icons only make it installable.
-- The seed is an intentional no-op until Phase 1.
-- The CI workflow hasn't run on GitHub.
+- No voice, tutoring engine, grading, completion or mastery writes. The tables exist and stay empty (Phase 2 onwards).
+- Only Maths content, and only one chapter with 3 objectives. English and Science are Phase 4.
+- **No content is teacher-reviewed.** Everything is an AI draft, and the Hindi needs a native reviewer.
+- The UI is English-only. The Hindi UI strings are in the language pack but not wired in.
+- The LANG-06 lexicon is data only. Its parser arrives with grading (Phase 2).
+- There's no service worker, so the app has no offline mode.
+- Logout doesn't revoke a copied token before it expires (ADR-0005; Phase 7 hardening).
 
 ## Blockers (numbered: what's needed and from whom)
-1. **Git identity, commit, push and CI (owner).** This machine has no `user.name` or `user.email` configured, so nothing is committed yet; all files are staged. Set an identity, approve the commits and a push to `main`, and GitHub Actions will run `.github/workflows/ci.yml` for the first time. The clean-clone contract was proven by building the exact staged file set in an empty directory.
-2. **English seed chapter (owner).** NCERT has no grammar chapter for simple past tense. The candidates are:
-   - Class 4 *Santoor* Ch 9 (an exercise on the simple past, medium confidence)
-   - Class 6 *Poorvi* Unit 2 (past-tense forms)
+1. **Git identity, commits, push and CI (owner).**
+   - `git config user.name` and `user.email` are still unset, so Phase 0 and Phase 1 are staged but not committed.
+   - Once they're set, I'll commit Phase 0 as 7 commits and Phase 1 as small conventional commits. A push needs your approval, and CI has never run on GitHub.
+2. **English seed chapter (owner, before Phase 4).** Class 4 *Santoor* Ch 9, or Class 6 *Poorvi* Unit 2? See `docs/research/ncert.md`.
+3. **Content review (teacher and native Hindi speaker).** All 98 Maths variants are drafts. Hindi wording, terminology (हर/अंश, ल.स.) and the lexicon entries need a native review. Leave approval to a human reviewer.
+4. **Live provider checks (owner provides an `OPENAI_API_KEY` in Phase 2).** Research items H1–H9 in `docs/research/openai-realtime.md`.
+5. **GPT-Live spike (owner decision).** See ADR-0002.
+6. **DPDP questions (lawyer, before any real-child data).**
+   - Retention minimum versus the 30-day transcript purge
+   - Whether mastery tracking counts as "behavioural monitoring"
+   - The provider's role
 
-   Maths (Class 6 *Ganita Prakash* Ch 7) and Science (Class 6 *Curiosity* Ch 8) are both Class 6, so Poorvi would keep all three seeds in one grade. See `docs/research/ncert.md`.
-3. **Live provider checks (owner provides an `OPENAI_API_KEY` in Phase 2).** None of these can be checked from the docs. Research IDs H1–H9 are in `docs/research/openai-realtime.md`.
-   - Whether `gpt-transcribe` works for input transcription in a WebRTC realtime session (H1)
-   - Whether `hi` and `en` are accepted as transcription languages, and which script comes back (H2)
-   - Whether the sideband can re-attach by `call_id`, and what happens near the 60-minute limit (H3, H7)
-4. **Hindi voice quality (native Hindi speaker).** `marin` and `cedar` need a listening test (H8). GPT-Live offers a Hindi voice, `nira`; see ADR-0002.
-5. **GPT-Live spike (owner decision).** Realtime stays the default under VOICE-09. Do you want a time-boxed spike before Phase 2? See ADR-0002.
-6. **DPDP questions (lawyer, before any real-child data, which stays blocked under SAFE-01).** Details are in `docs/research/dpdp.md`.
-   - **Retention:** the Rules have a one-year minimum (Rule 8(3) and Rule 6(1)(e)). How does that fit with `TRANSCRIPT_RETENTION_DAYS=30` and the guardian hard delete (SAFE-02/03)?
-   - **Behavioural monitoring:** does mastery tracking count as behavioural monitoring under s.9(3)?
-   - **Status:** is BoloGuru an "educational institution", or a school's data processor?
-   - **The provider:** is OpenAI a processor or a fiduciary?
-
-   The children's obligations start around 13–14 May 2027; the exact day is unverified.
-7. **Unrelated parent CLAUDE.md (owner, optional).** `~/Desktop/projects/CLAUDE.md` belongs to a different project (Nagarniti) and loads automatically in this repo's sessions. Moving the repo out of `~/Desktop/projects` would avoid conflicting instructions.
+   See `docs/research/dpdp.md`. The consent text in `api/app/consent.py` is a placeholder for a synthetic-data build, not a legal consent.
+7. **Unrelated parent CLAUDE.md (owner, optional).** `~/Desktop/projects/CLAUDE.md` (Nagarniti) loads automatically here.
 
 ## Skipped tests (and why)
-- `api/tests/test_live_models.py::test_configured_model_exists`, all 4 parameters: **not run**. `OPENAI_API_KEY` is not set, and the test skips with that reason.
+- `api/tests/test_live_models.py::test_configured_model_exists`, all 4 parameters: **not run**, because `OPENAI_API_KEY` is not set.

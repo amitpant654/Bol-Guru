@@ -2,7 +2,12 @@
 
 A voice-first, NCERT-aligned AI tutor for Indian students in Classes 4–10. It covers Maths, English and Science in English and Hindi, including Hinglish. The requirements are in [docs/SPEC.md](docs/SPEC.md).
 
-> **Status: Phase 0 (verify and scaffold).** Only the infrastructure skeleton runs: a health and status page backed by real checks. There are no lessons, accounts or voice yet. Phase status lives in [docs/PHASES.md](docs/PHASES.md).
+> **Status: Phase 1 (auth, curriculum and bilingual material).**
+> - Guardians can sign up, give consent, and manage synthetic child profiles and weekly schedules.
+> - Reviewers approve or reject authored Maths content in English and Hindi.
+> - Children get a read-only material preview in kid mode.
+>
+> There is **no voice, tutoring engine or grading yet**. Phase status lives in [docs/PHASES.md](docs/PHASES.md).
 
 ## Quickstart
 
@@ -17,7 +22,19 @@ The only requirement is Docker with Compose v2 or later (tested with Docker Comp
 
 ## Demo credentials
 
-None in Phase 0. Seeded demo accounts arrive in Phase 1 (AUTH-07).
+These are seeded when `SEED_DEMO_DATA=true` (the default). The seed refuses to create them when `APP_ENV=production` (AUTH-07). Every password is `DEMO_PASSWORD`, default **`bologuru-demo`**.
+
+| Role | Email | What you can do |
+|---|---|---|
+| Guardian | `guardian@demo.bologuru.test` | Manage the two synthetic children (Asha, Class 6; Kabir, Class 4), their schedules, kid mode and deletion |
+| Reviewer | `reviewer@demo.bologuru.test` | Review content at `/review` |
+| Admin | `admin@demo.bologuru.test` | Read the audit log at `/admin`, and review content |
+
+You can also create your own guardian account at `/signup`. All child profiles must be synthetic (SAFE-01).
+
+**Demo path:**
+1. Sign in as the guardian and open *Asha (synthetic)*. Edit the schedule, then choose *Start session*: kid mode shows the Class 6 Fractions material with draft badges.
+2. Choose *Return to parent*, then sign in as the reviewer. Open an item and compare `en-IN` with `hi-IN`, then approve or reject.
 
 ## Architecture
 
@@ -50,7 +67,7 @@ Every long-running service has a healthcheck. The `OPENAI_API_KEY` stays on the 
 | `make test-e2e` | Brings the stack up, then runs Playwright (Chromium) against it |
 | `make test-live` | Live provider tests. They need `OPENAI_API_KEY` and are skipped with a reason without it. |
 | `make check` | Everything: the no-fakes scan, a gitleaks secret scan, `content-check`, ruff and mypy (API and worker), ESLint and `tsc --noEmit` (web), and all tests |
-| `make content-check` | Content linter. In Phase 0 it parses every YAML and JSON file under `content/`. |
+| `make content-check` | Content linter: JSON Schema, the prerequisite DAG and CUR-06 completeness for every objective in every supported locale |
 | `make down` | Stop everything and delete volumes |
 
 Every `make` target runs its tools inside containers.
@@ -68,15 +85,15 @@ Every variable has a default in `compose.yaml`, so `.env` is optional. [.env.exa
 | `OPENAI_TRANSCRIBE_MODEL` | api | No | `gpt-transcribe` | Input transcription used for grading | live tests only |
 | `OPENAI_GRADER_MODEL` | api, worker | No | `gpt-6-luna` | Rubric grader (structured output) | live tests only |
 | `OPENAI_EMBEDDING_MODEL` | worker | No | `text-embedding-3-small` | Content embeddings for pgvector | live tests only |
-| `APP_ENV` | api, worker, migrate | No | `development` | `development` or `production` | read; no effect yet (DEP-04 is later) |
-| `SECRET_KEY` | api | In production | `dev-only-insecure-secret-key` | JWT and CSRF signing | later |
+| `APP_ENV` | api, worker, migrate | No | `development` | `development` or `production`: sets the `Secure` cookie flag and refuses demo seeding | yes (the full DEP-04 guard is later) |
+| `SECRET_KEY` | api, migrate | In production | `dev-only-insecure-secret-key-change-me` | JWT and CSRF signing | yes |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | db (and the default `DATABASE_URL`) | No | `bologuru` / `bologuru` / `bologuru` | Database credentials | yes |
 | `DATABASE_URL` | api, worker, migrate | No | Built from the `POSTGRES_*` values | SQLAlchemy URL (`postgresql+asyncpg://…`) | read by api and migrate |
 | `REDIS_URL` | api, worker | No | `redis://redis:6379/0` | Redis | yes |
-| `APP_TIMEZONE` | api, worker | No | `Asia/Kolkata` | Default profile timezone | later |
-| `CONTENT_SERVE_MODE` | api | No | `allow_drafts` | `allow_drafts` or `approved_only` | later |
-| `SEED_DEMO_DATA` | migrate | No | `true` | Seed synthetic demo accounts | later (the seed is a no-op) |
-| `DEMO_PASSWORD` | migrate | No | `bologuru-demo` | Password for seeded demo accounts | later |
+| `APP_TIMEZONE` | api, migrate, worker | No | `Asia/Kolkata` | Default profile timezone for new child profiles | yes |
+| `CONTENT_SERVE_MODE` | api | No | `allow_drafts` | `allow_drafts` serves drafts with a "Draft – not yet teacher-reviewed" badge; `approved_only` serves approved variants only | yes |
+| `SEED_DEMO_DATA` | migrate | No | `true` | Seed the synthetic demo accounts. Refused when `APP_ENV=production`. | yes |
+| `DEMO_PASSWORD` | migrate | No | `bologuru-demo` | Password for the seeded demo accounts, set only when an account is first created | yes |
 | `STORE_RAW_AUDIO` | api, worker | No | `false` | Raw audio retention (off) | later |
 | `TRANSCRIPT_RETENTION_DAYS` | worker | No | `30` | Transcript purge window | later |
 | `VOICE_MAX_SESSION_MINUTES` | api | No | `20` | Voice session cap | later |
@@ -91,14 +108,18 @@ Every variable has a default in `compose.yaml`, so `.env` is optional. [.env.exa
 | `api/` | FastAPI app (`app/`), Alembic migrations (`migrations/`), pytest suite |
 | `worker/` | Async worker. Phase 0: Redis heartbeat only. |
 | `web/` | Next.js App Router (TypeScript strict) with a PWA manifest. The status page is at `/`. |
-| `content/`, `evals/` | Authored content and eval sets. Empty in Phase 0. |
+| `content/` | Authored content (YAML), JSON Schemas, language packs. See [content/README.md](content/README.md). |
+| `evals/` | Eval sets. Empty until the features they measure exist. |
 | `config/pricing.yaml` | Provider prices with source URL and retrieval date (OBS-02) |
 | `docs/` | Spec, phase status, research (`research/`), decisions (`decisions/`), metrics (`metrics/`) |
 | `tests/e2e/` | Playwright end-to-end tests |
 
-## Known limitations (Phase 0)
+## Known limitations (Phase 1)
 
-- Nothing user-facing exists beyond the status page: no auth, curriculum, lessons, voice or dashboards.
+- No voice, tutoring engine, grading or progress dashboards yet. The student page is a read-only preview.
+- All content is an **AI-drafted, unreviewed** set for one chapter (Class 6 *Ganita Prakash* Ch 7, three objectives). The Hindi text needs a native-speaker review.
+- The UI is in English. The Hindi UI strings exist in the language pack but aren't wired in yet.
+- Logout clears cookies but doesn't revoke a copied token before it expires (ADR-0005).
 - The PWA has a manifest and icons but no service worker yet, so there is no offline support.
 - Changing `API_INTERNAL_URL` requires rebuilding the web image, because Next.js resolves rewrites at build time.
 
