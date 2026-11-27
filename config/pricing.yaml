@@ -1,0 +1,78 @@
+# Prices in USD per 1M tokens unless noted. Never hardcode prices in code (SPEC OBS-02).
+# Primary source: https://developers.openai.com/api/docs/pricing (Standard tier). Each
+# per-model source_url is the model page, which repeats the same prices with explicit units.
+# Cross-checked against https://openai.com/api/pricing (redirects to https://openai.com/business/pricing/#api).
+# Research notes: docs/research/openai-realtime.md
+currency: USD
+unit: per_1m_tokens
+models:
+  gpt-realtime-2.1:
+    source_url: https://developers.openai.com/api/docs/models/gpt-realtime-2.1
+    retrieved_at: "2026-11-27"
+    text: {input: 4.00, cached_input: 0.40, output: 24.00}
+    audio: {input: 32.00, cached_input: 0.40, output: 64.00}
+    notes: >-
+      Default OPENAI_REALTIME_MODEL. Image input $5.00, cached image input $0.50 (no image output).
+      Usage comes from response.done -> response.usage.{input_token_details,output_token_details};
+      cached tokens are a subset of input tokens. Input transcription is billed separately at the
+      transcription model's rate.
+
+  gpt-realtime-2.1-mini:
+    source_url: https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini
+    retrieved_at: "2026-11-27"
+    text: {input: 0.60, cached_input: 0.06, output: 2.40}
+    audio: {input: 10.00, cached_input: 0.30, output: 20.00}
+    notes: "Lower-cost alternative realtime model. Image input $0.80, cached image input $0.08."
+
+  gpt-transcribe:
+    source_url: https://developers.openai.com/api/docs/models/gpt-transcribe
+    retrieved_at: "2026-11-27"
+    text: {input: null, cached_input: null, output: null}
+    audio: {input: null, cached_input: null, output: null}
+    per_minute: 0.0045
+    notes: >-
+      Default OPENAI_TRANSCRIBE_MODEL. Billed by audio duration, not tokens: token prices are not
+      published, so they are null. The realtime input-transcription usage arrives as
+      {type: "duration", seconds} on conversation.item.input_audio_transcription.completed.
+      openai.com lists $0.00008 per second.
+
+  gpt-live-transcribe:
+    source_url: https://developers.openai.com/api/docs/models/gpt-live-transcribe
+    retrieved_at: "2026-11-27"
+    text: {input: null, cached_input: null, output: null}
+    audio: {input: null, cached_input: null, output: null}
+    per_minute: 0.017
+    notes: >-
+      Alternative (live-caption) transcription model. Billed by duration; token prices are not
+      published. openai.com lists $0.00028 per second.
+
+  gpt-6-luna:
+    source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
+    retrieved_at: "2026-11-27"
+    text: {input: 0.10, cached_input: 0.01, output: 0.50, cache_write_30m: 0.125, cache_write_12h: 0.25}
+    notes: >-
+      Default OPENAI_GRADER_MODEL. Short-context Standard prices. Prompts with more than 272K
+      input tokens cost 2x input/cache and 1.5x output for the whole request. Batch and Flex are
+      50% of Standard. Regional processing (data residency) adds 10%. The cache_write_12h price
+      comes from the pricing page table; the model page lists only "Cache writes $0.125".
+
+  text-embedding-3-small:
+    source_url: https://developers.openai.com/api/docs/models/text-embedding-3-small
+    retrieved_at: "2026-11-27"
+    text: {input: 0.02, cached_input: null, output: null}
+    notes: >-
+      Default OPENAI_EMBEDDING_MODEL (1536 dims by default). Embeddings bill input tokens only;
+      no cached or output price is published.
+
+  text-embedding-3-large:
+    source_url: https://developers.openai.com/api/docs/models/text-embedding-3-large
+    retrieved_at: "2026-11-27"
+    text: {input: 0.13, cached_input: null, output: null}
+    notes: "Alternative if the Hindi retrieval eval fails (3072 dims by default). Input tokens only."
+
+unverified:
+  # All are null because OpenAI does not publish these prices; none of them is a lookup failure.
+  - "gpt-transcribe.text.* and .audio.*: duration-billed; per-token prices not published"
+  - "gpt-live-transcribe.text.* and .audio.*: duration-billed; per-token prices not published"
+  - "text-embedding-3-small.text.cached_input/output: not published (embeddings bill input only)"
+  - "text-embedding-3-large.text.cached_input/output: not published (embeddings bill input only)"
