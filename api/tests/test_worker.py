@@ -19,3 +19,13 @@ async def test_heartbeat_has_ttl_and_stops_promptly() -> None:
     await asyncio.wait_for(task, 2)  # stops promptly, not after the full interval
     ttl = await redis_client.ttl(WORKER_HEARTBEAT_KEY)
     assert 0 < ttl <= HEARTBEAT_TTL_S
+
+
+async def test_revision_job_runs_under_a_lock() -> None:
+    from app.deps import SessionLocal
+    from app.worker import REVISION_LOCK, revision_once
+
+    await redis_client.delete(REVISION_LOCK)
+    assert await revision_once(redis_client, SessionLocal) is not None  # took the lock, ran
+    assert await revision_once(redis_client, SessionLocal) is None  # another run is excluded
+    await redis_client.delete(REVISION_LOCK)
