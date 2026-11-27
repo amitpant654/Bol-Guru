@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -7,12 +9,24 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(extra="ignore")
 
-    app_env: str = "development"
+    app_env: Literal["development", "production"] = "development"
     database_url: str = "postgresql+asyncpg://bologuru:bologuru@db:5432/bologuru"
     redis_url: str = "redis://redis:6379/0"
     openai_api_key: SecretStr = SecretStr("")
     openai_realtime_model: str = ""
     log_level: str = "info"
+    app_timezone: str = "Asia/Kolkata"
+    secret_key: SecretStr = SecretStr("dev-only-insecure-secret-key-change-me")
+    content_serve_mode: Literal["allow_drafts", "approved_only"] = "allow_drafts"
+    content_dir: str = "/content"
+    seed_demo_data: bool = True
+    demo_password: SecretStr = SecretStr("bologuru-demo")
+    session_hours: int = 12
+    student_session_hours: int = 2
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env == "production"
 
 
 settings = Settings()
