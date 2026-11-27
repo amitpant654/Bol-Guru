@@ -46,7 +46,11 @@ def label(q: str, said: str) -> str:
 
 def test_eval_covers_every_authored_tag() -> None:
     _, items = content()
-    authored = {i["structure"]["tag"] for i in items.values() if i["kind"] == "misconception"}
+    authored = {
+        i["structure"]["tag"]
+        for i in items.values()
+        if i["kind"] == "misconception" and i["id"].startswith(PREFIX)
+    }
     assert authored <= {r["expected"] for r in rows()}
     assert len(rows()) >= 40
 

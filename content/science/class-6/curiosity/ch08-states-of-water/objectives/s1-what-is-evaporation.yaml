@@ -1,0 +1,300 @@
+schema: objective/1
+id: science.c6.water.s1-what-is-evaporation
+version: 1
+titles:
+  en-IN: What evaporation is
+  hi-IN: वाष्पीकरण क्या है
+prerequisites: []
+entry_point:
+  reason: >-
+    First Science objective of this seed. It assumes the child knows water as a liquid and ice as
+    a solid from everyday life; states of matter are not seeded.
+rights: original_authored
+provenance:
+  author: Claude (AI draft)
+  created: 2026-11-28
+  sources_consulted:
+    - "NCERT Class 6 Curiosity, Ch 8 'A Journey through States of Water', section 8.1: metadata only (docs/research/ncert.md)"
+  notes: Independently authored; no NCERT text or images copied. Needs teacher review.
+mastery:
+  min_correct_practice: 2
+  require_reasoning: true
+  require_transfer_without_hints: true
+items:
+  # ---------------------------------------------------------------- diagnostic
+  - id: science.c6.water.s1-what-is-evaporation.diag-1
+    kind: diagnostic_question
+    structure:
+      answer: {type: mcq, value: air}
+      options: [air, line, gone]
+      misconceptions:
+        - {answer: gone, tag: water_destroyed}
+        - {answer: line, tag: absorbed_by_surface}
+    locales:
+      en-IN:
+        prompt: "A wet cloth on the clothes line becomes dry. Where did its water go?"
+        options: ["Into the air as water vapour", "Into the clothes line", "It disappeared completely"]
+      hi-IN:
+        prompt: "रस्सी पर टँगा गीला कपड़ा सूख जाता है। उसका पानी कहाँ गया?"
+        options: ["भाप (जलवाष्प) बनकर हवा में", "रस्सी के अंदर", "पूरी तरह गायब हो गया"]
+        needs_native_review: true
+  - id: science.c6.water.s1-what-is-evaporation.diag-2
+    kind: diagnostic_question
+    structure:
+      answer: {type: mcq, value: "no"}
+      options: ["yes", "no"]
+      misconceptions:
+        - {answer: "yes", tag: needs_boiling}
+    locales:
+      en-IN:
+        prompt: "Does water have to boil before it can evaporate?"
+        options: ["Yes", "No"]
+      hi-IN:
+        prompt: "क्या पानी को भाप बनने के लिए पहले उबलना ज़रूरी है?"
+        options: ["हाँ", "नहीं"]
+        needs_native_review: true
+  # ---------------------------------------------------------------- explanation
+  - id: science.c6.water.s1-what-is-evaporation.step-1
+    kind: explanation_step
+    structure: {order: 1}
+    locales:
+      en-IN:
+        title: Water's disappearing act
+        text: >-
+          When a puddle or a wet cloth dries, the water has not vanished. It has changed from
+          liquid water into water vapour, a gas we cannot see, and mixed with the air. This change
+          from liquid to vapour is called evaporation.
+        caption: Liquid water becomes invisible water vapour in the air.
+      hi-IN:
+        title: पानी का गायब होना
+        text: >-
+          जब गड्ढे का पानी या गीला कपड़ा सूखता है, तो पानी खत्म नहीं होता। वह तरल पानी से जलवाष्प
+          (भाप) बन जाता है, जो एक गैस है और दिखती नहीं, और हवा में मिल जाता है। तरल से वाष्प बनने को
+          वाष्पीकरण (evaporation) कहते हैं।
+        caption: तरल पानी हवा में अदृश्य जलवाष्प बन जाता है।
+        needs_native_review: true
+  - id: science.c6.water.s1-what-is-evaporation.step-2
+    kind: explanation_step
+    structure: {order: 2}
+    locales:
+      en-IN:
+        title: It happens at any temperature
+        text: >-
+          Water evaporates from its surface even when it is not hot. A puddle dries on a cool
+          day too, only more slowly. Boiling makes water turn to vapour very fast, but
+          evaporation does not need boiling.
+      hi-IN:
+        title: यह किसी भी तापमान पर होता है
+        text: >-
+          पानी गर्म न हो तब भी उसकी सतह से वाष्पीकरण होता है। ठंडे दिन भी गड्ढा सूखता है, बस धीरे।
+          उबालने से पानी बहुत तेज़ी से भाप बनता है, पर वाष्पीकरण के लिए उबलना ज़रूरी नहीं।
+        needs_native_review: true
+  - id: science.c6.water.s1-what-is-evaporation.step-3
+    kind: explanation_step
+    structure: {order: 3}
+    locales:
+      en-IN:
+        title: The water comes back
+        text: >-
+          Water vapour in the air is still water. When the air cools, the vapour turns back into
+          tiny drops, like the drops on the outside of a cold glass, in clouds and as rain.
+      hi-IN:
+        title: पानी लौटकर आता है
+        text: >-
+          हवा में जलवाष्प भी पानी ही है। हवा ठंडी होने पर वाष्प फिर छोटी बूँदें बन जाती है, जैसे ठंडे
+          गिलास के बाहर की बूँदें, बादल और बारिश।
+        needs_native_review: true
+  # ---------------------------------------------------------------- worked example
+  - id: science.c6.water.s1-what-is-evaporation.example-1
+    kind: worked_example
+    structure:
+      answer: {type: text, value: "The water evaporated into the air as water vapour"}
+    locales:
+      en-IN:
+        problem: "After the rain, a puddle on the road is gone by evening. What happened to the water?"
+        steps:
+          - "The water was liquid in the morning."
+          - "The air and the sun slowly turned it into water vapour, a gas we cannot see."
+          - "The vapour mixed with the air: the water evaporated, it did not disappear."
+        answer: "It evaporated into the air as water vapour."
+      hi-IN:
+        problem: "बारिश के बाद सड़क का गड्ढा शाम तक सूख जाता है। पानी का क्या हुआ?"
+        steps:
+          - "सुबह पानी तरल था।"
+          - "हवा और धूप ने उसे धीरे-धीरे जलवाष्प बना दिया, जो दिखती नहीं।"
+          - "वाष्प हवा में मिल गई: पानी का वाष्पीकरण हुआ, वह गायब नहीं हुआ।"
+        answer: "वह जलवाष्प बनकर हवा में चला गया (वाष्पीकरण)।"
+        needs_native_review: true
+  # ---------------------------------------------------------------- misconceptions
+  - id: science.c6.water.s1-what-is-evaporation.misc-water-destroyed
+    kind: misconception
+    structure: {tag: water_destroyed}
+    locales:
+      en-IN:
+        title: Thinks the water is destroyed
+        description: The child says the water "disappeared" or "finished".
+        remediation: >-
+          Water never just vanishes. It became water vapour, a gas we can't see, and went into the
+          air. On a cold glass you can watch that vapour turn back into drops.
+      hi-IN:
+        title: सोचता है पानी खत्म हो गया
+        description: बच्चा कहता है पानी "गायब" या "खत्म" हो गया।
+        remediation: >-
+          पानी कभी यूँ ही खत्म नहीं होता। वह जलवाष्प बन गया, जो दिखती नहीं, और हवा में चला गया। ठंडे
+          गिलास पर तुम उस वाष्प को फिर बूँदें बनते देख सकते हो।
+        needs_native_review: true
+  - id: science.c6.water.s1-what-is-evaporation.misc-needs-boiling
+    kind: misconception
+    structure: {tag: needs_boiling}
+    locales:
+      en-IN:
+        title: Thinks water must boil to evaporate
+        description: The child believes evaporation happens only at boiling point.
+        remediation: >-
+          A wet towel dries on a cool morning without ever boiling. Water evaporates from its
+          surface at any temperature; heat just makes it faster.
+      hi-IN:
+        title: सोचता है भाप बनने के लिए उबलना ज़रूरी है
+        description: बच्चा मानता है कि वाष्पीकरण सिर्फ़ उबलने पर होता है।
+        remediation: >-
+          ठंडी सुबह भी गीला तौलिया बिना उबले सूख जाता है। पानी किसी भी तापमान पर अपनी सतह से भाप
+          बनता है; गर्मी बस इसे तेज़ करती है।
+        needs_native_review: true
+  - id: science.c6.water.s1-what-is-evaporation.misc-absorbed-by-surface
+    kind: misconception
+    structure: {tag: absorbed_by_surface}
+    locales:
+      en-IN:
+        title: Thinks the water soaked into something
+        description: The child says the water went into the line, the floor or the glass.
+        remediation: >-
+          A steel plate or a glass can't soak up water, yet water left on them still dries. The
+          water went up into the air as vapour, not into the object.
+      hi-IN:
+        title: सोचता है पानी किसी चीज़ में सोख गया
+        description: बच्चा कहता है पानी रस्सी, फ़र्श या गिलास में चला गया।
+        remediation: >-
+          स्टील की थाली या गिलास पानी नहीं सोख सकते, फिर भी उन पर रखा पानी सूख जाता है। पानी भाप बनकर
+          हवा में गया, चीज़ के अंदर नहीं।
+        needs_native_review: true
+  # ---------------------------------------------------------------- practice
+  - id: science.c6.water.s1-what-is-evaporation.practice-1
+    kind: practice_question
+    structure:
+      answer: {type: mcq, value: hair}
+      options: [hair, melt, freeze]
+    locales:
+      en-IN:
+        prompt: "Which of these is evaporation?"
+        options: ["Wet hair drying in the air", "Ice cream melting", "Water freezing in a tray"]
+        hints:
+          - "Evaporation is liquid water turning into vapour."
+          - "Melting is solid to liquid, and freezing is liquid to solid."
+          - "Where does liquid water go into the air?"
+      hi-IN:
+        prompt: "इनमें से वाष्पीकरण कौन-सा है?"
+        options: ["गीले बालों का हवा में सूखना", "आइसक्रीम का पिघलना", "ट्रे में पानी का जमना"]
+        hints:
+          - "वाष्पीकरण में तरल पानी भाप बनता है।"
+          - "पिघलना ठोस से तरल है, और जमना तरल से ठोस।"
+          - "कहाँ तरल पानी हवा में जाता है?"
+        needs_native_review: true
+  - id: science.c6.water.s1-what-is-evaporation.practice-2
+    kind: practice_question
+    structure:
+      answer: {type: mcq, value: evap}
+      options: [evap, glass, nothing]
+      misconceptions:
+        - {answer: nothing, tag: water_destroyed}
+        - {answer: glass, tag: absorbed_by_surface}
+    locales:
+      en-IN:
+        prompt: "A glass of water is left in a room for a week and now has less water. Why?"
+        options: ["Some water evaporated", "The glass soaked it up", "The water turned into nothing"]
+        hints:
+          - "Can a glass soak up water?"
+          - "Water does not turn into nothing."
+          - "Where can the water go from the open top of the glass?"
+      hi-IN:
+        prompt: "एक गिलास पानी हफ़्ते भर कमरे में रखा रहा और अब पानी कम है। क्यों?"
+        options: ["कुछ पानी भाप बनकर उड़ गया", "गिलास ने पानी सोख लिया", "पानी कुछ नहीं बन गया"]
+        hints:
+          - "क्या गिलास पानी सोख सकता है?"
+          - "पानी 'कुछ नहीं' नहीं बनता।"
+          - "गिलास के खुले मुँह से पानी कहाँ जा सकता है?"
+        needs_native_review: true
+  # ---------------------------------------------------------------- transfer (real-life prediction; rubric)
+  - id: science.c6.water.s1-what-is-evaporation.transfer-1
+    kind: transfer_question
+    structure:
+      answer: {type: text, value: "Yes, they dry; the water evaporates into the air as water vapour"}
+    locales:
+      en-IN:
+        prompt: >-
+          Predict: your mother spreads wet clothes in the sun in the morning. Will they be dry by
+          evening? Where will the water go?
+      hi-IN:
+        prompt: >-
+          अंदाज़ा लगाओ: माँ सुबह गीले कपड़े धूप में फैलाती हैं। क्या शाम तक वे सूख जाएँगे? पानी कहाँ
+          जाएगा?
+        needs_native_review: true
+  # ---------------------------------------------------------------- assessment
+  - id: science.c6.water.s1-what-is-evaporation.assess-1
+    kind: assessment_question
+    structure:
+      answer: {type: mcq, value: vapour}
+      options: [vapour, ice, nothing]
+      misconceptions:
+        - {answer: nothing, tag: water_destroyed}
+    locales:
+      en-IN:
+        prompt: "When water evaporates, it becomes:"
+        options: ["Water vapour", "Ice", "Nothing"]
+      hi-IN:
+        prompt: "वाष्पीकरण में पानी बन जाता है:"
+        options: ["जलवाष्प", "बर्फ़", "कुछ नहीं"]
+        needs_native_review: true
+  - id: science.c6.water.s1-what-is-evaporation.assess-2
+    kind: assessment_question
+    structure:
+      answer: {type: mcq, value: "yes"}
+      options: ["yes", "no"]
+      misconceptions:
+        - {answer: "no", tag: needs_boiling}
+    locales:
+      en-IN:
+        prompt: "Can a puddle dry on a cool, cloudy day?"
+        options: ["Yes", "No"]
+      hi-IN:
+        prompt: "क्या ठंडे, बादल वाले दिन भी गड्ढे का पानी सूख सकता है?"
+        options: ["हाँ", "नहीं"]
+        needs_native_review: true
+  # ---------------------------------------------------------------- rubric and revision
+  - id: science.c6.water.s1-what-is-evaporation.rubric
+    kind: rubric
+    structure:
+      criteria:
+        - {id: answer_correct, kind: answer, weight: 0.5}
+        - {id: reasoning_vapour, kind: reasoning, weight: 0.3}
+        - {id: transfer_correct, kind: transfer, weight: 0.2}
+    locales:
+      en-IN:
+        criteria:
+          answer_correct: Identifies evaporation correctly.
+          reasoning_vapour: >-
+            Explains that liquid water turns into water vapour (a gas) that goes into the air, and
+            that it is not destroyed.
+          transfer_correct: >-
+            Predicts correctly for the new everyday situation (the clothes dry) and says the water
+            evaporates into the air as vapour.
+      hi-IN:
+        criteria:
+          answer_correct: वाष्पीकरण को सही पहचानता है।
+          reasoning_vapour: समझाता है कि तरल पानी जलवाष्प (गैस) बनकर हवा में जाता है और खत्म नहीं होता।
+          transfer_correct: नई रोज़मर्रा की स्थिति में सही अंदाज़ा (कपड़े सूखेंगे) और बताता है कि पानी भाप बनकर हवा में जाता है।
+        needs_native_review: true
+  - id: science.c6.water.s1-what-is-evaporation.revision
+    kind: revision_config
+    structure:
+      intervals_days: [1, 3, 7, 21]
+      items_per_review: 2

@@ -1,0 +1,263 @@
+schema: objective/1
+id: science.c6.water.s3-cooling-effect
+version: 1
+titles:
+  en-IN: Evaporation cools things down
+  hi-IN: वाष्पीकरण से ठंडक
+prerequisites:
+  - science.c6.water.s1-what-is-evaporation
+rights: original_authored
+provenance:
+  author: Claude (AI draft)
+  created: 2026-11-28
+  sources_consulted:
+    - "NCERT Class 6 Curiosity, Ch 8 'A Journey through States of Water', section 8.6: metadata only (docs/research/ncert.md)"
+  notes: Independently authored; no NCERT text or images copied. Needs teacher review.
+mastery:
+  min_correct_practice: 2
+  require_reasoning: true
+  require_transfer_without_hints: true
+items:
+  # ---------------------------------------------------------------- diagnostic
+  - id: science.c6.water.s3-cooling-effect.diag-1
+    kind: diagnostic_question
+    structure:
+      answer: {type: mcq, value: evap}
+      options: [evap, cold, shade]
+      misconceptions:
+        - {answer: cold, tag: cooling_is_material}
+        - {answer: shade, tag: cooling_is_shade}
+    locales:
+      en-IN:
+        prompt: "Water in a clay pot (matka) stays cool in summer. Why?"
+        options: ["Water seeps out and evaporates from the pot's surface, taking heat away", "Clay is cold by nature", "The pot keeps the sunlight out"]
+      hi-IN:
+        prompt: "गर्मी में मटके का पानी ठंडा रहता है। क्यों?"
+        options: ["पानी रिसकर मटके की सतह से भाप बनता है और गर्मी ले जाता है", "मिट्टी अपने आप ठंडी होती है", "मटका धूप को अंदर नहीं आने देता"]
+        needs_native_review: true
+  - id: science.c6.water.s3-cooling-effect.diag-2
+    kind: diagnostic_question
+    structure:
+      answer: {type: mcq, value: evap}
+      options: [evap, cold_air, soap]
+      misconceptions:
+        - {answer: cold_air, tag: fan_makes_cold}
+    locales:
+      en-IN:
+        prompt: "After a bath you feel cool when you stand under a fan. Why?"
+        options: ["Water on your skin evaporates and takes heat from your body", "The fan blows cold air", "Soap is cold"]
+      hi-IN:
+        prompt: "नहाने के बाद पंखे के नीचे खड़े होने पर ठंडक लगती है। क्यों?"
+        options: ["त्वचा पर का पानी भाप बनकर शरीर की गर्मी ले जाता है", "पंखा ठंडी हवा फेंकता है", "साबुन ठंडा होता है"]
+        needs_native_review: true
+  # ---------------------------------------------------------------- explanation
+  - id: science.c6.water.s3-cooling-effect.step-1
+    kind: explanation_step
+    structure: {order: 1}
+    locales:
+      en-IN:
+        title: Evaporation takes heat away
+        text: >-
+          To turn into vapour, water needs heat. It takes that heat from whatever it is on: your
+          skin, a pot or a cloth. So the surface left behind becomes cooler.
+      hi-IN:
+        title: वाष्पीकरण गर्मी ले जाता है
+        text: >-
+          भाप बनने के लिए पानी को गर्मी चाहिए। वह यह गर्मी उसी चीज़ से लेता है जिस पर वह है: तुम्हारी
+          त्वचा, मटका या कपड़ा। इसलिए पीछे बची सतह ठंडी हो जाती है।
+        needs_native_review: true
+  - id: science.c6.water.s3-cooling-effect.step-2
+    kind: explanation_step
+    structure: {order: 2}
+    locales:
+      en-IN:
+        title: Sweat and the matka
+        text: >-
+          On a hot day we sweat; as the sweat evaporates, it cools our body. A matka has tiny pores,
+          so a little water seeps out and evaporates from its outside, keeping the water inside
+          cool. A breeze makes both work faster.
+      hi-IN:
+        title: पसीना और मटका
+        text: >-
+          गर्मी में हमें पसीना आता है; पसीना भाप बनता है तो शरीर ठंडा होता है। मटके में बहुत बारीक छेद
+          होते हैं, तो थोड़ा पानी बाहर रिसकर उसकी सतह से भाप बनता है और अंदर का पानी ठंडा रहता है।
+          हवा चले तो दोनों और तेज़ काम करते हैं।
+        needs_native_review: true
+  # ---------------------------------------------------------------- worked example
+  - id: science.c6.water.s3-cooling-effect.example-1
+    kind: worked_example
+    structure:
+      answer: {type: text, value: "The wet cloth's water evaporates, takes heat from the bottle, so the water cools"}
+    locales:
+      en-IN:
+        problem: "On a train, a traveller wraps a wet cloth around a water bottle and hangs it by the window. Why?"
+        steps:
+          - "The breeze from the window helps the water in the cloth evaporate."
+          - "To evaporate, the water takes heat from the cloth and the bottle."
+          - "So the bottle loses heat, and the water inside becomes cooler."
+        answer: "Evaporation from the wet cloth takes heat away, so the water stays cool."
+      hi-IN:
+        problem: "ट्रेन में एक यात्री पानी की बोतल पर गीला कपड़ा लपेटकर खिड़की के पास टाँग देता है। क्यों?"
+        steps:
+          - "खिड़की की हवा कपड़े के पानी को भाप बनने में मदद करती है।"
+          - "भाप बनने के लिए पानी कपड़े और बोतल से गर्मी लेता है।"
+          - "इसलिए बोतल की गर्मी कम होती है और अंदर का पानी ठंडा हो जाता है।"
+        answer: "गीले कपड़े से होने वाला वाष्पीकरण गर्मी ले जाता है, इसलिए पानी ठंडा रहता है।"
+        needs_native_review: true
+  # ---------------------------------------------------------------- misconceptions
+  - id: science.c6.water.s3-cooling-effect.misc-cooling-is-material
+    kind: misconception
+    structure: {tag: cooling_is_material}
+    locales:
+      en-IN:
+        title: Thinks the material itself is cold
+        description: The child says clay is "naturally cold".
+        remediation: >-
+          A dry clay pot gets as warm as anything else in the sun. It is the water seeping out and
+          evaporating from its surface that carries heat away.
+      hi-IN:
+        title: सोचता है चीज़ खुद ठंडी है
+        description: बच्चा कहता है मिट्टी "अपने आप ठंडी" होती है।
+        remediation: >-
+          सूखा मटका धूप में बाकी चीज़ों जितना ही गर्म हो जाता है। बाहर रिसकर सतह से भाप बनने वाला पानी
+          ही गर्मी ले जाता है।
+        needs_native_review: true
+  - id: science.c6.water.s3-cooling-effect.misc-fan-makes-cold
+    kind: misconception
+    structure: {tag: fan_makes_cold}
+    locales:
+      en-IN:
+        title: Thinks a fan makes the air cold
+        description: The child thinks the fan blows cold air.
+        remediation: >-
+          A fan only moves the air; the air is not colder. Moving air helps the water on your skin
+          evaporate faster, and that evaporation takes heat from you.
+      hi-IN:
+        title: सोचता है पंखा हवा ठंडी करता है
+        description: बच्चा सोचता है कि पंखा ठंडी हवा फेंकता है।
+        remediation: >-
+          पंखा सिर्फ़ हवा चलाता है; हवा ठंडी नहीं होती। चलती हवा त्वचा के पानी को जल्दी भाप बनाती है, और
+          वह वाष्पीकरण तुम्हारी गर्मी ले जाता है।
+        needs_native_review: true
+  - id: science.c6.water.s3-cooling-effect.misc-cooling-is-shade
+    kind: misconception
+    structure: {tag: cooling_is_shade}
+    locales:
+      en-IN:
+        title: Thinks shade alone keeps it cool
+        description: The child says the pot is cool only because it blocks sunlight.
+        remediation: >-
+          A steel pot in the same shade does not keep water as cool as a matka. The difference is
+          the water evaporating from the matka's surface.
+      hi-IN:
+        title: सोचता है सिर्फ़ छाया से ठंडक है
+        description: बच्चा कहता है मटका सिर्फ़ धूप रोकने से ठंडा रहता है।
+        remediation: >-
+          उसी छाया में स्टील का बर्तन पानी को मटके जितना ठंडा नहीं रखता। फ़र्क मटके की सतह से होने वाले
+          वाष्पीकरण का है।
+        needs_native_review: true
+  # ---------------------------------------------------------------- practice
+  - id: science.c6.water.s3-cooling-effect.practice-1
+    kind: practice_question
+    structure:
+      answer: {type: mcq, value: cool}
+      options: [cool, wet, dust]
+    locales:
+      en-IN:
+        prompt: "Why does our body sweat on a hot day?"
+        options: ["Sweat evaporates and cools the body", "To make the skin wet for no reason", "To keep dust away"]
+        hints:
+          - "What happens to sweat on your skin after a while?"
+          - "Evaporation needs heat."
+          - "Where does the heat for that evaporation come from?"
+      hi-IN:
+        prompt: "गर्मी के दिन हमें पसीना क्यों आता है?"
+        options: ["पसीना भाप बनकर शरीर को ठंडा करता है", "बिना वजह त्वचा गीली करने के लिए", "धूल दूर रखने के लिए"]
+        hints:
+          - "थोड़ी देर बाद त्वचा के पसीने का क्या होता है?"
+          - "वाष्पीकरण के लिए गर्मी चाहिए।"
+          - "उस वाष्पीकरण के लिए गर्मी कहाँ से आती है?"
+        needs_native_review: true
+  - id: science.c6.water.s3-cooling-effect.practice-2
+    kind: practice_question
+    structure:
+      answer: {type: mcq, value: clay}
+      options: [clay, steel]
+      misconceptions:
+        - {answer: steel, tag: cooling_is_shade}
+    locales:
+      en-IN:
+        prompt: "Both are kept in the same shade. Which keeps drinking water cooler in summer?"
+        options: ["An unglazed clay pot", "A closed steel pot"]
+        hints:
+          - "Which pot lets a little water seep out?"
+          - "Seeping water can evaporate from the outside."
+          - "Evaporation takes heat away."
+      hi-IN:
+        prompt: "दोनों एक ही छाया में रखे हैं। गर्मी में पीने का पानी कौन ज़्यादा ठंडा रखेगा?"
+        options: ["बिना पॉलिश वाला मिट्टी का मटका", "बंद स्टील का बर्तन"]
+        hints:
+          - "कौन-सा बर्तन थोड़ा पानी बाहर रिसने देता है?"
+          - "रिसा हुआ पानी बाहर से भाप बन सकता है।"
+          - "वाष्पीकरण गर्मी ले जाता है।"
+        needs_native_review: true
+  # ---------------------------------------------------------------- transfer (real-life prediction; rubric)
+  - id: science.c6.water.s3-cooling-effect.transfer-1
+    kind: transfer_question
+    structure:
+      answer: {type: text, value: "The water gets cooler because water in the wet cloth evaporates and takes heat away, faster in the breeze"}
+    locales:
+      en-IN:
+        prompt: >-
+          Predict: a friend wraps a wet handkerchief around a warm water bottle and keeps it in
+          the breeze for an hour. What happens to the water's temperature, and why?
+      hi-IN:
+        prompt: >-
+          अंदाज़ा लगाओ: एक दोस्त गुनगुने पानी की बोतल पर गीला रुमाल लपेटकर उसे एक घंटे हवा में रखता है।
+          पानी के तापमान का क्या होगा, और क्यों?
+        needs_native_review: true
+  # ---------------------------------------------------------------- assessment
+  - id: science.c6.water.s3-cooling-effect.assess-1
+    kind: assessment_question
+    structure:
+      answer: {type: mcq, value: evap}
+      options: [evap, cold_air]
+      misconceptions:
+        - {answer: cold_air, tag: fan_makes_cold}
+    locales:
+      en-IN:
+        prompt: "Wet clothes feel cool on the skin under a fan because:"
+        options: ["The water evaporates and takes heat away", "The fan makes the air cold"]
+      hi-IN:
+        prompt: "पंखे के नीचे गीले कपड़े त्वचा पर ठंडे लगते हैं क्योंकि:"
+        options: ["पानी भाप बनकर गर्मी ले जाता है", "पंखा हवा ठंडी कर देता है"]
+        needs_native_review: true
+  # ---------------------------------------------------------------- rubric and revision
+  - id: science.c6.water.s3-cooling-effect.rubric
+    kind: rubric
+    structure:
+      criteria:
+        - {id: answer_correct, kind: answer, weight: 0.5}
+        - {id: reasoning_heat_taken, kind: reasoning, weight: 0.3}
+        - {id: transfer_correct, kind: transfer, weight: 0.2}
+    locales:
+      en-IN:
+        criteria:
+          answer_correct: Chooses the evaporation-based explanation for the cooling.
+          reasoning_heat_taken: >-
+            Explains that evaporating water takes heat from the surface it is on, so that surface
+            (skin, pot, bottle) becomes cooler.
+          transfer_correct: >-
+            Predicts that the water becomes cooler and explains it by evaporation taking heat away
+            (a breeze helps).
+      hi-IN:
+        criteria:
+          answer_correct: ठंडक के लिए वाष्पीकरण वाली व्याख्या चुनता है।
+          reasoning_heat_taken: समझाता है कि भाप बनता पानी जिस सतह पर है उससे गर्मी लेता है, इसलिए वह सतह (त्वचा, मटका, बोतल) ठंडी होती है।
+          transfer_correct: अंदाज़ा लगाता है कि पानी ठंडा होगा और इसे वाष्पीकरण द्वारा गर्मी ले जाने से समझाता है (हवा मदद करती है)।
+        needs_native_review: true
+  - id: science.c6.water.s3-cooling-effect.revision
+    kind: revision_config
+    structure:
+      intervals_days: [1, 3, 7, 21]
+      items_per_review: 2

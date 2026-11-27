@@ -1,0 +1,281 @@
+schema: objective/1
+id: science.c6.water.s2-faster-slower
+version: 1
+titles:
+  en-IN: What makes water evaporate faster or slower
+  hi-IN: वाष्पीकरण तेज़ या धीमा क्यों होता है
+prerequisites:
+  - science.c6.water.s1-what-is-evaporation
+rights: original_authored
+provenance:
+  author: Claude (AI draft)
+  created: 2026-11-28
+  sources_consulted:
+    - "NCERT Class 6 Curiosity, Ch 8 'A Journey through States of Water', section 8.5: metadata only (docs/research/ncert.md)"
+  notes: Independently authored; no NCERT text or images copied. Needs teacher review.
+mastery:
+  min_correct_practice: 2
+  require_reasoning: true
+  require_transfer_without_hints: true
+items:
+  # ---------------------------------------------------------------- diagnostic
+  - id: science.c6.water.s2-faster-slower.diag-1
+    kind: diagnostic_question
+    structure:
+      answer: {type: mcq, value: spread}
+      options: [spread, folded, same]
+      misconceptions:
+        - {answer: folded, tag: surface_area_ignored}
+        - {answer: same, tag: surface_area_ignored}
+    locales:
+      en-IN:
+        prompt: "Which dries faster: a wet towel spread out, or the same towel folded?"
+        options: ["Spread out", "Folded", "Both the same"]
+      hi-IN:
+        prompt: "कौन जल्दी सूखेगा: फैलाया हुआ गीला तौलिया या वही तौलिया तह करके रखा हुआ?"
+        options: ["फैलाया हुआ", "तह किया हुआ", "दोनों बराबर"]
+        needs_native_review: true
+  - id: science.c6.water.s2-faster-slower.diag-2
+    kind: diagnostic_question
+    structure:
+      answer: {type: mcq, value: windy}
+      options: [windy, still]
+      misconceptions:
+        - {answer: still, tag: wind_ignored}
+    locales:
+      en-IN:
+        prompt: "Clothes dry faster on a:"
+        options: ["Windy day", "Still day with no breeze"]
+      hi-IN:
+        prompt: "कपड़े जल्दी सूखते हैं:"
+        options: ["हवा वाले दिन", "बिना हवा वाले दिन"]
+        needs_native_review: true
+  # ---------------------------------------------------------------- explanation
+  - id: science.c6.water.s2-faster-slower.step-1
+    kind: explanation_step
+    structure: {order: 1}
+    locales:
+      en-IN:
+        title: Heat and wind speed it up
+        text: >-
+          Water evaporates faster when it is warmer, as in the sun, and when wind blows the water
+          vapour away so more water can follow. That is why clothes dry quickly on a sunny,
+          windy day.
+      hi-IN:
+        title: गर्मी और हवा इसे तेज़ करते हैं
+        text: >-
+          गर्मी में, जैसे धूप में, पानी जल्दी भाप बनता है। हवा बनी हुई भाप को उड़ा ले जाती है, जिससे
+          और पानी भाप बन पाता है। इसीलिए धूप और हवा वाले दिन कपड़े जल्दी सूखते हैं।
+        needs_native_review: true
+  - id: science.c6.water.s2-faster-slower.step-2
+    kind: explanation_step
+    structure: {order: 2}
+    locales:
+      en-IN:
+        title: Spreading out and dry air help
+        text: >-
+          Evaporation happens at the surface, so spreading water out gives it more surface and it
+          dries faster. On damp, rainy days the air already holds a lot of water vapour, so
+          evaporation is slow.
+      hi-IN:
+        title: फैलाना और सूखी हवा मदद करते हैं
+        text: >-
+          वाष्पीकरण सतह से होता है, इसलिए पानी को फैलाने से सतह बड़ी होती है और वह जल्दी सूखता है। नम,
+          बारिश वाले दिनों में हवा में पहले से बहुत जलवाष्प होती है, इसलिए वाष्पीकरण धीमा होता है।
+        needs_native_review: true
+  # ---------------------------------------------------------------- worked example
+  - id: science.c6.water.s2-faster-slower.example-1
+    kind: worked_example
+    structure:
+      answer: {type: text, value: "Spread them thin in the sun on a dry, windy day"}
+    locales:
+      en-IN:
+        problem: "Your grandmother wants to dry red chillies quickly. How should she lay them out?"
+        steps:
+          - "Spread them in a thin layer, so more surface is open to the air."
+          - "Put them in the sun, where it is warmer."
+          - "Choose a dry, breezy day, so the vapour is carried away."
+        answer: "Spread them thin, in the sun, on a dry and windy day."
+      hi-IN:
+        problem: "दादी लाल मिर्चें जल्दी सुखाना चाहती हैं। उन्हें कैसे फैलाएँ?"
+        steps:
+          - "पतली परत में फैलाओ, ताकि ज़्यादा सतह हवा के संपर्क में रहे।"
+          - "धूप में रखो, जहाँ गर्मी ज़्यादा है।"
+          - "सूखा, हवा वाला दिन चुनो, ताकि भाप उड़ती रहे।"
+        answer: "पतली परत में, धूप में, सूखे और हवा वाले दिन।"
+        needs_native_review: true
+  # ---------------------------------------------------------------- misconceptions
+  - id: science.c6.water.s2-faster-slower.misc-surface-area-ignored
+    kind: misconception
+    structure: {tag: surface_area_ignored}
+    locales:
+      en-IN:
+        title: Ignores how spread out the water is
+        description: The child thinks a folded towel dries as fast as a spread one.
+        remediation: >-
+          Water evaporates from the surface. A folded towel hides most of its wet cloth inside, so
+          less water touches the air. Spread it out and it dries faster.
+      hi-IN:
+        title: पानी कितना फैला है, इस पर ध्यान नहीं
+        description: बच्चा सोचता है कि तह किया तौलिया भी फैले तौलिए जितना जल्दी सूखेगा।
+        remediation: >-
+          पानी सतह से भाप बनता है। तह किए तौलिए का ज़्यादातर गीला हिस्सा अंदर छिपा रहता है, तो कम पानी
+          हवा को छूता है। फैलाओ तो जल्दी सूखेगा।
+        needs_native_review: true
+  - id: science.c6.water.s2-faster-slower.misc-wind-ignored
+    kind: misconception
+    structure: {tag: wind_ignored}
+    locales:
+      en-IN:
+        title: Ignores the wind
+        description: The child thinks wind makes no difference to drying.
+        remediation: >-
+          Wind carries the water vapour away from the cloth, making room for more water to
+          evaporate. That is why a fan dries a wet floor faster.
+      hi-IN:
+        title: हवा पर ध्यान नहीं
+        description: बच्चा सोचता है कि हवा से सूखने में कोई फ़र्क नहीं पड़ता।
+        remediation: >-
+          हवा कपड़े के पास की भाप को उड़ा ले जाती है, जिससे और पानी भाप बन पाता है। इसीलिए पंखे से
+          गीला फ़र्श जल्दी सूखता है।
+        needs_native_review: true
+  - id: science.c6.water.s2-faster-slower.misc-humidity-ignored
+    kind: misconception
+    structure: {tag: humidity_ignored}
+    locales:
+      en-IN:
+        title: Ignores damp air
+        description: The child doesn't see why clothes dry slowly in the rainy season.
+        remediation: >-
+          In the rainy season the air is already full of water vapour, so it can take in only a
+          little more. Evaporation slows down, and clothes stay damp longer.
+      hi-IN:
+        title: नम हवा पर ध्यान नहीं
+        description: बच्चा नहीं समझ पाता कि बारिश में कपड़े धीरे क्यों सूखते हैं।
+        remediation: >-
+          बारिश के मौसम में हवा में पहले से बहुत जलवाष्प होती है, तो वह थोड़ी ही और ले पाती है।
+          वाष्पीकरण धीमा हो जाता है और कपड़े देर तक गीले रहते हैं।
+        needs_native_review: true
+  # ---------------------------------------------------------------- practice
+  - id: science.c6.water.s2-faster-slower.practice-1
+    kind: practice_question
+    structure:
+      answer: {type: mcq, value: damp}
+      options: [damp, bright, heavy]
+      misconceptions:
+        - {answer: bright, tag: humidity_ignored}
+        - {answer: heavy, tag: humidity_ignored}
+    locales:
+      en-IN:
+        prompt: "Why do clothes take longer to dry in the rainy season?"
+        options: ["The air is already damp", "The sun is too bright", "The clothes are heavier"]
+        hints:
+          - "Think about the air in the rainy season."
+          - "Can air hold water vapour?"
+          - "Air that is already full of vapour takes in very little more."
+      hi-IN:
+        prompt: "बारिश के मौसम में कपड़े देर से क्यों सूखते हैं?"
+        options: ["हवा पहले से नम होती है", "धूप बहुत तेज़ होती है", "कपड़े भारी होते हैं"]
+        hints:
+          - "बारिश के मौसम की हवा के बारे में सोचो।"
+          - "क्या हवा जलवाष्प रख सकती है?"
+          - "जो हवा पहले से भाप से भरी है, वह और ज़्यादा नहीं ले पाती।"
+        needs_native_review: true
+  - id: science.c6.water.s2-faster-slower.practice-2
+    kind: practice_question
+    structure:
+      answer: {type: mcq, value: fan}
+      options: [fan, close, pour]
+      misconceptions:
+        - {answer: close, tag: wind_ignored}
+    locales:
+      en-IN:
+        prompt: "To dry a wet floor quickly, you should:"
+        options: ["Switch on the fan", "Close all the windows", "Pour more water"]
+        hints:
+          - "What carries water vapour away?"
+          - "Moving air helps evaporation."
+          - "Which choice makes the air move?"
+      hi-IN:
+        prompt: "गीला फ़र्श जल्दी सुखाने के लिए तुम्हें चाहिए:"
+        options: ["पंखा चला देना", "सारी खिड़कियाँ बंद कर देना", "और पानी डाल देना"]
+        hints:
+          - "भाप को कौन उड़ा ले जाता है?"
+          - "चलती हवा वाष्पीकरण में मदद करती है।"
+          - "कौन-सा विकल्प हवा चलाता है?"
+        needs_native_review: true
+  # ---------------------------------------------------------------- transfer (real-life prediction; rubric)
+  - id: science.c6.water.s2-faster-slower.transfer-1
+    kind: transfer_question
+    structure:
+      answer: {type: text, value: "The plate in the sun on the windy terrace dries first: heat and wind speed up evaporation"}
+    locales:
+      en-IN:
+        prompt: >-
+          Predict: two plates hold the same amount of water. One is in a shady corner of a closed
+          room; the other is in the sun on a windy terrace. Which dries first, and why?
+      hi-IN:
+        prompt: >-
+          अंदाज़ा लगाओ: दो थालियों में बराबर पानी है। एक बंद कमरे के छायादार कोने में है, दूसरी धूप और
+          हवा वाली छत पर। कौन-सी पहले सूखेगी, और क्यों?
+        needs_native_review: true
+  # ---------------------------------------------------------------- assessment
+  - id: science.c6.water.s2-faster-slower.assess-1
+    kind: assessment_question
+    structure:
+      answer: {type: mcq, value: plate}
+      options: [plate, glass]
+      misconceptions:
+        - {answer: glass, tag: surface_area_ignored}
+    locales:
+      en-IN:
+        prompt: "The same water is poured into a wide plate and into a narrow glass. Which loses water faster?"
+        options: ["The wide plate", "The narrow glass"]
+      hi-IN:
+        prompt: "बराबर पानी एक चौड़ी थाली और एक पतले गिलास में डाला गया। किसका पानी जल्दी कम होगा?"
+        options: ["चौड़ी थाली", "पतला गिलास"]
+        needs_native_review: true
+  - id: science.c6.water.s2-faster-slower.assess-2
+    kind: assessment_question
+    structure:
+      answer: {type: mcq, value: sunny}
+      options: [sunny, cloudy]
+      misconceptions:
+        - {answer: cloudy, tag: humidity_ignored}
+    locales:
+      en-IN:
+        prompt: "Washed clothes dry faster on a:"
+        options: ["Hot, sunny, dry day", "Damp, cloudy day"]
+      hi-IN:
+        prompt: "धुले कपड़े जल्दी सूखते हैं:"
+        options: ["गर्म, धूप वाले सूखे दिन", "नम, बादल वाले दिन"]
+        needs_native_review: true
+  # ---------------------------------------------------------------- rubric and revision
+  - id: science.c6.water.s2-faster-slower.rubric
+    kind: rubric
+    structure:
+      criteria:
+        - {id: answer_correct, kind: answer, weight: 0.5}
+        - {id: reasoning_factor, kind: reasoning, weight: 0.3}
+        - {id: transfer_correct, kind: transfer, weight: 0.2}
+    locales:
+      en-IN:
+        criteria:
+          answer_correct: Chooses the condition that makes evaporation faster or slower correctly.
+          reasoning_factor: >-
+            Names the factor that matters (heat, wind, spreading out or damp air) and how it
+            changes evaporation.
+          transfer_correct: >-
+            Predicts correctly which dries first in a new situation and gives at least one correct
+            reason (sun or heat, wind, larger surface, dry air).
+      hi-IN:
+        criteria:
+          answer_correct: वह स्थिति सही चुनता है जो वाष्पीकरण तेज़ या धीमा करती है।
+          reasoning_factor: ज़रूरी कारण बताता है (गर्मी, हवा, फैलाव या नम हवा) और वह वाष्पीकरण को कैसे बदलता है।
+          transfer_correct: नई स्थिति में सही अंदाज़ा कि पहले कौन सूखेगा, और कम से कम एक सही कारण (धूप या गर्मी, हवा, बड़ी सतह, सूखी हवा)।
+        needs_native_review: true
+  - id: science.c6.water.s2-faster-slower.revision
+    kind: revision_config
+    structure:
+      intervals_days: [1, 3, 7, 21]
+      items_per_review: 2

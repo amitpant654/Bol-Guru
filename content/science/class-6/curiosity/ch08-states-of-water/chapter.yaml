@@ -1,0 +1,35 @@
+schema: chapter/1
+# Metadata only (CUR-02), verified 2026-11-27 and re-checked 2026-11-28: docs/research/ncert.md
+# (§8.1 evaporation, §8.5 faster or slower, §8.6 cooling effect). No NCERT text or images copied.
+textbook:
+  id: ncert.c6.science.fecu1
+  class: 6
+  subject: science
+  title: Curiosity
+  medium: en
+  ncert_code: fecu1
+  edition: "First edition July 2024; reprinted December 2024 and January 2026"
+  source_url: https://ncert.nic.in/textbook/pdf/fecu1ps.pdf
+  verification_status: verified
+  verified_at: 2026-11-27
+  verified_by: "Phase 0 research by Claude Code from ncert.nic.in (docs/research/ncert.md)"
+  version: 1
+chapter:
+  id: ncert.c6.science.fecu1.ch08
+  number: 8
+  title: A Journey through States of Water
+  source_url: https://ncert.nic.in/textbook/pdf/fecu108.pdf
+  verification_status: verified
+  verified_at: 2026-11-27
+  verified_by: "Phase 0 research by Claude Code from ncert.nic.in (docs/research/ncert.md); re-checked 2026-11-28"
+  version: 1
+topics:
+  - id: science.c6.water.evaporation
+    version: 1
+    titles:
+      en-IN: Evaporation
+      hi-IN: वाष्पीकरण
+    objectives:
+      - s1-what-is-evaporation
+      - s2-faster-slower
+      - s3-cooling-effect

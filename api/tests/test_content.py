@@ -42,7 +42,10 @@ def test_seed_content_is_clean() -> None:
     assert lint_tree(tree) == []
     assert tree.supported_locales == ["en-IN", "hi-IN"]
     assert {c for c, p in tree.packs.items() if p["status"] == "planned"} == {"mr-IN", "es"}
-    assert len(tree.objectives) == 3
+    # CONTENT-06: one verified chapter per subject, 3 objectives each.
+    assert len(tree.objectives) == 9 and len(tree.chapters) == 3
+    subjects = {c.data["textbook"]["subject"] for c in tree.chapters}
+    assert subjects == {"mathematics", "english", "science"}
 
 
 def test_scn_math_01_mapping_present() -> None:
