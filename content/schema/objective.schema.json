@@ -57,9 +57,20 @@
             "type": "object",
             "additionalProperties": false,
             "required": ["answer", "tag"],
-            "properties": {"answer": {"type": "string"}, "tag": {"type": "string", "pattern": "^[a-z_]+$"}}
+            "properties": {"answer": {"type": "string"}, "tag": {"type": "string", "pattern": "^[a-z_]+$"}, "gap": {"$ref": "common.schema.json#/$defs/stableId", "description": "Diagnostics only: this answer shows a gap in this prerequisite objective (route there if it isn't mastered)."}}
           }
         }
+      }
+    },
+    "illustration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "rights", "provenance"],
+      "description": "CONTENT-05: a static authored SVG in the chapter's illustrations/ folder; nothing is generated at runtime.",
+      "properties": {
+        "file": {"type": "string", "pattern": "^[a-z0-9-]+\\.svg$"},
+        "rights": {"$ref": "common.schema.json#/$defs/rights"},
+        "provenance": {"$ref": "common.schema.json#/$defs/provenance"}
       }
     },
     "variantBase": {
@@ -87,8 +98,8 @@
           "then": {
             "required": ["locales"],
             "properties": {
-              "structure": {"type": "object", "additionalProperties": false, "required": ["order"], "properties": {"order": {"type": "integer", "minimum": 1}}},
-              "locales": {"additionalProperties": {"allOf": [{"$ref": "#/$defs/variantBase"}], "type": "object", "unevaluatedProperties": false, "required": ["text"], "properties": {"title": {"type": "string"}, "text": {"type": "string", "minLength": 1}, "caption": {"type": "string"}, "needs_native_review": true}}}
+              "structure": {"type": "object", "additionalProperties": false, "required": ["order"], "properties": {"order": {"type": "integer", "minimum": 1}, "illustration": {"$ref": "#/$defs/illustration"}}},
+              "locales": {"additionalProperties": {"allOf": [{"$ref": "#/$defs/variantBase"}], "type": "object", "unevaluatedProperties": false, "required": ["text"], "properties": {"title": {"type": "string"}, "text": {"type": "string", "minLength": 1}, "caption": {"type": "string"}, "illustration_alt": {"type": "string", "minLength": 1}, "needs_native_review": true}}}
             }
           }
         },
@@ -97,8 +108,8 @@
           "then": {
             "required": ["locales"],
             "properties": {
-              "structure": {"type": "object", "additionalProperties": false, "properties": {"answer": {"$ref": "#/$defs/answer"}}},
-              "locales": {"additionalProperties": {"type": "object", "unevaluatedProperties": false, "required": ["problem", "steps", "answer"], "properties": {"problem": {"type": "string"}, "steps": {"type": "array", "items": {"type": "string"}, "minItems": 2}, "answer": {"type": "string"}, "needs_native_review": {"type": "boolean"}}}}
+              "structure": {"type": "object", "additionalProperties": false, "properties": {"answer": {"$ref": "#/$defs/answer"}, "illustration": {"$ref": "#/$defs/illustration"}}},
+              "locales": {"additionalProperties": {"type": "object", "unevaluatedProperties": false, "required": ["problem", "steps", "answer"], "properties": {"problem": {"type": "string"}, "steps": {"type": "array", "items": {"type": "string"}, "minItems": 2}, "answer": {"type": "string"}, "illustration_alt": {"type": "string", "minLength": 1}, "needs_native_review": {"type": "boolean"}}}}
             }
           }
         },

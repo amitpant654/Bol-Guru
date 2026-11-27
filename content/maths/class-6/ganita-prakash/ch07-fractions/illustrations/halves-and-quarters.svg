@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 220" width="520" height="220" role="img" aria-labelledby="t d">
+  <!-- BoloGuru authored illustration (CONTENT-05). Original, AI-drafted (Claude), 2026-11-28; needs teacher review. No NCERT images used. -->
+  <title id="t">A half and a quarter of the same bar</title>
+  <desc id="d">Two bars of the same length. The first is cut into 2 equal parts with 1 shaded (1/2). The second is cut into 4 equal parts with 1 shaded (1/4). The half piece is bigger than the quarter piece.</desc>
+  <rect width="520" height="220" fill="#ffffff"/>
+  <rect x="20.0" y="30" width="200.0" height="60" fill="#1f4e79" stroke="#1a1a1a" stroke-width="2"/>
+  <rect x="220.0" y="30" width="200.0" height="60" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+  <text x="436" y="67.0" font-family="system-ui, sans-serif" font-size="22" fill="#1a1a1a">1/2</text>
+  <rect x="20.0" y="130" width="100.0" height="60" fill="#1f4e79" stroke="#1a1a1a" stroke-width="2"/>
+  <rect x="120.0" y="130" width="100.0" height="60" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+  <rect x="220.0" y="130" width="100.0" height="60" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+  <rect x="320.0" y="130" width="100.0" height="60" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+  <text x="436" y="167.0" font-family="system-ui, sans-serif" font-size="22" fill="#1a1a1a">1/4</text>
+</svg>

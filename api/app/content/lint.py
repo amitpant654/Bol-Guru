@@ -15,7 +15,13 @@ MIN_EXPLANATION_STEPS = 2
 MIN_HINT_LEVELS = 3
 
 
-def lint_objective(doc: ObjectiveDoc, locales: list[str]) -> list[str]:
+ILLUSTRATED = {"explanation_step", "worked_example"}
+
+
+def lint_objective(
+    doc: ObjectiveDoc, locales: list[str], ancestors: set[str] | None = None
+) -> list[str]:
+    """`ancestors`: every objective this one (transitively) requires; `gap` must name one."""
     errs: list[str] = []
     items = doc.data["items"]
     kinds = Counter(i["kind"] for i in items)
@@ -50,6 +56,30 @@ def lint_objective(doc: ObjectiveDoc, locales: list[str]) -> list[str]:
         errs.append("needs at least 1 misconception mapping (answer -> tag) on a question")
     for tag in sorted(set(mapped) - tags):
         errs.append(f"misconception tag '{tag}' is mapped but has no misconception item")
+
+    for item in items:
+        for m in (
+            item["structure"].get("misconceptions", []) if item["kind"] in QUESTION_KINDS else []
+        ):
+            gap = m.get("gap")
+            if gap is None:
+                continue
+            if item["kind"] != "diagnostic_question":
+                errs.append(f"{item['id']}: gap is only allowed on diagnostic questions")
+            elif gap not in (ancestors or set()):
+                errs.append(f"{item['id']}: gap '{gap}' is not a prerequisite of {doc.id}")
+        illustration = (
+            item["structure"].get("illustration") if item["kind"] in ILLUSTRATED else None
+        )
+        if illustration is not None:
+            path = doc.path.parent.parent / "illustrations" / illustration["file"]
+            if not path.is_file():
+                errs.append(
+                    f"{item['id']}: illustration {illustration['file']} not found at {path}"
+                )
+            for locale in locales:
+                if not item.get("locales", {}).get(locale, {}).get("illustration_alt"):
+                    errs.append(f"{item['id']}: {locale} needs illustration_alt (accessibility)")
 
     for item in items:
         where = item["id"]
@@ -87,6 +117,18 @@ def lint_objective(doc: ObjectiveDoc, locales: list[str]) -> list[str]:
     return [f"{doc.path}: {e}" for e in errs]
 
 
+def ancestors_of(tree: ContentTree, objective_id: str) -> set[str]:
+    seen: set[str] = set()
+    stack = list(tree.objectives[objective_id].data["prerequisites"])
+    while stack:
+        oid = stack.pop()
+        if oid in seen or oid not in tree.objectives:
+            continue
+        seen.add(oid)
+        stack.extend(tree.objectives[oid].data["prerequisites"])
+    return seen
+
+
 def lint_tree(tree: ContentTree) -> list[str]:
     errors = list(tree.errors)
     locales = tree.supported_locales
@@ -96,7 +138,7 @@ def lint_tree(tree: ContentTree) -> list[str]:
         missing = [loc for loc in locales if loc not in doc.data["titles"]]
         if missing:
             errors.append(f"{doc.path}: titles missing for {missing}")
-        errors.extend(lint_objective(doc, locales))
+        errors.extend(lint_objective(doc, locales, ancestors_of(tree, doc.id)))
     for chapter in tree.chapters:
         for topic in chapter.data["topics"]:
             missing = [loc for loc in locales if loc not in topic["titles"]]

@@ -27,7 +27,9 @@ items:
       answer: {type: fraction, value: "3/4", accept_equivalent: true}
       misconceptions:
         - {answer: "2/6", tag: added_denominators}
-        - {answer: "2/4", tag: numerators_not_scaled}
+        # Gap routing (Phase 3, AI draft, needs teacher review): not scaling the numerator is an
+        # equivalent-fractions gap, so route to o1 first if o1 is not mastered.
+        - {answer: "2/4", tag: numerators_not_scaled, gap: math.c6.fractions.o1-equivalent}
     locales:
       en-IN:
         prompt: What is 1/2 + 1/4?
@@ -40,7 +42,7 @@ items:
       answer: {type: fraction, value: "1/2", accept_equivalent: true}
       misconceptions:
         - {answer: "2/9", tag: added_denominators}
-        - {answer: "2/6", tag: numerators_not_scaled}
+        - {answer: "2/6", tag: numerators_not_scaled, gap: math.c6.fractions.o1-equivalent}
     locales:
       en-IN:
         prompt: What is 1/3 + 1/6?
@@ -50,16 +52,27 @@ items:
   # ---------------------------------------------------------------- explanation
   - id: math.c6.fractions.o3-add-unlike.step-1
     kind: explanation_step
-    structure: {order: 1}
+    structure:
+      order: 1
+      illustration:
+        file: halves-and-quarters.svg
+        rights: original_authored
+        provenance:
+          author: Claude (AI draft)
+          created: 2026-11-28
+          sources_consulted: ["None: simple fraction bars drawn from scratch"]
+          notes: Hand-written static SVG. Needs teacher review.
     locales:
       en-IN:
         title: Different denominators, different-size pieces
+        illustration_alt: "Two equal bars: one half shaded on the first, one quarter shaded on the second. The half is bigger."
         text: >-
           1/2 is one big piece (a half). 1/4 is one smaller piece (a quarter). You cannot just
           count them together, because they are not the same size. First make the pieces the same
           size.
       hi-IN:
         title: अलग हर, अलग नाप के टुकड़े
+        illustration_alt: "दो बराबर पट्टियाँ: पहली में आधा रंगा है, दूसरी में एक चौथाई। आधा बड़ा है।"
         text: >-
           1/2 एक बड़ा टुकड़ा है (आधा)। 1/4 एक छोटा टुकड़ा है (चौथाई)। इन्हें सीधे साथ नहीं गिन सकते,
           क्योंकि ये एक नाप के नहीं हैं। पहले टुकड़ों को एक नाप का बनाओ।
@@ -83,15 +96,26 @@ items:
         needs_native_review: true
   - id: math.c6.fractions.o3-add-unlike.step-3
     kind: explanation_step
-    structure: {order: 3}
+    structure:
+      order: 3
+      illustration:
+        file: half-equals-two-quarters.svg
+        rights: original_authored
+        provenance:
+          author: Claude (AI draft)
+          created: 2026-11-28
+          sources_consulted: ["None: simple fraction bars drawn from scratch"]
+          notes: Hand-written static SVG. Needs teacher review.
     locales:
       en-IN:
         title: Rewrite both fractions with that denominator
+        illustration_alt: "Two equal bars: 1 of 2 parts shaded and 2 of 4 parts shaded. The shaded amounts are the same: 1/2 = 2/4."
         text: >-
           Use equivalent fractions. 1/2 = 2/4, because 1 × 2 = 2 and 2 × 2 = 4. Remember to multiply
           the numerator too. Now both fractions are quarters: 2/4 and 1/4.
       hi-IN:
         title: दोनों भिन्नों को उसी हर में लिखो
+        illustration_alt: "दो बराबर पट्टियाँ: 2 में से 1 भाग रंगा और 4 में से 2 भाग रंगे। रंगा हिस्सा बराबर है: 1/2 = 2/4।"
         text: >-
           तुल्य भिन्न का इस्तेमाल करो। 1/2 = 2/4, क्योंकि 1 × 2 = 2 और 2 × 2 = 4। अंश को भी गुणा
           करना मत भूलो। अब दोनों चौथाई हैं: 2/4 और 1/4।
@@ -117,9 +141,18 @@ items:
     kind: worked_example
     structure:
       answer: {type: fraction, value: "3/4", accept_equivalent: true}
+      illustration:
+        file: two-quarters-plus-one-quarter.svg
+        rights: original_authored
+        provenance:
+          author: Claude (AI draft)
+          created: 2026-11-28
+          sources_consulted: ["None: simple fraction bars drawn from scratch"]
+          notes: Hand-written static SVG. Needs teacher review.
     locales:
       en-IN:
         problem: Add 1/2 + 1/4.
+        illustration_alt: "Bars cut into quarters: 2 quarters, plus 1 quarter, make 3 quarters (3/4)."
         steps:
           - "The denominators are 2 and 4. 4 is a multiple of 2, so use 4 as the common denominator."
           - "Rewrite 1/2 in quarters: 1/2 = (1 × 2)/(2 × 2) = 2/4."
@@ -127,6 +160,7 @@ items:
         answer: 3/4
       hi-IN:
         problem: 1/2 + 1/4 जोड़ो।
+        illustration_alt: "चौथाई में कटी पट्टियाँ: 2 चौथाई और 1 चौथाई मिलकर 3 चौथाई (3/4)।"
         steps:
           - "हर 2 और 4 हैं। 4, 2 का गुणज है, इसलिए समान हर 4 लो।"
           - "1/2 को चौथाई में लिखो: 1/2 = (1 × 2)/(2 × 2) = 2/4।"

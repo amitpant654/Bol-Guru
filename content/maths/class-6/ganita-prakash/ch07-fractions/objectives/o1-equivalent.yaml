@@ -53,16 +53,27 @@ items:
   # ---------------------------------------------------------------- explanation
   - id: math.c6.fractions.o1-equivalent.step-1
     kind: explanation_step
-    structure: {order: 1}
+    structure:
+      order: 1
+      illustration:
+        file: half-equals-two-quarters.svg
+        rights: original_authored
+        provenance:
+          author: Claude (AI draft)
+          created: 2026-11-28
+          sources_consulted: ["None: simple fraction bars drawn from scratch"]
+          notes: Hand-written static SVG. Needs teacher review.
     locales:
       en-IN:
         title: Same amount, different names
+        illustration_alt: "Two equal bars: 1 of 2 parts shaded and 2 of 4 parts shaded. The shaded amounts are the same: 1/2 = 2/4."
         text: >-
           Cut a roti into 2 equal pieces and take 1: that is 1/2. Cut the same roti into 4 equal
           pieces and take 2: that is 2/4. You are holding exactly the same amount of roti. So 1/2
           and 2/4 are equivalent fractions.
       hi-IN:
         title: मात्रा वही, नाम अलग
+        illustration_alt: "दो बराबर पट्टियाँ: 2 में से 1 भाग रंगा और 4 में से 2 भाग रंगे। रंगा हिस्सा बराबर है: 1/2 = 2/4।"
         text: >-
           एक रोटी के 2 बराबर टुकड़े करो और 1 टुकड़ा लो: यह 1/2 है। उसी रोटी के 4 बराबर टुकड़े करो और
           2 टुकड़े लो: यह 2/4 है। तुम्हारे हाथ में रोटी उतनी ही है। इसलिए 1/2 और 2/4 तुल्य भिन्न
