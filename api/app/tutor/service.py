@@ -341,6 +341,59 @@ async def render(db: AsyncSession, sess: LessonSession, effects: list[Effect]) -
     return out
 
 
+class Block(BaseModel):
+    """One authored block for the on-screen viewer (UX-01). Never an answer key."""
+
+    block_id: str
+    kind: str
+    title: str | None = None
+    text: str | None = None
+    steps: list[str] = []
+    caption: str | None = None
+    illustration_url: str | None = None
+    illustration_alt: str | None = None
+    is_draft: bool = False
+
+
+def _block(item: Item) -> Block:
+    b = item.body
+    ill = item.structure.get("illustration")
+    text = b.get("text") or b.get("remediation") or b.get("problem") or b.get("prompt")
+    steps = [str(x) for x in b.get("steps", [])]
+    if item.kind == "worked_example" and b.get("answer"):
+        steps.append(f"= {b['answer']}")
+    return Block(
+        block_id=item.id,
+        kind=item.kind,
+        title=b.get("title"),
+        text=None if text is None else str(text),
+        steps=steps,
+        caption=b.get("caption"),
+        illustration_url=f"/api/student/illustrations/{ill['file']}" if ill else None,
+        illustration_alt=b.get("illustration_alt") if ill else None,
+        is_draft=item.is_draft,
+    )
+
+
+async def material(db: AsyncSession, sess: LessonSession) -> list[Block]:
+    """The manifest of every block this session can show, in its locale (ENG-08: the client
+    drops events for blocks it doesn't know)."""
+    state = State.model_validate(sess.state)
+    p = state.plan
+    ids = [
+        *p.diagnostic,
+        *p.steps,
+        *p.examples,
+        *p.misconceptions.values(),
+        *p.practice,
+        *p.transfer,
+        *p.test,
+        *p.revision,
+    ]
+    items = await load_items(db, ids, state.locale)
+    return [_block(items[i]) for i in dict.fromkeys(ids) if i in items]
+
+
 def view(sess: LessonSession, messages: list[Message]) -> View:
     state = State.model_validate(sess.state)
     test = (

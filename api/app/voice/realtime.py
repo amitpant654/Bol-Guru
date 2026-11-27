@@ -32,7 +32,8 @@ Rules you must always follow:
 - Keep turns short. Ask one thing at a time and then wait for the child."""
 
 TEACHING = """Mode: TEACHING. Explain the current authored block naturally and check understanding.
-The child may interrupt you at any time; stop and listen."""
+When a block has steps, call set_authored_content_step before each step so the screen highlights
+it. The child may interrupt you at any time; stop and listen."""
 
 ASSESSMENT = """Mode: ASSESSMENT (chapter test). Read each question exactly as given, word for
 word. Do not explain, hint or say whether an answer is right until evaluate_answer returns. Then

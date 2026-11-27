@@ -1,20 +1,31 @@
 """Routes for a student-scoped (kid mode) session. Phase 1: profile plus a read-only preview of
 authored material. Lessons, questions and grading arrive with the engine in Phase 2."""
 
+import asyncio
+import re
 from datetime import datetime
+from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.authz import Principal, load_student, require
 from app.config import settings
 from app.content.serve import DRAFT_BADGE, ServedItem, served_items, supported_locales
 from app.deps import get_db
-from app.models import Chapter, Objective, Textbook, Topic
-from app.tutor import revision
+from app.models import (
+    Chapter,
+    ContentItem,
+    Objective,
+    ObjectiveCompletion,
+    RevisionItem,
+    Textbook,
+    Topic,
+)
+from app.tutor import mastery, revision
 
 router = APIRouter(prefix="/api/student", tags=["student"])
 StudentP = Annotated[Principal, Depends(require("student"))]
@@ -135,3 +146,108 @@ async def material(objective_id: str, locale: str, principal: StudentP, db: Db) 
         draft_badge=DRAFT_BADGE,
         items=await served_items(db, objective_id, locale),
     )
+
+
+# ---------------------------------------------------------------- Phase 3: progress, illustrations
+
+ILLUSTRATION_NAME = re.compile(r"^[a-z0-9-]+\.svg$")
+SVG_HEADERS = {
+    # Static authored SVGs only (CONTENT-05); no scripts or external loads, ever.
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "private, max-age=3600",
+}
+
+
+class Completion(BaseModel):
+    done: int
+    total: int
+
+
+class MasteryView(BaseModel):
+    mastered: bool
+    practice_correct: int
+    practice_needed: int
+    reasoning: str
+    transfer: str
+
+
+class RevisionView(BaseModel):
+    step: int
+    due_at: datetime | None
+
+
+class ObjectiveProgress(BaseModel):
+    objective_id: str
+    lesson_id: str
+    titles: dict[str, str]
+    completion: Completion
+    mastery: MasteryView
+    revision: RevisionView | None
+
+
+@router.get("/progress")
+async def progress(principal: StudentP, db: Db) -> list[ObjectiveProgress]:
+    """CUR-05: completion (content covered) and mastery (verified evidence), side by side and
+    never derived from each other. Read-only: nothing is recorded here."""
+    assert principal.student_id is not None
+    student = await load_student(db, principal, principal.student_id)
+    rows = await db.execute(
+        select(Objective)
+        .join(Topic, Topic.id == Objective.topic_id)
+        .join(Chapter, Chapter.id == Topic.chapter_id)
+        .join(Textbook, Textbook.id == Chapter.textbook_id)
+        .where(Textbook.grade_id == student.grade, Textbook.subject_id.in_(student.subjects))
+        .order_by(Chapter.id, Topic.position, Objective.position)
+    )
+    out: list[ObjectiveProgress] = []
+    for (obj,) in rows:
+        total = await db.scalar(
+            select(func.count()).where(
+                ContentItem.objective_id == obj.id, ContentItem.kind.in_(mastery.BLOCK_KINDS)
+            )
+        )
+        comp = await db.get(ObjectiveCompletion, (student.id, obj.id))
+        report = await mastery.evaluate(db, student.id, obj.id, record=False)
+        recorded = await mastery.mastered(db, student.id, obj.id)
+        rev = await db.get(RevisionItem, (student.id, obj.id))
+        out.append(
+            ObjectiveProgress(
+                objective_id=obj.id,
+                lesson_id=f"{obj.id}.lesson",
+                titles=obj.titles,
+                completion=Completion(
+                    done=comp.blocks_completed if comp else 0, total=int(total or 0)
+                ),
+                mastery=MasteryView(
+                    mastered=recorded,
+                    practice_correct=report.practice_correct,
+                    practice_needed=report.practice_needed,
+                    reasoning=report.reasoning,
+                    transfer=report.transfer,
+                ),
+                revision=RevisionView(step=rev.step, due_at=rev.due_at) if rev else None,
+            )
+        )
+    return out
+
+
+@router.get("/illustrations/{name}")
+async def illustration(name: str, principal: StudentP, db: Db) -> Response:
+    """Serve an authored illustration, only if a content item references it."""
+    if not ILLUSTRATION_NAME.match(name):
+        raise HTTPException(404, "Not found")
+    referenced = await db.scalar(
+        select(ContentItem.id)
+        .where(ContentItem.structure["illustration"]["file"].astext == name)
+        .limit(1)
+    )
+    data = await asyncio.to_thread(_read_illustration, name) if referenced else None
+    if data is None:
+        raise HTTPException(404, "Not found")
+    return Response(data, media_type="image/svg+xml", headers=SVG_HEADERS)
+
+
+def _read_illustration(name: str) -> bytes | None:
+    path = next(Path(settings.content_dir).glob(f"**/illustrations/{name}"), None)
+    return path.read_bytes() if path else None

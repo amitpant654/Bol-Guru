@@ -223,3 +223,25 @@ async def test_attach_loop_picks_up_queued_calls(new_client: NewClient) -> None:
         stop.set()
         await asyncio.wait_for(loop, 5)
     assert len(fake.outputs()) == 2
+
+
+async def test_content_step_tool_moves_highlight_through_the_engine(new_client: NewClient) -> None:
+    from app.tutor import tools
+
+    sid, _ = await voice_session(new_client)
+    ex = "math.c6.fractions.o3-add-unlike.example-1"
+
+    async def call(name: str, args: dict[str, Any], text: str | None = None) -> dict[str, Any]:
+        tr = tools.Transcript(uuid.uuid4().hex, text) if text else None
+        async with SessionLocal() as db:
+            return await tools.dispatch(
+                db, redis_client, settings, sid, "student_lesson", name, json.dumps(args), tr
+            )
+
+    await call("get_next_question", {"purpose": "diagnostic"})
+    await call("evaluate_answer", {"question_id": Q, "attempt_key": "k"}, "two sixths")
+    ok = await call("set_authored_content_step", {"block_id": ex, "step_index": 1})
+    assert ok["ack"] is True
+    assert (await session_row(sid)).state["content_step"] == 1
+    bad = await call("set_authored_content_step", {"block_id": ex, "step_index": 7})
+    assert bad["error"] == "step_out_of_range"

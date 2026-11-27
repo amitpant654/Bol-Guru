@@ -339,3 +339,88 @@ async def test_lesson_of_another_grade_is_not_found(new_client: NewClient) -> No
     assert (await c.post(f"/api/students/{child}/session", headers=csrf(c))).status_code == 201
     r = await c.post("/api/lessons", json={"lesson_id": LESSON, "locale": "en-IN"}, headers=csrf(c))
     assert r.status_code == 404
+
+
+# ---------------------------------------------------------------- Phase 3: viewer, progress
+
+
+async def to_worked_example(c: AsyncClient) -> str:
+    sid: str = (await start(c))["session_id"]
+    await ctl(c, sid, "next")
+    await say(c, sid, "two sixths")  # remediation shows the worked example (3 steps + answer)
+    return sid
+
+
+async def test_step_moves_the_highlight_and_validates(new_client: NewClient) -> None:
+    c, _ = await as_student(new_client)
+    sid = await to_worked_example(c)
+    ex = f"{O3}.example-1"
+    r = await c.post(
+        f"/api/lessons/{sid}/step", json={"block_id": ex, "step_index": 2}, headers=csrf(c)
+    )
+    assert r.status_code == 200 and (r.json()["block_id"], r.json()["content_step"]) == (ex, 2)
+    for bad, reason in (
+        ({"block_id": ex, "step_index": 9}, "step_out_of_range"),
+        ({"block_id": f"{O3}.step-1", "step_index": 0}, "not_current_block"),
+    ):
+        r = await c.post(f"/api/lessons/{sid}/step", json=bad, headers=csrf(c))
+        assert r.status_code == 422 and r.json()["detail"]["error"] == reason
+
+
+async def test_material_manifest_has_text_steps_illustrations_and_no_keys(
+    new_client: NewClient,
+) -> None:
+    c, _ = await as_student(new_client)
+    sid = await to_worked_example(c)
+    r = await c.get(f"/api/lessons/{sid}/material")
+    assert r.status_code == 200
+    blocks = {b["block_id"]: b for b in r.json()}
+    ex = blocks[f"{O3}.example-1"]
+    assert ex["steps"][-1] == "= 3/4" and len(ex["steps"]) == 4
+    assert ex["illustration_url"] == "/api/student/illustrations/two-quarters-plus-one-quarter.svg"
+    assert ex["illustration_alt"].startswith("Bars cut into quarters")
+    assert blocks[f"{O3}.misc-added-denominators"]["text"].startswith("2/6 is less than 1/2")
+    q = blocks[f"{O3}.diag-1"]
+    assert q["text"] == "What is 1/2 + 1/4?"
+    assert "3/4" not in str(q) and "misconceptions" not in r.text and '"answer"' not in r.text
+
+
+async def test_illustrations_are_served_only_when_referenced(new_client: NewClient) -> None:
+    c, _ = await as_student(new_client)
+    r = await c.get("/api/student/illustrations/half-equals-two-quarters.svg")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml")
+    assert r.headers["content-security-policy"].startswith("default-src 'none'")
+    assert r.headers["x-content-type-options"] == "nosniff"
+    for name in ("missing.svg", "..%2Fpack.yaml", "x.png"):
+        assert (await c.get(f"/api/student/illustrations/{name}")).status_code == 404
+
+
+async def test_progress_shows_completion_and_mastery_separately(new_client: NewClient) -> None:
+    c, _ = await as_student(new_client)
+    await to_worked_example(c)
+    rows = {p["objective_id"]: p for p in (await c.get("/api/student/progress")).json()}
+    o3 = rows[O3]
+    assert o3["completion"] == {"done": 2, "total": 8}
+    assert o3["mastery"] == {
+        "mastered": False,
+        "practice_correct": 0,
+        "practice_needed": 2,
+        "reasoning": "not_checked",
+        "transfer": "not_met",
+    }
+    assert rows["math.c6.fractions.o1-equivalent"]["completion"]["done"] == 0
+
+
+async def test_phase3_routes_are_family_scoped(new_client: NewClient) -> None:
+    c, _ = await as_student(new_client)
+    sid = await to_worked_example(c)
+    other, _ = await as_student(new_client)
+    assert (await other.get(f"/api/lessons/{sid}/material")).status_code == 404
+    r = await other.post(
+        f"/api/lessons/{sid}/step",
+        json={"block_id": f"{O3}.example-1", "step_index": 1},
+        headers=csrf(other),
+    )
+    assert r.status_code == 404
+    mine = {p["objective_id"]: p for p in (await other.get("/api/student/progress")).json()}
+    assert mine[O3]["completion"]["done"] == 0  # never another child's progress

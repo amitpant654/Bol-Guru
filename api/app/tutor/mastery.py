@@ -107,8 +107,10 @@ def rule(objective_id: str, cfg: dict[str, Any], attempts: list[Evidence]) -> Re
     )
 
 
-async def evaluate(db: AsyncSession, student_id: uuid.UUID, objective_id: str) -> Report:
-    """Evaluate and, when met for the first time, record mastery with its evidence."""
+async def evaluate(
+    db: AsyncSession, student_id: uuid.UUID, objective_id: str, record: bool = True
+) -> Report:
+    """Evaluate and (when `record`) store mastery with its evidence the first time it is met."""
     cfg = await db.scalar(select(Objective.mastery).where(Objective.id == objective_id)) or {}
     rows = await db.scalars(
         select(Attempt)
@@ -132,7 +134,7 @@ async def evaluate(db: AsyncSession, student_id: uuid.UUID, objective_id: str) -
             for a in rows
         ],
     )
-    if report.mastered:
+    if report.mastered and record:
         existing = await db.get(ObjectiveMastery, (student_id, objective_id))
         if existing is None or not existing.mastered:
             evidence = {

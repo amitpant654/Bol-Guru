@@ -22,6 +22,7 @@ from app.grading.numbers import Lexicon, intent
 from app.models import LessonSession
 from app.tutor import service
 from app.tutor.engine import (
+    ContentStep,
     Event,
     Hint,
     Next,
@@ -198,6 +199,35 @@ async def control(
 ) -> View:
     sess = await load_lesson_session(db, principal, session_id)
     return await control_session(db, redis, sess, body.action)
+
+
+class StepBody(BaseModel):
+    block_id: str = Field(max_length=160)
+    step_index: int = Field(ge=0, le=100)
+
+
+@router.post("/{session_id}/step")
+async def content_step(
+    session_id: uuid.UUID, body: StepBody, principal: StudentP, db: Db, redis: Rds
+) -> View:
+    """Text-mode twin of the set_authored_content_step tool: the same engine event (UX-01)."""
+    sess = await load_lesson_session(db, principal, session_id)
+    event = ContentStep(block_id=body.block_id, step_index=body.step_index)
+    _, effects = transition(State.model_validate(sess.state), event)
+    if effects and all(e["type"] == "rejected" for e in effects):
+        raise HTTPException(422, {"error": effects[0]["reason"]})
+    try:
+        return await service.apply(db, redis, sess, event)
+    except service.Conflict as exc:
+        raise HTTPException(409, "The lesson changed; reload it") from exc
+
+
+@router.get("/{session_id}/material")
+async def lesson_material(
+    session_id: uuid.UUID, principal: StudentP, db: Db
+) -> list[service.Block]:
+    sess = await load_lesson_session(db, principal, session_id)
+    return await service.material(db, sess)
 
 
 @router.post("/{session_id}/metrics", status_code=204)

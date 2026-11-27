@@ -23,6 +23,7 @@ from app.grading.numbers import Lexicon, parse_answer
 from app.models import Lesson, LessonSession, ObjectiveCompletion, ObjectiveMastery
 from app.tutor import service
 from app.tutor.engine import (
+    ContentStep,
     Hint,
     Next,
     Repeat,
@@ -267,12 +268,18 @@ async def get_remediation(c: Ctx, a: RemediationArgs) -> dict[str, Any]:
 
 
 async def set_authored_content_step(c: Ctx, a: ContentStepArgs) -> dict[str, Any]:
+    """UX-01/05: move the on-screen highlight (the engine validates block and step)."""
     state = State.model_validate(c.sess.state)
-    if a.block_id not in (state.block_id, state.question_id):
-        return {"error": "not_current_block", "block_id": state.block_id}
-    _, effects = transition(state, Repeat())
-    v = service.view(c.sess, await service.render(c.db, c.sess, effects))
-    await service.publish(c.redis, v)
+    _, effects = transition(state, ContentStep(block_id=a.block_id, step_index=a.step_index))
+    if effects and all(e["type"] == "rejected" for e in effects):
+        return {
+            "error": effects[0]["reason"],
+            "block_id": state.block_id,
+            "step_index": state.content_step,
+        }
+    v = await service.apply(
+        c.db, c.redis, c.sess, ContentStep(block_id=a.block_id, step_index=a.step_index)
+    )
     return {"ack": True, "seq": v.seq, "state_version": v.state_version}
 
 
@@ -320,7 +327,8 @@ TOOLS: dict[str, tuple[type[BaseModel], Handler, str]] = {
     "set_authored_content_step": (
         ContentStepArgs,
         set_authored_content_step,
-        "Tell the screen which authored block you are explaining.",
+        "Call as you explain each step of the current authored block (step_index from 0), so "
+        "the screen highlights it.",
     ),
     "end_lesson": (
         EndArgs,
