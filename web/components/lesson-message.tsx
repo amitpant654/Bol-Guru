@@ -45,7 +45,9 @@ function Summary({ body }: { body: Record<string, unknown> }) {
 }
 
 // One tutor message: authored text only (UX-01). Drafts carry the CONTENT-03 badge.
-export function LessonMessage({ m, draftBadge }: { m: Message; draftBadge: string }) {
+export const UNCHECKED_BADGE = "Answer checker unavailable (OPENAI_API_KEY not set): your answer is saved but not checked";
+
+export function LessonMessage({ m, draftBadge, graderAvailable = true }: { m: Message; draftBadge: string; graderAvailable?: boolean }) {
   const b = m.body ?? {};
   const badge = m.is_draft ? <span className="badge status-draft">{draftBadge}</span> : null;
   if (m.kind === "say") return <p className="say">{m.text}</p>;
@@ -85,6 +87,7 @@ export function LessonMessage({ m, draftBadge }: { m: Message; draftBadge: strin
         </p>
       )}
       {"prompt" in b && <p className="prompt">{str(b.prompt)}</p>}
+      {m.needs_grader && !graderAvailable && <p className="badge status-draft unchecked">{UNCHECKED_BADGE}</p>}
       {Array.isArray(b.options) && <p className="options">Options: {(b.options as unknown[]).map(str).join(" / ")}</p>}
     </section>
   );

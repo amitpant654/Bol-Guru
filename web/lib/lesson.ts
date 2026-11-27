@@ -8,6 +8,7 @@ export type Message = {
   question_id: string | null;
   body: Record<string, unknown> | null;
   is_draft: boolean;
+  needs_grader?: boolean; // rubric-only question (ADR-0008)
 };
 
 export type View = {
@@ -28,6 +29,7 @@ export type View = {
   seq: number;
   state_version: number;
   draft_badge: string;
+  grader_available?: boolean;
   test: { index: number; total: number } | null;
   messages: Message[];
 };

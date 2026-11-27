@@ -39,6 +39,7 @@ function LessonPage() {
   const [lesson, setLesson] = useState<LessonState>(emptyLesson);
   const [voice, setVoice] = useState<VoiceStatus | null>(null);
   const [answer, setAnswer] = useState("");
+  const [doubtText, setDoubtText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const logEnd = useRef<HTMLLIElement>(null);
@@ -196,6 +197,16 @@ function LessonPage() {
     if (view) show(view);
   }
 
+  // SCN-SCI-01: a question about the lesson, answered only from served content (ADR-0008).
+  async function askDoubt() {
+    if (!v || !doubtText.trim()) return;
+    const r = await run(() => api<{ view: View }>(`/api/lessons/${v.session_id}/doubt`, { method: "POST", body: { text: doubtText.trim() } }));
+    if (r) {
+      show(r.view);
+      setDoubtText("");
+    }
+  }
+
   async function send(text: string) {
     if (!v || !text.trim()) return;
     const key = newAttemptKey();
@@ -300,7 +311,7 @@ function LessonPage() {
           <ol className="lesson-log" aria-label="Lesson">
             {lesson.log.map((m) => (
               <li key={m.key}>
-                <LessonMessage m={m} draftBadge={v.draft_badge} />
+                <LessonMessage m={m} draftBadge={v.draft_badge} graderAvailable={v.grader_available ?? false} />
               </li>
             ))}
             <li ref={logEnd} aria-hidden="true" />
@@ -333,6 +344,22 @@ function LessonPage() {
               <input id="answer" value={answer} maxLength={500} autoComplete="off" onChange={(e) => setAnswer(e.target.value)} />
               <button type="submit" disabled={!answer.trim()}>
                 Send
+              </button>
+            </form>
+          )}
+
+          {!ended && !paused && v.tutor_mode !== "ASSESSMENT" && v.awaiting !== "confirmation" && (
+            <form
+              className="answer-form doubt-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                askDoubt();
+              }}
+            >
+              <label htmlFor="doubt">Ask a question about this lesson</label>
+              <input id="doubt" value={doubtText} maxLength={300} autoComplete="off" onChange={(e) => setDoubtText(e.target.value)} />
+              <button type="submit" className="secondary" disabled={busy || !doubtText.trim()}>
+                Ask
               </button>
             </form>
           )}

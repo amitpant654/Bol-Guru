@@ -50,3 +50,14 @@ describe("progress wording (CUR-05)", () => {
     expect(revisionText({ step: 0, due_at: "2026-11-27T06:00:00Z" }, now)).toBe("Revision due now");
   });
 });
+
+describe("rubric-only questions without a grader (ADR-0008)", () => {
+  it("show the unchecked badge only when the grader is unavailable", async () => {
+    const { LessonMessage, UNCHECKED_BADGE } = await import("@/components/lesson-message");
+    const m = { kind: "question" as const, text: null, item_kind: "transfer_question", block_id: null, question_id: "q", body: { prompt: "Predict…" }, is_draft: true, needs_grader: true };
+    const { rerender } = render(<LessonMessage m={m} draftBadge="Draft" graderAvailable={false} />);
+    expect(screen.getByText(UNCHECKED_BADGE)).toBeTruthy();
+    rerender(<LessonMessage m={m} draftBadge="Draft" graderAvailable={true} />);
+    expect(screen.queryByText(UNCHECKED_BADGE)).toBeNull();
+  });
+});
