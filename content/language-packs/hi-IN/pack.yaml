@@ -12,7 +12,7 @@ glossary:
   - {id: common_denominator, subject: mathematics, term: समान हर, also_heard: [common denominator, saman har], review_status: draft}
   - {id: lcm, subject: mathematics, term: लघुत्तम समापवर्त्य (ल.स.), also_heard: [LCM, la sa], review_status: draft}
   - {id: simplest_form, subject: mathematics, term: सरलतम रूप, also_heard: [simplest form, saral roop], review_status: draft}
-# LANG-06 lexicon, data only: the deterministic parser that uses it arrives with grading.
+# LANG-06 lexicon, read by the deterministic parser in app/grading/numbers.py.
 # "modifier" words apply to the number that follows (sawa do = 2 + 1/4 = 9/4). Said alone,
 # "standalone" says how to read them; needs_confirmation means the engine must ask, not guess.
 number_words:
@@ -27,6 +27,23 @@ number_words:
   - {id: sawa, kind: modifier, op: add, operand: "1/4", standalone: value, standalone_value: "5/4", forms: [sawa, savaa, सवा], review_status: draft}
   - {id: saadhe, kind: modifier, op: add, operand: "1/2", standalone: needs_confirmation, forms: [saadhe, sadhe, साढ़े], review_status: draft}
   - {id: paune, kind: modifier, op: subtract, operand: "1/4", standalone: needs_confirmation, forms: [paune, pone, पौने], review_status: draft}
+# LANG-06 parser vocabulary (app/grading/numbers.py). Draft: needs native review (blocker 3).
+cardinals: {ek: 1, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, chhah: 6,
+  che: 6, saat: 7, aath: 8, nau: 9, das: 10, gyarah: 11, barah: 12, baarah: 12, terah: 13,
+  chaudah: 14, pandrah: 15, solah: 16, satrah: 17, atharah: 18, unnis: 19, bees: 20,
+  एक: 1, दो: 2, तीन: 3, चार: 4, पाँच: 5, पांच: 5, छह: 6, छः: 6, सात: 7, आठ: 8, नौ: 9, दस: 10,
+  ग्यारह: 11, बारह: 12}
+denominators: {chauthai: 4, chothai: 4, tihai: 3, चौथाई: 4, तिहाई: 3}
+phrases:
+  plus: [aur, jama, plus, और, जमा]
+  separator: [bata, batta, बटा]
+  reverse_separator: [mein se, me se, में से]
+  "yes": [haan, han, haa, ha, haan ji, ji, ji haan, sahi, theek, theek hai, हाँ, हां, जी, सही, ठीक है]
+  "no": [nahi, nahin, na, galat, नहीं, नही, ना, गलत]
+  stop: [bas karo, bas, ruk jao, band karo, बस करो, बस, रुक जाओ]
+  test: [test lo, is chapter ka test lo, chapter ka test lo, test do, mera test lo, टेस्ट लो]
+  hint: [sanket, sanket do, hint do, madad karo, संकेत, संकेत दो]
+  repeat: [phir se, fir se, dobara, phir se bolo, फिर से, दोबारा]
 speech:
   voice: marin
   transcription_language: hi
@@ -35,6 +52,23 @@ speech:
     Whether "hi" is accepted for input transcription, and which script Hinglish comes back in,
     is unverified (docs/research/openai-realtime.md H2). Hindi voice quality is unverified (H8).
 ui_strings:
+  greeting: "नमस्ते! चलो आज का पाठ शुरू करते हैं।"
+  reasoning_prompt: "कैसे निकाला? अपने स्टेप बताओ।"
+  confirm_prompt: "क्या तुम्हारा जवाब {answer} है? हाँ या नहीं बोलो।"
+  correct: "बिल्कुल सही!"
+  incorrect: "थोड़ा सा गलत है। चलो साथ में देखते हैं।"
+  reasoning_saved: "अपने स्टेप बताने के लिए धन्यवाद।"
+  reasoning_ungraded: "तुम्हारा जवाब सेव हो गया। अभी इसे जाँचा नहीं जा सका (rubric grader disabled: OPENAI_API_KEY not set)।"
+  transfer_intro: "अब एक नया सवाल खुद से हल करो।"
+  test_intro: "अध्याय टेस्ट: 5 सवाल, एक-एक करके।"
+  paused: "रुका हुआ है। तैयार हो तो Resume दबाओ।"
+  resumed: "फिर से स्वागत है! चलो आगे बढ़ते हैं।"
+  stopped: "ठीक है, यहीं रुकते हैं। तुम्हारी जगह सेव है।"
+  summary: "आज बहुत अच्छा किया!"
+  deflection: "मैं सिर्फ़ तुम्हारे स्कूल के पाठ में मदद कर सकता हूँ। चलो अपने पाठ पर लौटते हैं।"
+  no_more_hints: "इस सवाल के लिए और संकेत नहीं हैं। पूरी कोशिश करो!"
+  not_understood: "मुझे कोई संख्या समझ नहीं आई। अपना जवाब फिर से बोलो या लिखो।"
+  unsupported_locale: "यह भाषा अभी उपलब्ध नहीं है। मैं हिंदी या अंग्रेज़ी में पढ़ा सकता हूँ।"
   draft_badge: "ड्राफ़्ट – अभी शिक्षक द्वारा जाँचा नहीं गया"
   voice_unavailable: "आवाज़ उपलब्ध नहीं है"
   hint: "संकेत"

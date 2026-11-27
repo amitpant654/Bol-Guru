@@ -18,6 +18,27 @@ number_words:
   - {id: three_quarters, kind: value, value: "3/4", forms: [three quarters, three fourths], review_status: draft}
   - {id: third, kind: value, value: "1/3", forms: [a third, one third], review_status: draft}
   - {id: two_thirds, kind: value, value: "2/3", forms: [two thirds], review_status: draft}
+# LANG-06 parser vocabulary (app/grading/numbers.py). All packs are merged when parsing, because
+# children code-switch mid-sentence (LANG-01).
+cardinals: {zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
+  seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50,
+  sixty: 60, seventy: 70, eighty: 80, ninety: 90}
+denominators: {half: 2, halves: 2, third: 3, thirds: 3, fourth: 4, fourths: 4, quarter: 4,
+  quarters: 4, fifth: 5, fifths: 5, sixth: 6, sixths: 6, seventh: 7, sevenths: 7, eighth: 8,
+  eighths: 8, ninth: 9, ninths: 9, tenth: 10, tenths: 10, eleventh: 11, elevenths: 11,
+  twelfth: 12, twelfths: 12}
+phrases:
+  plus: [plus, and, "+"]
+  separator: [by, upon, over, out of, divided by, "/"]
+  article_one: [a, an]
+  filler: [do not, do you, i do]
+  "yes": ["yes", yeah, yep, yup, correct, right, that's right, sure, ok, okay]
+  "no": ["no", nope, wrong, not that, that's wrong]
+  stop: [stop, stop the lesson, that's enough, enough]
+  test: [take the test, chapter test, test me, give me a test, start the test, take my test]
+  hint: [hint, give me a hint, help me]
+  repeat: [repeat, say again, say that again, once more, one more time, repeat that]
 speech:
   voice: marin
   transcription_language: en
@@ -26,6 +47,23 @@ speech:
     Voice and transcription settings come from docs/research/openai-realtime.md. Indian-English
     accent handling is untested until the Phase 2 live tests (research items H1, H2).
 ui_strings:
+  greeting: "Hello! Let's start today's lesson."
+  reasoning_prompt: "How did you get that? Tell me your steps."
+  confirm_prompt: "Did you mean {answer}? Please say yes or no."
+  correct: "That's right!"
+  incorrect: "Not quite. Let's look at it together."
+  reasoning_saved: "Thank you for explaining your steps."
+  reasoning_ungraded: "Your explanation is saved. It could not be checked right now (rubric grader disabled: OPENAI_API_KEY not set)."
+  transfer_intro: "Now try a new problem on your own."
+  test_intro: "Chapter test: 5 questions, one at a time."
+  paused: "Paused. Press Resume when you are ready."
+  resumed: "Welcome back! Let's continue."
+  stopped: "Okay, we will stop here. Your place is saved."
+  summary: "Well done today!"
+  deflection: "I can only help with your school lessons. Let's get back to our lesson."
+  no_more_hints: "No more hints for this one. Give it your best try!"
+  not_understood: "I didn't catch a number. Please say or type your answer again."
+  unsupported_locale: "That language is not available yet. I can teach in English or Hindi."
   draft_badge: "Draft – not yet teacher-reviewed"
   voice_unavailable: "Voice unavailable"
   hint: "Hint"

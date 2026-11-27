@@ -135,6 +135,7 @@ services:
     volumes:
       # Live working tree, so `make content-check` lints uncommitted edits.
       - ./content:/content:ro
+      - ./evals:/evals:ro
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }

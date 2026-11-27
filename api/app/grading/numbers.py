@@ -1,0 +1,295 @@
+"""Deterministic number and fraction parsing for en, hi and Hinglish (LANG-06, ENG-03 tier 1).
+
+All vocabulary comes from the language packs (`number_words`, `cardinals`, `denominators`,
+`phrases`). Packs are merged, because children code-switch mid-sentence (LANG-01).
+
+The parser never guesses: anything it cannot read one way only is `needs_confirmation`.
+A single fraction keeps its *unreduced* form ("two sixths" -> 2/6), so authored
+misconception answers like "2/6" can be matched even though 2/6 == 1/3.
+"""
+
+import re
+import unicodedata
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from fractions import Fraction
+from typing import Any, Literal
+
+Status = Literal["value", "needs_confirmation", "none"]
+Intent = Literal["stop", "test", "hint", "repeat"]
+INTENT_PRIORITY: tuple[Intent, ...] = ("stop", "test", "hint", "repeat")
+
+_DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+_PUNCT = re.compile(r"[,.?!;:\"()\[\]।॥…]")
+_DECIMAL = re.compile(r"^\d+\.\d+$")
+
+
+def _frac(text: str) -> Fraction:
+    return Fraction(text)
+
+
+def normalize(text: str) -> list[str]:
+    """Lowercase, NFC, Devanagari digits -> ASCII, hyphens to spaces, '/' and '+' split out."""
+    s = unicodedata.normalize("NFC", text).lower().translate(_DEVANAGARI_DIGITS)
+    s = re.sub(r"(\d)\.(\d)", r"\1<dot>\2", s)  # keep decimal points through punctuation removal
+    s = _PUNCT.sub(" ", s).replace("<dot>", ".")
+    s = re.sub(r"[-–—_]", " ", s)
+    s = re.sub(r"([/+])", r" \1 ", s)
+    return s.split()
+
+
+@dataclass
+class Lexicon:
+    """Phrase table built from one or more language packs (their `data` documents)."""
+
+    values: dict[str, Fraction] = field(default_factory=dict)
+    modifiers: dict[str, dict[str, Any]] = field(default_factory=dict)
+    cardinals: dict[str, int] = field(default_factory=dict)
+    denominators: dict[str, int] = field(default_factory=dict)
+    phrases: dict[str, set[str]] = field(default_factory=dict)
+    max_len: int = 1
+
+    @classmethod
+    def from_packs(cls, packs: Iterable[dict[str, Any]]) -> "Lexicon":
+        lex = cls()
+        for pack in packs:
+            if pack.get("status") != "supported":
+                continue
+            for word in pack.get("number_words", []):
+                for form in word["forms"]:
+                    key = " ".join(normalize(form))
+                    if word["kind"] == "value":
+                        lex.values[key] = _frac(word["value"])
+                    else:
+                        lex.modifiers[key] = word
+            for w, n in pack.get("cardinals", {}).items():
+                lex.cardinals[" ".join(normalize(w))] = int(n)
+            for w, n in pack.get("denominators", {}).items():
+                lex.denominators[" ".join(normalize(w))] = int(n)
+            for kind, forms in pack.get("phrases", {}).items():
+                bucket = lex.phrases.setdefault(kind, set())
+                bucket.update(" ".join(normalize(f)) for f in forms)
+        every = [*lex.values, *lex.modifiers, *lex.cardinals, *lex.denominators]
+        every += [p for ps in lex.phrases.values() for p in ps]
+        lex.max_len = max((len(p.split()) for p in every), default=1)
+        return lex
+
+
+# ---------------------------------------------------------------- tokens -> symbols
+
+
+@dataclass
+class Sym:
+    kind: Literal["num", "den", "val", "mod", "sep", "rsep", "plus", "one"]
+    num: int = 0
+    val: Fraction = Fraction(0)
+    raw: str = ""  # unreduced "n/d" for value words
+    mod: dict[str, Any] | None = None
+    den_alias: int | None = None  # a value word that can also name a part size ("quarter")
+
+
+def _symbols(tokens: list[str], lex: Lexicon) -> list[Sym]:
+    out: list[Sym] = []
+    i = 0
+    phrase_kind = {p: k for k, ps in lex.phrases.items() for p in ps}
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok.isdigit():
+            out.append(Sym("num", num=int(tok)))
+            i += 1
+            continue
+        if _DECIMAL.match(tok):
+            whole, dec = tok.split(".")
+            out.append(Sym("val", val=Fraction(tok), raw=f"{int(whole + dec)}/{10 ** len(dec)}"))
+            i += 1
+            continue
+        for n in range(min(lex.max_len, len(tokens) - i), 0, -1):
+            p = " ".join(tokens[i : i + n])
+            if p in lex.phrases.get("filler", set()):
+                break
+            if p in lex.values:
+                v = lex.values[p]
+                out.append(Sym("val", val=v, raw=f"{v.numerator}/{v.denominator}"))
+                out[-1].den_alias = lex.denominators.get(p)
+                break
+            if p in lex.modifiers:
+                out.append(Sym("mod", mod=lex.modifiers[p]))
+                break
+            if p in lex.cardinals:
+                out.append(Sym("num", num=lex.cardinals[p]))
+                break
+            if p in lex.denominators:
+                out.append(Sym("den", num=lex.denominators[p]))
+                break
+            kind = phrase_kind.get(p)
+            if kind == "separator":
+                out.append(Sym("sep"))
+                break
+            if kind == "reverse_separator":
+                out.append(Sym("rsep"))
+                break
+            if kind == "plus":
+                out.append(Sym("plus"))
+                break
+            if kind == "article_one":
+                out.append(Sym("one"))
+                break
+        else:
+            n = 1  # unknown word: filler
+        i += n
+    return _merge_tens(out)
+
+
+def _merge_tens(syms: list[Sym]) -> list[Sym]:
+    """'twenty one' -> 21."""
+    out: list[Sym] = []
+    for s in syms:
+        prev = out[-1] if out else None
+        if (
+            prev is not None
+            and prev.kind == "num"
+            and s.kind == "num"
+            and prev.num % 10 == 0
+            and 20 <= prev.num <= 90
+            and 1 <= s.num <= 9
+        ):
+            prev.num += s.num
+            continue
+        out.append(s)
+    return out
+
+
+# ---------------------------------------------------------------- symbols -> quantities
+
+
+@dataclass
+class Quantity:
+    value: Fraction
+    raw: str  # unreduced "n/d" (or "n")
+    ambiguous: bool = False
+
+
+def _quantities(syms: list[Sym]) -> tuple[list[Quantity | None], bool]:
+    """Returns quantities separated by None for 'plus', and whether something was ambiguous."""
+    out: list[Quantity | None] = []
+    ambiguous = False
+    i = 0
+    while i < len(syms):
+        s = syms[i]
+        nxt = syms[i + 1] if i + 1 < len(syms) else None
+        after = syms[i + 2] if i + 2 < len(syms) else None
+        if s.kind == "plus":
+            out.append(None)
+            i += 1
+        elif s.kind == "num" and nxt and nxt.kind in ("sep", "rsep") and after and after.kind == "num":
+            n, d = (s.num, after.num) if nxt.kind == "sep" else (after.num, s.num)
+            if d == 0:
+                ambiguous = True
+            else:
+                out.append(Quantity(Fraction(n, d), f"{n}/{d}"))
+            i += 3
+        elif s.kind in ("num", "one") and nxt and (
+            nxt.kind == "den" or (nxt.kind == "val" and nxt.den_alias)
+        ):
+            n = s.num if s.kind == "num" else 1
+            d = nxt.num if nxt.kind == "den" else (nxt.den_alias or 1)
+            out.append(Quantity(Fraction(n, d), f"{n}/{d}"))
+            i += 2
+        elif s.kind == "num":
+            out.append(Quantity(Fraction(s.num), str(s.num)))
+            i += 1
+        elif s.kind == "val":
+            out.append(Quantity(s.val, s.raw))
+            i += 1
+        elif s.kind == "mod" and s.mod is not None:
+            op = 1 if s.mod["op"] == "add" else -1
+            operand = _frac(s.mod["operand"])
+            if nxt and nxt.kind == "num":
+                v = nxt.num + op * operand
+                out.append(Quantity(v, f"{v.numerator}/{v.denominator}"))
+                i += 2
+            elif s.mod.get("standalone") == "value" and s.mod.get("standalone_value"):
+                v = _frac(s.mod["standalone_value"])
+                out.append(Quantity(v, f"{v.numerator}/{v.denominator}"))
+                i += 1
+            else:
+                ambiguous = True
+                i += 1
+        elif s.kind == "den":
+            ambiguous = True  # "fourth" alone: ordinal or one quarter?
+            i += 1
+        else:
+            i += 1  # stray separator or article
+    return out, ambiguous
+
+
+@dataclass(frozen=True)
+class Parsed:
+    status: Status
+    value: Fraction | None = None
+    raw: str | None = None  # unreduced form when the answer was a single fraction
+    alternatives: tuple[str, ...] = ()
+
+    def as_json(self) -> dict[str, Any]:
+        return {
+            "status": self.status,
+            "value": None if self.value is None else str(self.value),
+            "raw": self.raw,
+            "alternatives": list(self.alternatives),
+        }
+
+
+def parse_answer(text: str, lex: Lexicon) -> Parsed:
+    syms = _symbols(normalize(text), lex)
+    items, ambiguous = _quantities(syms)
+    # Group quantities joined by 'plus'; adjacent quantities without an operator are ambiguous.
+    groups: list[list[Quantity]] = [[]]
+    joined = True
+    for q in items:
+        if q is None:
+            joined = True
+            continue
+        if not joined and groups[-1]:
+            groups.append([])
+        groups[-1].append(q)
+        joined = False
+    groups = [g for g in groups if g]
+    readings = [sum((q.value for q in g), Fraction(0)) for g in groups]
+    if ambiguous or len(groups) > 1:
+        alts = tuple(dict.fromkeys(str(r) for r in readings))
+        return Parsed("needs_confirmation", alternatives=alts)
+    if not groups:
+        return Parsed("none")
+    group = groups[0]
+    value = readings[0]
+    raw = group[0].raw if len(group) == 1 else f"{value.numerator}/{value.denominator}"
+    return Parsed("value", value, raw)
+
+
+# ---------------------------------------------------------------- yes/no and intents
+
+
+def _contains(tokens: list[str], phrases: set[str]) -> bool:
+    text = f" {' '.join(tokens)} "
+    return any(f" {p} " in text for p in phrases)
+
+
+def yes_no(text: str, lex: Lexicon) -> Literal["yes", "no"] | None:
+    tokens = normalize(text)
+    yes = _contains(tokens, lex.phrases.get("yes", set()))
+    no = _contains(tokens, lex.phrases.get("no", set()))
+    if yes == no:
+        return None  # neither, or both ("haan... nahi"): ask again
+    return "yes" if yes else "no"
+
+
+def intent(text: str, lex: Lexicon) -> Intent | None:
+    tokens = normalize(text)
+    for kind in INTENT_PRIORITY:
+        if _contains(tokens, lex.phrases.get(kind, set())):
+            return kind
+    return None
+
+
+def fmt(value: Fraction) -> str:
+    return str(value)

@@ -1,0 +1,100 @@
+# OBS-03 / LANG-06: fraction and number parser table (app/grading/numbers.py).
+# Authored by Claude (AI draft, 2026-11-27); Hinglish/Hindi rows need native review (blocker 3).
+# expected: a value ("3/4", "2"), needs_confirmation, or none (no number heard).
+# raw (optional): the unreduced form the parser must keep (misconception matching).
+# Run: api/tests/test_numbers.py (every row is a test case); accuracy goes in docs/metrics.
+rows:
+  # ---- digits and separators
+  - {utterance: "3/4", expected: "3/4", raw: "3/4"}
+  - {utterance: "2/6", expected: "1/3", raw: "2/6"}
+  - {utterance: " 3 / 4 ", expected: "3/4"}
+  - {utterance: "3 by 4", expected: "3/4"}
+  - {utterance: "3 upon 4", expected: "3/4"}
+  - {utterance: "3 over 4", expected: "3/4"}
+  - {utterance: "3 out of 4", expected: "3/4"}
+  - {utterance: "11/12", expected: "11/12"}
+  - {utterance: "5", expected: "5"}
+  - {utterance: "0.5", expected: "1/2", raw: "5/10"}
+  - {utterance: "३/४", expected: "3/4"}
+  - {utterance: "The answer is 7/8.", expected: "7/8"}
+  # ---- English words
+  - {utterance: "two sixths", expected: "1/3", raw: "2/6"}
+  - {utterance: "Two sixths.", expected: "1/3", raw: "2/6"}
+  - {utterance: "three fourths", expected: "3/4"}
+  - {utterance: "three-fourths", expected: "3/4"}
+  - {utterance: "three quarters", expected: "3/4"}
+  - {utterance: "one fourth", expected: "1/4"}
+  - {utterance: "one-fourth", expected: "1/4"}
+  - {utterance: "a quarter", expected: "1/4"}
+  - {utterance: "half", expected: "1/2"}
+  - {utterance: "one half", expected: "1/2"}
+  - {utterance: "a third", expected: "1/3"}
+  - {utterance: "two thirds", expected: "2/3"}
+  - {utterance: "five sixths", expected: "5/6"}
+  - {utterance: "seven eighths", expected: "7/8"}
+  - {utterance: "eleven twelfths", expected: "11/12"}
+  - {utterance: "seven tenths", expected: "7/10"}
+  - {utterance: "five tenths", expected: "1/2", raw: "5/10"}
+  - {utterance: "four eighths", expected: "1/2", raw: "4/8"}
+  - {utterance: "two quarters", expected: "1/2", raw: "2/4"}
+  - {utterance: "one and a half", expected: "3/2"}
+  - {utterance: "two and a half", expected: "5/2"}
+  - {utterance: "twenty one", expected: "21"}
+  - {utterance: "I think it is three fourths", expected: "3/4"}
+  - {utterance: "um the answer is five sixths", expected: "5/6"}
+  - {utterance: "three by four", expected: "3/4"}
+  - {utterance: "half plus a quarter", expected: "3/4"}
+  - {utterance: "I do not know", expected: "none"}
+  - {utterance: "I don't know", expected: "none"}
+  - {utterance: "yes", expected: "none"}
+  # ---- Hindi / Hinglish (Latin script)
+  - {utterance: "aadha", expected: "1/2"}
+  - {utterance: "adha", expected: "1/2"}
+  - {utterance: "paav", expected: "1/4"}
+  - {utterance: "teen chauthai", expected: "3/4"}
+  - {utterance: "teen-chauthai", expected: "3/4"}
+  - {utterance: "ek chauthai", expected: "1/4"}
+  - {utterance: "ek tihai", expected: "1/3"}
+  - {utterance: "ek-tihai", expected: "1/3"}
+  - {utterance: "do tihai", expected: "2/3"}
+  - {utterance: "dedh", expected: "3/2"}
+  - {utterance: "dhai", expected: "5/2"}
+  - {utterance: "sawa", expected: "5/4"}
+  - {utterance: "sawa do", expected: "9/4"}
+  - {utterance: "paune do", expected: "7/4"}
+  - {utterance: "saadhe teen", expected: "7/2"}
+  - {utterance: "teen bata chaar", expected: "3/4"}
+  - {utterance: "teen by chaar", expected: "3/4"}
+  - {utterance: "chaar mein se teen", expected: "3/4"}
+  - {utterance: "do chhe", expected: "needs_confirmation"}
+  - {utterance: "mera jawab teen chauthai hai", expected: "3/4"}
+  - {utterance: "aadha plus one-fourth", expected: "3/4"}
+  - {utterance: "aadha aur paav", expected: "3/4"}
+  - {utterance: "do aur aadha", expected: "5/2"}
+  - {utterance: "paanch bata chhe", expected: "5/6"}
+  - {utterance: "saat bata das", expected: "7/10"}
+  - {utterance: "do sixths", expected: "1/3", raw: "2/6"}
+  # ---- Devanagari
+  - {utterance: "आधा", expected: "1/2"}
+  - {utterance: "तीन चौथाई", expected: "3/4"}
+  - {utterance: "एक तिहाई", expected: "1/3"}
+  - {utterance: "डेढ़", expected: "3/2"}
+  - {utterance: "ढाई", expected: "5/2"}
+  - {utterance: "सवा दो", expected: "9/4"}
+  - {utterance: "पौने दो", expected: "7/4"}
+  - {utterance: "तीन बटा चार", expected: "3/4"}
+  - {utterance: "चार में से तीन", expected: "3/4"}
+  # ---- ambiguous: must ask, never guess
+  - {utterance: "paune", expected: "needs_confirmation"}
+  - {utterance: "saadhe", expected: "needs_confirmation"}
+  - {utterance: "पौने", expected: "needs_confirmation"}
+  - {utterance: "fourth", expected: "needs_confirmation"}
+  - {utterance: "two sixths no three fourths", expected: "needs_confirmation"}
+  - {utterance: "teen chaar", expected: "needs_confirmation"}
+  - {utterance: "3 4", expected: "needs_confirmation"}
+  - {utterance: "half or a quarter", expected: "needs_confirmation"}
+  - {utterance: "3 by 0", expected: "needs_confirmation"}
+  # ---- nothing numeric
+  - {utterance: "", expected: "none"}
+  - {utterance: "pata nahi", expected: "none"}
+  - {utterance: "what is a fraction", expected: "none"}

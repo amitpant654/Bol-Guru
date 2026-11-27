@@ -30,7 +30,7 @@
     },
     "number_words": {
       "type": "array",
-      "description": "LANG-06 lexicon (data only; the parser arrives with grading). value: a fraction/number; modifier: applied to the following number (e.g. sawa 2 = 2 + 1/4).",
+      "description": "LANG-06 lexicon, read by app/grading/numbers.py. value: a fraction/number; modifier: applied to the following number (e.g. sawa 2 = 2 + 1/4).",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -50,6 +50,34 @@
           {"if": {"properties": {"kind": {"const": "value"}}}, "then": {"required": ["value"]}},
           {"if": {"properties": {"kind": {"const": "modifier"}}}, "then": {"required": ["op", "operand", "standalone"]}}
         ]
+      }
+    },
+    "cardinals": {
+      "type": "object",
+      "description": "LANG-06: whole-number words (any script) -> value. Used by app/grading/numbers.py.",
+      "additionalProperties": {"type": "integer", "minimum": 0}
+    },
+    "denominators": {
+      "type": "object",
+      "description": "LANG-06: words naming a part size after a count (two *sixths*, teen *chauthai*) -> denominator.",
+      "additionalProperties": {"type": "integer", "minimum": 2}
+    },
+    "phrases": {
+      "type": "object",
+      "description": "Deterministic phrase lists for the parser (plus, separators) and for answers/intents the engine must recognise without a model (yes/no confirmation, stop, test, hint, repeat). filler: phrases that must never be read as numbers (e.g. 'do not').",
+      "additionalProperties": false,
+      "properties": {
+        "plus": {"$ref": "#/$defs/phraseList"},
+        "separator": {"$ref": "#/$defs/phraseList"},
+        "reverse_separator": {"$ref": "#/$defs/phraseList"},
+        "article_one": {"$ref": "#/$defs/phraseList"},
+        "filler": {"$ref": "#/$defs/phraseList"},
+        "yes": {"$ref": "#/$defs/phraseList"},
+        "no": {"$ref": "#/$defs/phraseList"},
+        "stop": {"$ref": "#/$defs/phraseList"},
+        "test": {"$ref": "#/$defs/phraseList"},
+        "hint": {"$ref": "#/$defs/phraseList"},
+        "repeat": {"$ref": "#/$defs/phraseList"}
       }
     },
     "speech": {
@@ -73,10 +101,11 @@
       }
     }
   },
+  "$defs": {"phraseList": {"type": "array", "items": {"type": "string", "minLength": 1}}},
   "if": {"properties": {"status": {"const": "planned"}}},
   "then": {
     "required": ["limitation_message"],
-    "properties": {"glossary": {"maxItems": 0}, "number_words": {"maxItems": 0}, "ui_strings": {"maxProperties": 0}, "test_set": {"maxItems": 0}}
+    "properties": {"glossary": {"maxItems": 0}, "number_words": {"maxItems": 0}, "cardinals": {"maxProperties": 0}, "denominators": {"maxProperties": 0}, "phrases": {"maxProperties": 0}, "ui_strings": {"maxProperties": 0}, "test_set": {"maxItems": 0}}
   },
   "else": {"required": ["glossary", "speech", "ui_strings", "test_set"]}
 }
