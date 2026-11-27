@@ -87,7 +87,7 @@ export class VoiceCall {
   private audio: HTMLAudioElement | null = null;
   timings: Timings | null = null;
 
-  constructor(private onProviderEvent: (type: string) => void) {}
+  constructor(private onProviderEvent: (type: string, event: Record<string, unknown>) => void) {}
 
   async start(body: { lesson_id: string; locale: string; resume: boolean }): Promise<View> {
     if (!window.isSecureContext) throw new VoiceError("insecure", FAILURE_TEXT.insecure);
@@ -114,9 +114,10 @@ export class VoiceCall {
     this.dc = pc.createDataChannel("oai-events");
     this.dc.onmessage = (m) => {
       try {
-        const type = String(JSON.parse(String(m.data)).type ?? "");
+        const event = JSON.parse(String(m.data)) as Record<string, unknown>;
+        const type = String(event.type ?? "");
         this.timings?.observe(type, performance.now());
-        this.onProviderEvent(type);
+        this.onProviderEvent(type, event);
       } catch {
         // ignore non-JSON frames
       }

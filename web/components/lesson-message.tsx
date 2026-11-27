@@ -1,4 +1,5 @@
 import type { Message } from "@/lib/lesson";
+import { completionText, masteryText } from "@/lib/progress";
 
 const LABELS: Record<string, string> = {
   explanation_step: "Explanation",
@@ -17,6 +18,9 @@ function str(v: unknown): string {
 function Summary({ body }: { body: Record<string, unknown> }) {
   const test = body.test as { correct: number; answered: number; total: number } | undefined;
   const tags = (body.misconceptions as string[] | undefined) ?? [];
+  const completion = body.completion as { done: number; total: number } | null | undefined;
+  const mastery = body.mastery as { mastered: boolean; practice: { correct: number; needed: number }; reasoning: string; transfer: string } | undefined;
+  const revision = body.revision as { correct: number; total: number } | undefined;
   return (
     <div className="summary">
       <h3>Summary</h3>
@@ -29,6 +33,13 @@ function Summary({ body }: { body: Record<string, unknown> }) {
         </p>
       )}
       {tags.length > 0 && <p>Mistakes we worked on: {tags.map((t) => t.replaceAll("_", " ")).join(", ")}</p>}
+      {completion && <p>{completionText(completion)}</p>}
+      {mastery && <p className={mastery.mastered ? "mastered" : undefined}>{masteryText({ mastered: mastery.mastered, practice_correct: mastery.practice.correct, practice_needed: mastery.practice.needed, reasoning: mastery.reasoning, transfer: mastery.transfer })}</p>}
+      {revision && (
+        <p>
+          Revision: {revision.correct} of {revision.total} correct
+        </p>
+      )}
     </div>
   );
 }
@@ -45,6 +56,12 @@ export function LessonMessage({ m, draftBadge }: { m: Message; draftBadge: strin
       </p>
     );
   if (m.kind === "summary") return <Summary body={b} />;
+  if (m.kind === "route")
+    return (
+      <p className="say">
+        Next: {String(b.title ?? "an earlier skill")}
+      </p>
+    );
   const label = LABELS[m.item_kind ?? ""] ?? "";
   return (
     <section className={m.kind === "question" ? "card question" : "card"} aria-label={label}>

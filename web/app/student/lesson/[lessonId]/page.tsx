@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { LessonMessage } from "@/components/lesson-message";
+import { MaterialViewer } from "@/components/material-viewer";
 import { useMe } from "@/components/use-me";
 import { api, errorMessage } from "@/lib/api";
-import { acceptView, applyEnvelope, emptyLesson, newAttemptKey, type Envelope, type LessonState, type View } from "@/lib/lesson";
+import { acceptView, applyEnvelope, emptyLesson, newAttemptKey, type Block, type Envelope, type LessonState, type View } from "@/lib/lesson";
 import { nextVoiceState, VOICE_LABEL, VoiceCall, VoiceError, type VoiceState } from "@/lib/voice";
 
 type Resumable = { resumable: boolean; phase: string | null; tutor_mode: string | null; test_index: number | null };
@@ -26,7 +27,13 @@ function statusText(v: View, voice: boolean): string {
 function LessonPage() {
   const me = useMe(["student"]);
   const { lessonId } = useParams<{ lessonId: string }>();
-  const wantsTest = useSearchParams().get("test") === "1";
+  const params = useSearchParams();
+  const wantsTest = params.get("test") === "1";
+  const wantsRevision = params.get("revision") === "1";
+  const returnTo = params.get("return");
+  const [blocks, setBlocks] = useState<Record<string, Block>>({});
+  const [tutorSaid, setTutorSaid] = useState<string | null>(null);
+  const [offline, setOffline] = useState(false);
   const [locale, setLocale] = useState<string | null>(null);
   const [resume, setResume] = useState<Resumable | null>(null);
   const [lesson, setLesson] = useState<LessonState>(emptyLesson);
@@ -54,13 +61,34 @@ function LessonPage() {
   );
   const sessionId = v?.session_id;
 
+  // UX-01: the authored blocks of this session, for the viewer and the ENG-08 unknown-block check.
+  useEffect(() => {
+    if (!sessionId) return;
+    api<Block[]>(`/api/lessons/${sessionId}/material`).then(
+      (list) => setBlocks(Object.fromEntries(list.map((b) => [b.block_id, b]))),
+      () => setBlocks({}),
+    );
+  }, [sessionId]);
+
   // VOICE-07: UI events from the worker (Redis -> API SSE -> here), ENG-08 envelope.
   useEffect(() => {
     if (!voiceOn || !sessionId) return;
+    const known = new Set(Object.keys(blocks));
     const es = new EventSource(`/api/lessons/${sessionId}/events`);
-    es.onmessage = (e) => setLesson((s) => applyEnvelope(s, JSON.parse(e.data) as Envelope));
+    es.onmessage = (e) => setLesson((s) => applyEnvelope(s, JSON.parse(e.data) as Envelope, known.size ? known : undefined));
     return () => es.close();
-  }, [voiceOn, sessionId]);
+  }, [voiceOn, sessionId, blocks]);
+
+  // UX-04: offline is a visible state too.
+  useEffect(() => {
+    const update = () => setOffline(!navigator.onLine);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
 
   useEffect(() => () => call.current?.close(), []);
 
@@ -90,7 +118,8 @@ function LessonPage() {
   }
 
   async function start(fromCheckpoint: boolean) {
-    const view = await run(() => api<View>("/api/lessons", { method: "POST", body: { lesson_id: lessonId, locale, resume: fromCheckpoint } }));
+    const body = { lesson_id: lessonId, locale, resume: fromCheckpoint, kind: wantsRevision ? "revision" : "lesson", return_to: returnTo };
+    const view = await run(() => api<View>("/api/lessons", { method: "POST", body }));
     if (!view) return;
     show(view);
     if (wantsTest && !fromCheckpoint) await control("test", view.session_id);
@@ -113,7 +142,11 @@ function LessonPage() {
   async function startVoice() {
     setVoiceError(null);
     setVoiceState("connecting");
-    const c = new VoiceCall((type) => setVoiceState((s) => nextVoiceState(s, type)));
+    const c = new VoiceCall((type, event) => {
+      setVoiceState((s) => nextVoiceState(s, type));
+      // UX-05: the provider's transcript of what the tutor said (research §C), as a caption.
+      if (type === "response.output_audio_transcript.done" && typeof event.transcript === "string") setTutorSaid(event.transcript);
+    });
     call.current = c;
     setBusy(true);
     try {
@@ -157,6 +190,12 @@ function LessonPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voiceOn, ended, voiceState]);
 
+  async function nextStep() {
+    if (!v?.block_id) return;
+    const view = await run(() => api<View>(`/api/lessons/${v.session_id}/step`, { method: "POST", body: { block_id: v.block_id, step_index: v.content_step + 1 } }));
+    if (view) show(view);
+  }
+
   async function send(text: string) {
     if (!v || !text.trim()) return;
     const key = newAttemptKey();
@@ -174,8 +213,13 @@ function LessonPage() {
 
   return (
     <main className="kid lesson" lang={v?.locale ?? locale}>
+      {offline && (
+        <p className="offline-banner" role="alert">
+          You are offline. Your place is saved; the lesson continues when the connection is back.
+        </p>
+      )}
       <header className="kid-bar">
-        <h1>{v?.tutor_mode === "ASSESSMENT" ? "Chapter test" : "Lesson"}</h1>
+        <h1>{v?.kind === "revision" ? "Revision" : v?.tutor_mode === "ASSESSMENT" ? "Chapter test" : "Lesson"}</h1>
         <Link className="button secondary" href="/student">
           My lessons
         </Link>
@@ -220,7 +264,7 @@ function LessonPage() {
             </>
           ) : (
             <button type="button" disabled={busy} onClick={() => start(false)}>
-              {wantsTest ? "Start the chapter test" : "Start the lesson"}
+              {wantsRevision ? "Start revision" : wantsTest ? "Start the chapter test" : "Start the lesson"}
             </button>
           )}
         </div>
@@ -232,6 +276,27 @@ function LessonPage() {
             {statusText(v, voiceOn)}
             {v.test && ` · Question ${Math.min(v.test.index + 1, v.test.total)} of ${v.test.total}`}
           </p>
+          <MaterialViewer
+            block={v.block_id ? blocks[v.block_id] : undefined}
+            step={v.content_step}
+            draftBadge={v.draft_badge}
+            tutorSaid={voiceOn ? tutorSaid : null}
+            onNextStep={voiceOn || ended || paused ? undefined : nextStep}
+            busy={busy}
+          />
+          {v.route_lesson && (
+            <div className="card route-card" role="region" aria-label="Practise first">
+              <p>We will come back to this question after a short practice.</p>
+              <Link className="button big" href={`/student/lesson/${encodeURIComponent(v.route_lesson)}?return=${encodeURIComponent(v.lesson_id)}`}>
+                Practise the earlier skill first
+              </Link>
+            </div>
+          )}
+          {v.return_lesson && (ended || v.phase === "SUMMARY") && (
+            <Link className="button big" href={`/student/lesson/${encodeURIComponent(v.return_lesson)}`}>
+              Back to the lesson I was doing
+            </Link>
+          )}
           <ol className="lesson-log" aria-label="Lesson">
             {lesson.log.map((m) => (
               <li key={m.key}>

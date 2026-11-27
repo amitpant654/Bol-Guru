@@ -14,6 +14,7 @@ type Home = {
   preferred_locale: string;
   supported_locales: string[];
   chapters: { id: string; textbook_title: string | null; number: number | null; title: string | null; objectives: { id: string; titles: Record<string, string> }[] }[];
+  revision_due: { objective_id: string; lesson_id: string; titles: Record<string, string>; due_at: string }[];
 };
 type Material = { items: { id: string; kind: string; body: Record<string, unknown>; is_draft: boolean }[] };
 
@@ -52,6 +53,25 @@ export default function StudentHome() {
         </button>
       </header>
       <p className="note">Class {home.grade}. Pick a lesson, or take a chapter test. Below each chapter you can also preview the material.</p>
+      <p>
+        <Link className="button secondary" href="/student/progress">
+          My progress
+        </Link>
+      </p>
+      {home.revision_due.length > 0 && (
+        <section className="card" aria-label="Revision due">
+          <h2>Revision due</h2>
+          <ul className="lesson-links">
+            {home.revision_due.map((r) => (
+              <li key={r.objective_id}>
+                <Link className="button big" href={`/student/lesson/${encodeURIComponent(r.lesson_id)}?revision=1`}>
+                  Revise: {r.titles[locale] ?? r.titles["en-IN"]}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="row-actions" role="group" aria-label="Language">
         {home.supported_locales.map((l) => (
           <button key={l} type="button" aria-pressed={l === locale} className={l === locale ? "" : "secondary"} onClick={() => setLocale(l)}>

@@ -1,7 +1,7 @@
 // Lesson view types (mirror api/app/tutor/service.py View) and the ENG-08 event reducer.
 
 export type Message = {
-  kind: "say" | "block" | "question" | "hint" | "summary";
+  kind: "say" | "block" | "question" | "hint" | "summary" | "route";
   text: string | null;
   item_kind: string | null;
   block_id: string | null;
@@ -21,6 +21,10 @@ export type View = {
   awaiting: "answer" | "reasoning" | "confirmation" | "next" | null;
   question_id: string | null;
   block_id: string | null;
+  content_step: number;
+  kind: "lesson" | "revision";
+  route_lesson: string | null;
+  return_lesson: string | null;
   seq: number;
   state_version: number;
   draft_badge: string;
@@ -38,6 +42,19 @@ export type Envelope = {
   state_version: number;
   type: string;
   payload: unknown;
+};
+
+// One authored block for the viewer (mirrors api/app/tutor/service.py Block).
+export type Block = {
+  block_id: string;
+  kind: string;
+  title: string | null;
+  text: string | null;
+  steps: string[];
+  caption: string | null;
+  illustration_url: string | null;
+  illustration_alt: string | null;
+  is_draft: boolean;
 };
 
 export type LessonState = {
@@ -62,14 +79,25 @@ export function acceptView(state: LessonState, v: View): LessonState {
   return { view: v, log: [...state.log, ...added] };
 }
 
-/** Apply one SSE envelope. Unknown, duplicate (seq <= last) and stale (state_version < current) events are dropped. */
-export function applyEnvelope(state: LessonState, e: Envelope): LessonState {
+/**
+ * Apply one SSE envelope (ENG-08). Dropped: unknown type, another session, duplicate
+ * (seq <= last), stale (state_version < current), and a block this lesson doesn't have
+ * (`knownBlocks`, from the material manifest), so a stray event can never move the viewer.
+ */
+export function applyEnvelope(state: LessonState, e: Envelope, knownBlocks?: ReadonlySet<string>): LessonState {
   if (!KNOWN_TYPES.has(e.type)) return state;
   const cur = state.view;
   if (!cur || e.session_id !== cur.session_id) return state;
   if (e.seq <= cur.seq) return state;
   if (e.state_version < cur.state_version) return state;
+  if (knownBlocks && e.block_id !== null && !knownBlocks.has(e.block_id)) return state;
   return acceptView(state, e.payload as View);
+}
+
+/** The text the viewer captions for a block at a step (UX-05: per step, never per word). */
+export function captionFor(block: Block | undefined, step: number): string | null {
+  if (!block) return null;
+  return block.steps[step] ?? block.caption ?? block.text;
 }
 
 /** A fresh idempotency key per submission (ENG-05). getRandomValues works in insecure contexts too. */

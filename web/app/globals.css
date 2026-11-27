@@ -432,3 +432,63 @@ button.danger {
   font-size: 1.3rem;
   font-weight: 700;
 }
+
+/* ---- Phase 3: material viewer, captions, progress, offline. ---- */
+.viewer {
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  padding: 1rem;
+  margin: 1rem 0;
+}
+.viewer-text {
+  font-size: 1.2rem;
+}
+.viewer-illustration {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  background: #ffffff;
+  border-radius: 6px;
+  margin: 0.5rem 0;
+}
+.viewer-steps li {
+  padding: 0.35rem 0.5rem;
+  border-radius: 6px;
+  font-size: 1.1rem;
+}
+.viewer-steps li.current {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  font-weight: 700;
+  outline: 2px solid var(--warn-fg);
+}
+.caption {
+  font-size: 1.05rem;
+  background: var(--panel);
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+}
+.caption-label {
+  font-weight: 700;
+}
+.offline-banner {
+  background: var(--bad-bg);
+  color: var(--bad-fg);
+  padding: 0.6rem 1rem;
+  font-weight: 700;
+}
+.progress-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.progress-table th,
+.progress-table td {
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  padding: 0.5rem;
+  vertical-align: top;
+}
+.mastered {
+  color: var(--ok-fg);
+  font-weight: 700;
+}
