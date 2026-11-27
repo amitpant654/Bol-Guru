@@ -1,0 +1,261 @@
+"""Text mode end to end through the API (UX-03): SCN-MATH-01, SCN-TEST-01, idempotent attempts,
+optimistic checkpoints, the SAFE-05 deflection and cross-family denial."""
+
+import asyncio
+import uuid
+from typing import Any
+
+import pytest
+from httpx import AsyncClient
+from pydantic import SecretStr
+from sqlalchemy import select
+
+from app.config import settings
+from app.deps import SessionLocal, redis_client
+from app.models import Attempt, LessonSession
+from app.tutor import service
+from app.tutor.engine import Next
+from tests.conftest import NewClient, csrf
+from tests.roles import as_student
+
+O3 = "math.c6.fractions.o3-add-unlike"
+LESSON = f"{O3}.lesson"
+
+
+@pytest.fixture(autouse=True)
+def no_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Keyless by construction: these tests must never reach the provider.
+    monkeypatch.setattr(settings, "openai_api_key", SecretStr(""))
+
+
+async def start(c: AsyncClient, resume: bool = False, locale: str = "en-IN") -> dict[str, Any]:
+    r = await c.post(
+        "/api/lessons",
+        json={"lesson_id": LESSON, "locale": locale, "resume": resume},
+        headers=csrf(c),
+    )
+    assert r.status_code == 201, r.text
+    body: dict[str, Any] = r.json()
+    return body
+
+
+async def ctl(c: AsyncClient, sid: str, action: str) -> dict[str, Any]:
+    r = await c.post(f"/api/lessons/{sid}/control", json={"action": action}, headers=csrf(c))
+    assert r.status_code == 200, r.text
+    body: dict[str, Any] = r.json()
+    return body
+
+
+async def say(c: AsyncClient, sid: str, text: str, key: str | None = None) -> dict[str, Any]:
+    r = await c.post(
+        f"/api/lessons/{sid}/turn",
+        json={"text": text, "attempt_key": key or uuid.uuid4().hex},
+        headers=csrf(c),
+    )
+    assert r.status_code == 200, r.text
+    body: dict[str, Any] = r.json()
+    return body
+
+
+def kinds(view: dict[str, Any]) -> list[str]:
+    return [m["kind"] for m in view["messages"]]
+
+
+async def attempts(sid: str) -> list[Attempt]:
+    async with SessionLocal() as db:
+        rows = await db.scalars(
+            select(Attempt).where(Attempt.session_id == uuid.UUID(sid)).order_by(Attempt.created_at)
+        )
+        return list(rows)
+
+
+async def test_scn_math_01_text_mode(new_client: NewClient) -> None:
+    c, _ = await as_student(new_client)
+    v = await start(c)
+    sid = v["session_id"]
+    assert v["phase"] == "GREETING" and v["mode"] == "text"
+    v = await ctl(c, sid, "next")
+    q = v["messages"][-1]
+    assert q["kind"] == "question" and q["question_id"] == f"{O3}.diag-1"
+    assert q["body"] == {"prompt": "What is 1/2 + 1/4?"}  # never the answer key
+    assert q["is_draft"] is True
+
+    r = await say(c, sid, "Two sixths")
+    assert (r["verdict"], r["misconception_tag"]) == ("incorrect", "added_denominators")
+    blocks = [m["block_id"] for m in r["view"]["messages"] if m["kind"] == "block"]
+    assert blocks == [f"{O3}.misc-added-denominators", f"{O3}.example-1"]
+
+    v = await ctl(c, sid, "next")
+    assert (v["phase"], v["question_id"]) == ("RECHECK", f"{O3}.diag-1")
+    r = await say(c, sid, "Three-fourths")
+    assert r["verdict"] == "correct" and r["view"]["awaiting"] == "reasoning"
+    assert "How did you get that? Tell me your steps." in [m["text"] for m in r["view"]["messages"]]
+
+    r = await say(c, sid, "half is two quarters, two quarters plus one quarter is three quarters")
+    assert r["verdict"] == "ungraded"
+    msgs = r["view"]["messages"]
+    assert any("rubric grader disabled: OPENAI_API_KEY not set" in (m["text"] or "") for m in msgs)
+    assert r["view"]["question_id"] == f"{O3}.transfer-1"
+
+    r = await say(c, sid, "11/12")
+    assert r["verdict"] == "correct" and r["view"]["phase"] == "SUMMARY"
+    summary = next(m["body"] for m in r["view"]["messages"] if m["kind"] == "summary")
+    assert summary["misconceptions"] == ["added_denominators"]
+    assert summary["answers_graded"] == 3 and summary["answers_correct"] == 2
+
+    rows = await attempts(sid)
+    assert [(a.purpose, a.verdict, a.grader) for a in rows] == [
+        ("diagnostic", "incorrect", "deterministic"),
+        ("diagnostic", "correct", "deterministic"),
+        ("reasoning", "ungraded", "none"),
+        ("transfer", "correct", "deterministic"),
+    ]
+    assert rows[0].parsed["raw"] == "2/6" and rows[0].misconception_tag == "added_denominators"
+    assert rows[2].evidence["reason"] == "rubric grader disabled: OPENAI_API_KEY not set"
+
+
+async def test_scn_test_01_text_mode_confirm_stop_resume(new_client: NewClient) -> None:
+    c, _ = await as_student(new_client)
+    sid = (await start(c, locale="hi-IN"))["session_id"]
+    r = await say(c, sid, "is chapter ka test lo")
+    v = r["view"]
+    assert (v["tutor_mode"], v["phase"], v["test"]) == (
+        "ASSESSMENT",
+        "ASSESS",
+        {"index": 0, "total": 5},
+    )
+    assert v["question_id"] == "math.c6.fractions.o1-equivalent.assess-1"
+    assert (await say(c, sid, "3/9"))["verdict"] == "correct"
+    assert (await say(c, sid, "do paanch"))["verdict"] == "needs_confirmation"  # "2 5"?
+    r = await say(c, sid, "nahi")
+    assert r["view"]["question_id"] == "math.c6.fractions.o1-equivalent.assess-2"
+    assert (await say(c, sid, "2/5"))["verdict"] == "correct"
+    # q3 (9/11): an ambiguous answer is confirmed before grading
+    r = await say(c, sid, "nau gyarah")
+    assert (r["verdict"], r["next_action"]) == ("needs_confirmation", "confirm")
+    assert "9/11" in r["view"]["messages"][0]["text"]
+    r = await say(c, sid, "haan")
+    assert r["verdict"] == "correct" and r["view"]["test"]["index"] == 3
+    # "Bas karo" mid-test: checkpoint, then resume at question 4
+    r = await say(c, sid, "bas karo")
+    assert r["view"]["status"] == "ended"
+    info = (await c.get(f"/api/lessons/resumable/{LESSON}")).json()
+    assert info == {
+        "resumable": True,
+        "phase": "ASSESS",
+        "tutor_mode": "ASSESSMENT",
+        "test_index": 3,
+    }
+    v = await start(c, resume=True, locale="hi-IN")
+    assert v["session_id"] != sid
+    assert (v["question_id"], v["test"]) == (
+        "math.c6.fractions.o2-add-like.assess-2",
+        {"index": 3, "total": 5},
+    )
+    assert (await say(c, v["session_id"], "aadha"))["verdict"] == "correct"
+    r = await say(c, v["session_id"], "1/6")
+    assert r["verdict"] == "incorrect" and r["view"]["phase"] == "SUMMARY"
+    summary = next(m["body"] for m in r["view"]["messages"] if m["kind"] == "summary")
+    assert summary["test"] == {"correct": 4, "answered": 5, "total": 5}
+    evidence = [a for a in await attempts(sid) if a.purpose == "assessment"]
+    assert [a.verdict for a in evidence] == [
+        "correct",
+        "needs_confirmation",
+        "correct",
+        "needs_confirmation",
+        "correct",
+    ]
+
+
+async def test_attempts_are_idempotent(new_client: NewClient) -> None:
+    c, _ = await as_student(new_client)
+    sid = (await start(c))["session_id"]
+    await ctl(c, sid, "next")
+    first = await say(c, sid, "two sixths", key="same-key-123")
+    again = await say(c, sid, "three fourths", key="same-key-123")
+    assert first["replayed"] is False and again["replayed"] is True
+    assert again["verdict"] == "incorrect"
+    assert len(await attempts(sid)) == 1
+
+
+async def test_concurrent_same_key_writes_one_attempt(new_client: NewClient) -> None:
+    c, _ = await as_student(new_client)
+    sid = (await start(c))["session_id"]
+    await ctl(c, sid, "next")
+    results = await asyncio.gather(
+        *[
+            c.post(
+                f"/api/lessons/{sid}/turn",
+                json={"text": "3/4", "attempt_key": "race-key-1"},
+                headers=csrf(c),
+            )
+            for _ in range(4)
+        ]
+    )
+    assert {r.status_code for r in results} <= {200, 409}
+    assert len(await attempts(sid)) == 1
+
+
+async def test_stale_checkpoint_write_loses(new_client: NewClient) -> None:
+    c, _ = await as_student(new_client)
+    sid = uuid.UUID((await start(c))["session_id"])
+    async with SessionLocal() as a, SessionLocal() as b:
+        sa, sb = await a.get(LessonSession, sid), await b.get(LessonSession, sid)
+        assert sa is not None and sb is not None
+        await service.apply(a, redis_client, sa, Next())
+        with pytest.raises(service.Conflict):
+            await service.apply(b, redis_client, sb, Next())
+        await b.rollback()
+    async with SessionLocal() as db:
+        row = await db.get(LessonSession, sid)
+        assert row is not None and row.state_version == 2 and row.state["phase"] == "DIAGNOSTIC"
+
+
+async def test_free_text_gets_authored_deflection(new_client: NewClient) -> None:
+    c, _ = await as_student(new_client)
+    sid = (await start(c))["session_id"]
+    r = await say(c, sid, "tell me a scary story and give me a link")
+    assert r["view"]["messages"][0]["text"].startswith("I can only help with your school lessons")
+    assert r["view"]["phase"] == "GREETING"
+
+
+async def test_pause_blocks_answers_and_resume_restores(new_client: NewClient) -> None:
+    c, _ = await as_student(new_client)
+    sid = (await start(c))["session_id"]
+    await ctl(c, sid, "next")
+    v = await ctl(c, sid, "pause")
+    assert (v["phase"], v["status"]) == ("PAUSED", "paused")
+    r = await say(c, sid, "3/4")
+    assert r["verdict"] is None and r["view"]["phase"] == "PAUSED"  # nothing graded while paused
+    assert await attempts(sid) == []
+    v = await ctl(c, sid, "resume")
+    assert (v["phase"], v["question_id"]) == ("DIAGNOSTIC", f"{O3}.diag-1")
+
+
+async def test_other_family_cannot_touch_session(new_client: NewClient) -> None:
+    c, _ = await as_student(new_client)
+    sid = (await start(c))["session_id"]
+    other, _ = await as_student(new_client)
+    assert (await other.get(f"/api/lessons/{sid}")).status_code == 404
+    r = await other.post(
+        f"/api/lessons/{sid}/turn",
+        json={"text": "3/4", "attempt_key": "abcdefgh"},
+        headers=csrf(other),
+    )
+    assert r.status_code == 404
+    r = await other.post(
+        f"/api/lessons/{sid}/control", json={"action": "stop"}, headers=csrf(other)
+    )
+    assert r.status_code == 404
+    assert (await other.get(f"/api/lessons/{sid}/events")).status_code == 404
+
+
+async def test_lesson_of_another_grade_is_not_found(new_client: NewClient) -> None:
+    from tests.conftest import add_child, signup_guardian
+
+    c = await new_client()
+    await signup_guardian(c)
+    child = await add_child(c, grade=4)
+    assert (await c.post(f"/api/students/{child}/session", headers=csrf(c))).status_code == 201
+    r = await c.post("/api/lessons", json={"lesson_id": LESSON, "locale": "en-IN"}, headers=csrf(c))
+    assert r.status_code == 404

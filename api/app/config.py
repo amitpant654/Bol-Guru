@@ -13,7 +13,13 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://bologuru:bologuru@db:5432/bologuru"
     redis_url: str = "redis://redis:6379/0"
     openai_api_key: SecretStr = SecretStr("")
+    openai_base_url: str = "https://api.openai.com/v1"
     openai_realtime_model: str = ""
+    openai_realtime_voice: str = "marin"
+    openai_transcribe_model: str = "gpt-transcribe"
+    openai_grader_model: str = "gpt-6-luna"
+    voice_max_session_minutes: int = 20
+    pricing_file: str = "/config/pricing.yaml"
     log_level: str = "info"
     app_timezone: str = "Asia/Kolkata"
     secret_key: SecretStr = SecretStr("dev-only-insecure-secret-key-change-me")
@@ -23,6 +29,10 @@ class Settings(BaseSettings):
     demo_password: SecretStr = SecretStr("bologuru-demo")
     session_hours: int = 12
     student_session_hours: int = 2
+
+    @property
+    def openai_key(self) -> str:
+        return self.openai_api_key.get_secret_value().strip()
 
     @property
     def is_production(self) -> bool:

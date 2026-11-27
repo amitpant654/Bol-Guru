@@ -36,6 +36,13 @@ async def supported_locales(db: AsyncSession) -> list[str]:
     return list(rows)
 
 
+def allowed_statuses() -> list[str]:
+    """Review statuses CONTENT_SERVE_MODE lets a student see. Rejected is never served."""
+    if settings.content_serve_mode == "approved_only":
+        return ["approved"]
+    return ["approved", "draft", "in_review"]
+
+
 class ServedItem(BaseModel):
     id: str
     kind: str
@@ -51,11 +58,7 @@ async def served_items(db: AsyncSession, objective_id: str, locale: str) -> list
     approved_only serves only approved variants. allow_drafts also serves draft and in_review
     variants, flagged is_draft. Rejected variants are never served.
     """
-    allowed = (
-        ["approved"]
-        if settings.content_serve_mode == "approved_only"
-        else ["approved", "draft", "in_review"]
-    )
+    allowed = allowed_statuses()
     rows = await db.execute(
         select(ContentItem, ContentVariant)
         .join(ContentVariant, ContentVariant.item_id == ContentItem.id)

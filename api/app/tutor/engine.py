@@ -153,7 +153,16 @@ class SetLocale(BaseModel):
 
 
 Event = Annotated[
-    Start | Next | Graded | ConfirmNo | Hint | Repeat | Pause | Resume | Stop | StartTest
+    Start
+    | Next
+    | Graded
+    | ConfirmNo
+    | Hint
+    | Repeat
+    | Pause
+    | Resume
+    | Stop
+    | StartTest
     | SetLocale,
     Field(discriminator="type"),
 ]
@@ -256,7 +265,9 @@ def _graded(s: State, e: Graded) -> list[Effect]:
         return [_say(key), *_after_reasoning(s)]
     if e.verdict == "needs_confirmation":
         assert s.purpose is not None
-        s.pending = Pending(question_id=e.question_id, candidate=e.candidate or "", purpose=s.purpose)
+        s.pending = Pending(
+            question_id=e.question_id, candidate=e.candidate or "", purpose=s.purpose
+        )
         s.confirm_phase, s.phase, s.awaiting = s.phase, "EVALUATE", "confirmation"
         return [_say("confirm_prompt", answer=e.candidate or "")]
     if s.phase == "EVALUATE":
@@ -371,8 +382,12 @@ def transition(state: State, event: Event) -> tuple[State, list[Effect]]:
             if s.phase != "PAUSED":
                 s.resume_phase, s.resume_awaiting = s.phase, s.awaiting
             s.phase, s.awaiting = "ENDED", None
-            effects = [_say("stopped"), {"type": "summary"}, {"type": "end", "reason": event.reason},
-                       {"type": "checkpoint"}]
+            effects = [
+                _say("stopped"),
+                {"type": "summary"},
+                {"type": "end", "reason": event.reason},
+                {"type": "checkpoint"},
+            ]
         case StartTest():
             if not s.plan.test:
                 effects = [{"type": "rejected", "reason": "no_test"}]
@@ -381,8 +396,11 @@ def transition(state: State, event: Event) -> tuple[State, list[Effect]]:
             else:
                 s.mode, s.test_index, s.test_results = "ASSESSMENT", 0, []
                 s.pending = s.confirm_phase = None
-                effects = [{"type": "mode", "mode": "ASSESSMENT"}, _say("test_intro"),
-                           *_next_test_question(s)]
+                effects = [
+                    {"type": "mode", "mode": "ASSESSMENT"},
+                    _say("test_intro"),
+                    *_next_test_question(s),
+                ]
         case SetLocale():
             s.locale = event.locale
             effects = [{"type": "locale", "locale": event.locale}, _replay(s)]

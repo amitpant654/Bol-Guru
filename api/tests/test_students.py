@@ -174,6 +174,9 @@ async def test_student_material_other_grade_is_404(new_client: NewClient) -> Non
 # ------------------------------------------------------------------ SAFE-03 hard delete
 
 
+SESSION_ID = "6b0f8f3e-1c1e-4c1e-9a43-2f5f6b7c8d9e"
+
+
 async def test_delete_is_hard_across_all_tables_and_cache(new_client: NewClient) -> None:
     c, child = await as_guardian(new_client)
     await c.put(f"/api/students/{child}/schedule", json=[SLOT], headers=csrf(c))
@@ -186,6 +189,23 @@ async def test_delete_is_hard_across_all_tables_and_cache(new_client: NewClient)
                 ),
                 {"s": child},
             )
+        # Phase 2: a lesson session with one graded attempt
+        await conn.execute(
+            text(
+                "INSERT INTO lesson_sessions (id, student_id, family_id, lesson_id, mode, locale,"
+                " state) SELECT :sid, id, family_id, 'math.c6.fractions.o3-add-unlike.lesson',"
+                " 'text', 'en-IN', '{}' FROM students WHERE id = :s"
+            ),
+            {"s": child, "sid": SESSION_ID},
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO attempts (id, session_id, student_id, question_id, attempt_key,"
+                " purpose, answer_source, verdict, grader) VALUES (:a, :sid, :s, 'q', 'k',"
+                " 'diagnostic', 'typed', 'correct', 'deterministic')"
+            ),
+            {"a": SESSION_ID, "sid": SESSION_ID, "s": child},
+        )
     redis = get_redis()
     await redis.set(f"student:{child}:checkpoint", "x")
 
@@ -205,7 +225,13 @@ async def test_delete_is_hard_across_all_tables_and_cache(new_client: NewClient)
             .scalars()
             .all()
         )
-        assert set(tables) >= {"schedule_slots", "objective_completion", "objective_mastery"}
+        assert set(tables) >= {
+            "schedule_slots",
+            "objective_completion",
+            "objective_mastery",
+            "lesson_sessions",
+            "attempts",
+        }
         for table in tables:
             n = await conn.scalar(
                 text(f"SELECT count(*) FROM {table} WHERE student_id = :s"),  # noqa: S608

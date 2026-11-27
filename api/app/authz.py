@@ -16,7 +16,7 @@ from fastapi import HTTPException, Request
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Student
+from app.models import LessonSession, Student
 from app.security import Role, csrf_valid, decode
 
 SESSION_COOKIE = "bg_session"
@@ -101,3 +101,21 @@ async def load_student(db: AsyncSession, principal: Principal, student_id: uuid.
     if student is None:
         raise HTTPException(404, "Not found")
     return student
+
+
+async def load_lesson_session(
+    db: AsyncSession, principal: Principal, session_id: uuid.UUID
+) -> LessonSession:
+    """A lesson session the caller may act on: only the student's own, in their family."""
+    if principal.role != "student":
+        raise HTTPException(404, "Not found")
+    sess = await db.scalar(
+        select(LessonSession).where(
+            LessonSession.id == session_id,
+            LessonSession.student_id == principal.student_id,
+            LessonSession.family_id == family_id_of(principal),
+        )
+    )
+    if sess is None:
+        raise HTTPException(404, "Not found")
+    return sess

@@ -50,7 +50,7 @@ class Lexicon:
     max_len: int = 1
 
     @classmethod
-    def from_packs(cls, packs: Iterable[dict[str, Any]]) -> "Lexicon":
+    def from_packs(cls, packs: Iterable[dict[str, Any]]) -> Lexicon:
         lex = cls()
         for pack in packs:
             if pack.get("status") != "supported":
@@ -169,10 +169,12 @@ class Quantity:
     ambiguous: bool = False
 
 
-def _quantities(syms: list[Sym]) -> tuple[list[Quantity | None], bool]:
-    """Returns quantities separated by None for 'plus', and whether something was ambiguous."""
+def _quantities(syms: list[Sym]) -> tuple[list[Quantity | None], bool, list[str]]:
+    """Quantities separated by None for 'plus'; whether something was ambiguous; and the
+    candidate readings worth asking the child to confirm."""
     out: list[Quantity | None] = []
     ambiguous = False
+    candidates: list[str] = []
     i = 0
     while i < len(syms):
         s = syms[i]
@@ -181,15 +183,23 @@ def _quantities(syms: list[Sym]) -> tuple[list[Quantity | None], bool]:
         if s.kind == "plus":
             out.append(None)
             i += 1
-        elif s.kind == "num" and nxt and nxt.kind in ("sep", "rsep") and after and after.kind == "num":
+        elif (
+            s.kind == "num"
+            and nxt
+            and nxt.kind in ("sep", "rsep")
+            and after
+            and after.kind == "num"
+        ):
             n, d = (s.num, after.num) if nxt.kind == "sep" else (after.num, s.num)
             if d == 0:
                 ambiguous = True
             else:
                 out.append(Quantity(Fraction(n, d), f"{n}/{d}"))
             i += 3
-        elif s.kind in ("num", "one") and nxt and (
-            nxt.kind == "den" or (nxt.kind == "val" and nxt.den_alias)
+        elif (
+            s.kind in ("num", "one")
+            and nxt
+            and (nxt.kind == "den" or (nxt.kind == "val" and nxt.den_alias))
         ):
             n = s.num if s.kind == "num" else 1
             d = nxt.num if nxt.kind == "den" else (nxt.den_alias or 1)
@@ -216,11 +226,12 @@ def _quantities(syms: list[Sym]) -> tuple[list[Quantity | None], bool]:
                 ambiguous = True
                 i += 1
         elif s.kind == "den":
-            ambiguous = True  # "fourth" alone: ordinal or one quarter?
+            ambiguous = True  # "fourth" alone: ordinal, or one quarter? Ask.
+            candidates.append(f"1/{s.num}")
             i += 1
         else:
             i += 1  # stray separator or article
-    return out, ambiguous
+    return out, ambiguous, candidates
 
 
 @dataclass(frozen=True)
@@ -241,7 +252,7 @@ class Parsed:
 
 def parse_answer(text: str, lex: Lexicon) -> Parsed:
     syms = _symbols(normalize(text), lex)
-    items, ambiguous = _quantities(syms)
+    items, ambiguous, candidates = _quantities(syms)
     # Group quantities joined by 'plus'; adjacent quantities without an operator are ambiguous.
     groups: list[list[Quantity]] = [[]]
     joined = True
@@ -256,8 +267,12 @@ def parse_answer(text: str, lex: Lexicon) -> Parsed:
     groups = [g for g in groups if g]
     readings = [sum((q.value for q in g), Fraction(0)) for g in groups]
     if ambiguous or len(groups) > 1:
-        alts = tuple(dict.fromkeys(str(r) for r in readings))
-        return Parsed("needs_confirmation", alternatives=alts)
+        plain = [g[0].raw for g in groups if len(g) == 1 and "/" not in g[0].raw]
+        if not ambiguous and len(groups) == 2 and len(plain) == 2:
+            # "teen chaar" / "3 4": children often say a fraction as two numbers. Ask.
+            return Parsed("needs_confirmation", alternatives=(f"{plain[0]}/{plain[1]}",))
+        alts = candidates + [str(r) for r in readings]
+        return Parsed("needs_confirmation", alternatives=tuple(dict.fromkeys(alts)))
     if not groups:
         return Parsed("none")
     group = groups[0]
