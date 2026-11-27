@@ -11,7 +11,7 @@ from app.config import settings
 from app.deps import engine, redis_client
 from app.health import router as health_router
 from app.logs import configure_logging
-from app.routers import admin, auth, consent, lessons, review, student, students
+from app.routers import admin, auth, consent, lessons, review, student, students, voice
 
 configure_logging(settings.log_level)
 log = logging.getLogger("app.request")
@@ -32,7 +32,7 @@ app = FastAPI(
     redoc_url=None,
 )
 app.include_router(health_router)
-for module in (auth, consent, students, student, lessons, review, admin):
+for module in (auth, consent, students, student, lessons, voice, review, admin):
     app.include_router(module.router)
 
 MUTATING = {"POST", "PUT", "PATCH", "DELETE"}

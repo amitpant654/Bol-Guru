@@ -1,0 +1,135 @@
+"""OpenAI Realtime API (GA) calls used by BoloGuru. Every endpoint, header and field here is
+recorded with its source in docs/research/openai-realtime.md (§A, §B, §D, §I).
+
+The only provider-specific module for voice (ADR-0002: keep the migration surface small).
+"""
+
+import hashlib
+import hmac
+import json
+from dataclasses import dataclass
+from typing import Any, Literal
+
+import httpx
+
+from app.config import Settings
+from app.tutor.tools import tool_definitions
+
+CALL_TIMEOUT_S = 20.0
+Mode = Literal["TEACHING", "ASSESSMENT"]
+
+COMMON = """You are BoloGuru, a warm, patient maths tutor for an Indian school child (Class 4-10).
+Rules you must always follow:
+- Speak only the authored text the tools give you (the "say" lists), in {language}. You may add a
+  few friendly connecting words, but never new facts, new numbers, new questions or links.
+- Never decide if an answer is right. After the child answers or explains, call evaluate_answer,
+  then say what it returns. The server grades the child's own words.
+- Use get_next_question to move on; the server chooses every question. Use get_remediation for
+  hints. If the child says "bas karo", "stop" or similar, call end_lesson with child_requested.
+- Never judge or correct the child's accent or pronunciation. Mixed Hindi-English is fine.
+- If the child asks about anything that is not this lesson, or anything unsafe, say exactly:
+  "{deflection}" and continue the lesson.
+- Keep turns short. Ask one thing at a time and then wait for the child."""
+
+TEACHING = """Mode: TEACHING. Explain the current authored block naturally and check understanding.
+The child may interrupt you at any time; stop and listen."""
+
+ASSESSMENT = """Mode: ASSESSMENT (chapter test). Read each question exactly as given, word for
+word. Do not explain, hint or say whether an answer is right until evaluate_answer returns. Then
+say the returned text and call get_next_question with purpose "assessment"."""
+
+LANGUAGE = {"en-IN": "English (India)", "hi-IN": "Hindi (Hinglish is fine)"}
+
+
+def instructions(locale: str, mode: Mode, deflection: str) -> str:
+    common = COMMON.format(language=LANGUAGE.get(locale, "English"), deflection=deflection)
+    return f"{common}\n\n{ASSESSMENT if mode == 'ASSESSMENT' else TEACHING}"
+
+
+def session_config(cfg: Settings, locale: str, mode: Mode, deflection: str) -> dict[str, Any]:
+    """RealtimeSessionCreateRequest (research §D). Transcription language hints are not sent:
+    whether gpt-transcribe accepts `hi` is unverified (H2)."""
+    return {
+        "type": "realtime",
+        "model": cfg.openai_realtime_model,
+        "instructions": instructions(locale, mode, deflection),
+        "output_modalities": ["audio"],
+        "audio": {
+            "input": {
+                "noise_reduction": {"type": "far_field"},
+                "transcription": {"model": cfg.openai_transcribe_model},
+                "turn_detection": {
+                    "type": "server_vad",
+                    "create_response": True,
+                    "interrupt_response": True,
+                },
+            },
+            "output": {"voice": cfg.openai_realtime_voice},
+        },
+        "tools": tool_definitions("student_lesson"),
+        "tool_choice": "auto",
+    }
+
+
+def safety_identifier(cfg: Settings, student_id: str) -> str:
+    """A stable, non-reversible id for OpenAI-Safety-Identifier (research §A): HMAC, not the id."""
+    key = cfg.secret_key.get_secret_value().encode()
+    return hmac.new(key, student_id.encode(), hashlib.sha256).hexdigest()
+
+
+@dataclass(frozen=True)
+class CallResult:
+    ok: bool
+    status: int
+    sdp_answer: str = ""
+    call_id: str = ""
+    error_body: str = ""
+
+
+async def create_call(
+    cfg: Settings,
+    sdp: str,
+    session: dict[str, Any],
+    safety_id: str,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> CallResult:
+    """POST /v1/realtime/calls, multipart `sdp` + `session` (research §A). No OpenAI-Beta header."""
+    files = {
+        "sdp": (None, sdp, "application/sdp"),
+        "session": (None, json.dumps(session), "application/json"),
+    }
+    headers = {
+        "Authorization": f"Bearer {cfg.openai_key}",
+        "Accept": "application/sdp",
+        "OpenAI-Safety-Identifier": safety_id,
+    }
+    url = f"{cfg.openai_base_url.rstrip('/')}/realtime/calls"
+    async with httpx.AsyncClient(transport=transport, timeout=CALL_TIMEOUT_S) as client:
+        r = await client.post(url, files=files, headers=headers)
+    if r.status_code != 201:
+        return CallResult(False, r.status_code, error_body=r.text[:500])  # H5: undocumented
+    call_id = r.headers.get("location", "").rstrip("/").split("/")[-1]
+    if not call_id:
+        return CallResult(False, r.status_code, error_body="no Location header")
+    return CallResult(True, 201, sdp_answer=r.text, call_id=call_id)
+
+
+async def hangup(
+    cfg: Settings, call_id: str, transport: httpx.AsyncBaseTransport | None = None
+) -> int:
+    """POST /v1/realtime/calls/{call_id}/hangup (research §B). Returns the HTTP status."""
+    url = f"{cfg.openai_base_url.rstrip('/')}/realtime/calls/{call_id}/hangup"
+    async with httpx.AsyncClient(transport=transport, timeout=CALL_TIMEOUT_S) as client:
+        r = await client.post(url, headers={"Authorization": f"Bearer {cfg.openai_key}"})
+    return r.status_code
+
+
+def sideband_url(cfg: Settings, call_id: str) -> str:
+    """wss://api.openai.com/v1/realtime?call_id=... (research §B), derived from OPENAI_BASE_URL."""
+    base = cfg.openai_base_url.rstrip("/")
+    base = (
+        "wss://" + base.removeprefix("https://")
+        if base.startswith("https://")
+        else ("ws://" + base.removeprefix("http://"))
+    )
+    return f"{base}/realtime?call_id={call_id}"
