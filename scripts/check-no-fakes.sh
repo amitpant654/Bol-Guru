@@ -4,7 +4,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 hits=$(grep -rniE '\b(todo|fixme|mock|mocked|fake|faked)\b' \
-  api/app api/migrations worker/worker web/app web/lib compose.yaml \
+  api/app api/migrations worker/worker web/app web/lib web/components content compose.yaml \
   --include='*.py' --include='*.ts' --include='*.tsx' --include='*.yaml' || true)
 if [ -n "$hits" ]; then
   echo "Forbidden markers in runtime code:"; echo "$hits"; exit 1

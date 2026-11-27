@@ -29,7 +29,7 @@ check: no-fakes secret-scan content-check   ## lint + typecheck + tests
 	$(RUN) web-test sh -c "npm run lint && npm run typecheck && npm test"
 
 content-check: ## content linter
-	$(RUN) api-test python /scripts/content_check.py /content
+	$(RUN) --no-deps api-test python -m app.content.lint /content
 
 secret-scan:   ## gitleaks over the working tree
 	docker run --rm -v "$(CURDIR):/repo:ro" $(GITLEAKS) dir /repo --no-banner --redact

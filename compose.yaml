@@ -44,23 +44,29 @@ services:
       retries: 20
 
   migrate:
-    build: { context: ./api, target: runtime }
+    build: &api-build
+      context: ./api
+      target: runtime
+      # content/ is baked into the image so a clean clone needs no bind mounts.
+      additional_contexts:
+        content: ./content
     command: ["sh", "-c", "alembic upgrade head && python -m app.seed"]
     environment:
       <<: *app-env
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-bologuru-demo}
+      SECRET_KEY: ${SECRET_KEY:-dev-only-insecure-secret-key-change-me}
     depends_on:
       db: { condition: service_healthy }
     restart: "no"
 
   api:
-    build: { context: ./api, target: runtime }
+    build: *api-build
     environment:
       <<: [*app-env, *openai-env]
       OPENAI_REALTIME_VOICE: ${OPENAI_REALTIME_VOICE:-marin}
       OPENAI_TRANSCRIBE_MODEL: ${OPENAI_TRANSCRIBE_MODEL:-gpt-transcribe}
-      SECRET_KEY: ${SECRET_KEY:-dev-only-insecure-secret-key}
+      SECRET_KEY: ${SECRET_KEY:-dev-only-insecure-secret-key-change-me}
       CONTENT_SERVE_MODE: ${CONTENT_SERVE_MODE:-allow_drafts}
       VOICE_MAX_SESSION_MINUTES: ${VOICE_MAX_SESSION_MINUTES:-20}
     ports: ["${API_PORT:-8000}:8000"]
@@ -111,18 +117,26 @@ services:
   # ---- test profile: `make test` / `make check` / `make test-e2e` (not started by `up`) ----
   api-test:
     profiles: [test]
-    build: { context: ./api, target: dev }
+    build:
+      context: ./api
+      target: dev
+      additional_contexts:
+        content: ./content
     environment:
       <<: [*app-env, *openai-env]
-      # Separate Redis DB so tests never touch the running stack's keys.
+      # Tests use their own database (created by tests/conftest.py) and Redis DB, so they
+      # never touch the running stack's data.
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-bologuru}:${POSTGRES_PASSWORD:-bologuru}@db:5432/bologuru_test
       REDIS_URL: redis://redis:6379/15
+      CONTENT_SERVE_MODE: allow_drafts
+      SECRET_KEY: test-only-secret-key-not-for-use
       OPENAI_TRANSCRIBE_MODEL: ${OPENAI_TRANSCRIBE_MODEL:-gpt-transcribe}
       OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
     volumes:
+      # Live working tree, so `make content-check` lints uncommitted edits.
       - ./content:/content:ro
-      - ./scripts:/scripts:ro
     depends_on:
-      migrate: { condition: service_completed_successfully }
+      db: { condition: service_healthy }
       redis: { condition: service_healthy }
 
   worker-test:
