@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { HealthResult } from "@/lib/health";
 
 function Row({ label, ok, detail }: { label: string; ok: boolean; detail: string }) {
@@ -13,7 +14,17 @@ export function StatusView({ result }: { result: HealthResult }) {
   return (
     <main>
       <h1>BoloGuru</h1>
-      <p className="phase">Status: Phase 0 (scaffold only). No lessons are available yet.</p>
+      <p className="phase">
+        Status: Phase 1. Accounts, child profiles and reviewed content. Voice lessons are not available yet.
+      </p>
+      <nav aria-label="Account" className="row-actions">
+        <Link className="button" href="/login">
+          Sign in
+        </Link>
+        <Link className="button secondary" href="/signup">
+          Create a guardian account
+        </Link>
+      </nav>
       {result.kind === "unreachable" ? (
         <p role="alert" className="row bad">
           API unreachable ({result.error}). Service status is unknown.
