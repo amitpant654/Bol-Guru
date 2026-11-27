@@ -2,7 +2,7 @@
 
 It calls the Responses API with a JSON-schema structured output (docs/research/openai-realtime.md
 §I) using OPENAI_GRADER_MODEL. It is never the realtime model's own judgement. Without a key,
-or on any provider error, the answer is stored as `ungraded` with the reason: nothing is faked.
+or on any provider error, the answer is stored as `ungraded` with the reason; no grade is invented.
 """
 
 import json

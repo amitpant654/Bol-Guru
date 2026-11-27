@@ -33,8 +33,11 @@ These are seeded when `SEED_DEMO_DATA=true` (the default). The seed refuses to c
 You can also create your own guardian account at `/signup`. All child profiles must be synthetic (SAFE-01).
 
 **Demo path:**
-1. Sign in as the guardian and open *Asha (synthetic)*. Edit the schedule, then choose *Start session*: kid mode shows the Class 6 Fractions material with draft badges.
-2. Choose *Return to parent*, then sign in as the reviewer. Open an item and compare `en-IN` with `hi-IN`, then approve or reject.
+1. Sign in as the guardian and open *Asha (synthetic)*. Choose *Start session* to enter kid mode.
+2. **Text-mode lesson (no key needed, SCN-MATH-01):** choose *Learn: …different denominators* (Asha's language is Hindi; add an `en-IN` child for English) → *Start the lesson* → *Continue*. Answer `two sixths` (the tutor tags the mistake and shows the worked example) → *Continue* → `three fourths` → explain how you got it (stored ungraded without a key) → answer the water-tank problem with `11/12` → summary.
+3. **Chapter test (SCN-TEST-01):** back on *My lessons*, choose *Chapter test*. Answer one question at a time; try `nau gyarah` (you are asked to confirm 9/11), type `bas karo` mid-test, reload, and choose *Continue where I stopped*.
+4. **Voice:** without a key the lesson page shows "Voice unavailable: OPENAI_API_KEY is not set on the server". With a key in `.env`, choose *Talk instead (voice)* on a secure origin (`http://localhost:3000` counts) and allow the microphone.
+5. Choose *Return to parent*, then sign in as the reviewer. Open an item and compare `en-IN` with `hi-IN`, then approve or reject.
 
 ## Architecture
 
@@ -44,11 +47,16 @@ flowchart LR
   W -- "/api/* rewrite + server fetch" --> A[api<br/>FastAPI]
   A --> DB[(db<br/>Postgres 18 + pgvector)]
   A --> R[(redis)]
-  WK[worker<br/>asyncio] -- heartbeat --> R
+  WK[worker<br/>asyncio, api image] -- "heartbeat, attach queue, UI events" --> R
+  WK --> DB
   M[migrate<br/>one-shot: alembic + seed] --> DB
-  B -. "WebRTC audio (Phase 2)" .-> OAI[(OpenAI Realtime)]
-  WK -. "sideband WebSocket (Phase 2)" .-> OAI
+  A -- "POST /v1/realtime/calls (SDP relay)" --> OAI[(OpenAI Realtime)]
+  B -. "WebRTC audio + oai-events data channel" .-> OAI
+  WK -- "sideband WebSocket (tools, transcripts)" --> OAI
+  A -- "SSE /api/lessons/{id}/events" --> W
 ```
+
+Voice flow (VOICE-01..08): the browser sends its SDP offer to `/api/voice/session`; the API relays it with the server key, keeps the `call_id` and queues it; the worker attaches the sideband, runs every tool call through the same engine as text mode, grades the provider's transcript of the child's words, and publishes UI events that reach the browser over SSE.
 
 Services start in this order:
 1. `db` and `redis` become healthy.
@@ -63,10 +71,12 @@ Every long-running service has a healthcheck. The `OPENAI_API_KEY` stays on the 
 | Command | What it does |
 |---|---|
 | `docker compose up --build` | Run everything at http://localhost:3000 |
-| `make test` | API and worker pytest (unit, plus integration against real Postgres and Redis), and web Vitest. No key needed. |
-| `make test-e2e` | Brings the stack up, then runs Playwright (Chromium) against it |
-| `make test-live` | Live provider tests. They need `OPENAI_API_KEY` and are skipped with a reason without it. |
-| `make check` | Everything: the no-fakes scan, a gitleaks secret scan, `content-check`, ruff and mypy (API and worker), ESLint and `tsc --noEmit` (web), and all tests |
+| `make test` | API pytest, which also covers the worker (unit, contract tests against a test-only fake Realtime sideband, integration against real Postgres and Redis), and web Vitest. No key needed. |
+| `make test-e2e` | Brings the stack up, then runs Playwright (Chromium, fake media device) against it. `@live` tests are skipped without a key. |
+| `make test-live` | Live provider probes (models, rubric grader, transcription H1/H2). They need `OPENAI_API_KEY` and are skipped with a reason without it. |
+| `make test-e2e-live` | The `@live` voice lessons (SCN-MATH-01, SCN-TEST-01) by voice against the real provider. Needs the key and `make audio-fixtures`. |
+| `make audio-fixtures` | OBS-04: generates synthetic TTS clips plus a provenance manifest into `tests/e2e/fixtures/audio` (needs the key; writes only `silence.wav` without it) |
+| `make check` | Everything: the no-fakes scan, a gitleaks secret scan, `content-check`, ruff and mypy (API, including the worker), ESLint and `tsc --noEmit` (web), and all tests |
 | `make content-check` | Content linter: JSON Schema, the prerequisite DAG and CUR-06 completeness for every objective in every supported locale |
 | `make down` | Stop everything and delete volumes |
 
@@ -74,16 +84,16 @@ Every `make` target runs its tools inside containers.
 
 ## Environment variables
 
-Every variable has a default in `compose.yaml`, so `.env` is optional. [.env.example](.env.example) lists them all. "Phase 0" says whether the current code actually reads the variable. Variables marked "later" are passed through now so the table stays complete.
+Every variable has a default in `compose.yaml`, so `.env` is optional. [.env.example](.env.example) lists them all. "Read now" says whether the current code actually reads the variable. Variables marked "later" are passed through now so the table stays complete.
 
-| Variable | Service(s) | Required | Default | Purpose | Phase 0 |
+| Variable | Service(s) | Required | Default | Purpose | Read now |
 |---|---|---|---|---|---|
-| `OPENAI_API_KEY` | api, worker | Only for voice, rubric grading and embeddings | *(empty)* | Server-side provider key. Never sent to the browser. | read by api (voice status) and live tests |
-| `OPENAI_BASE_URL` | api, worker | No | `https://api.openai.com/v1` | Provider base URL | live tests only |
-| `OPENAI_REALTIME_MODEL` | api, worker | No | `gpt-realtime-2.1` | Realtime speech model ([research](docs/research/openai-realtime.md#e-model-ids-and-recommended-defaults)) | read by api (voice status) |
-| `OPENAI_REALTIME_VOICE` | api | No | `marin` | Output voice (recommended by OpenAI; Hindi quality not yet tested) | later |
-| `OPENAI_TRANSCRIBE_MODEL` | api | No | `gpt-transcribe` | Input transcription used for grading | live tests only |
-| `OPENAI_GRADER_MODEL` | api, worker | No | `gpt-6-luna` | Rubric grader (structured output) | live tests only |
+| `OPENAI_API_KEY` | api, worker | Only for voice, rubric grading and embeddings | *(empty)* | Server-side provider key. Never sent to the browser. | yes (voice calls, sideband, rubric grader) |
+| `OPENAI_BASE_URL` | api, worker | No | `https://api.openai.com/v1` | Provider base URL (the sideband URL is derived from it) | yes |
+| `OPENAI_REALTIME_MODEL` | api, worker | No | `gpt-realtime-2.1` | Realtime speech model ([research](docs/research/openai-realtime.md#e-model-ids-and-recommended-defaults)) | yes |
+| `OPENAI_REALTIME_VOICE` | api, worker | No | `marin` | Output voice (recommended by OpenAI; Hindi quality not yet tested) | yes |
+| `OPENAI_TRANSCRIBE_MODEL` | api, worker | No | `gpt-transcribe` | Input transcription used for grading (VOICE-08; WebRTC support is research item H1) | yes |
+| `OPENAI_GRADER_MODEL` | api, worker | No | `gpt-6-luna` | Rubric grader (structured output) for reasoning answers | yes |
 | `OPENAI_EMBEDDING_MODEL` | worker | No | `text-embedding-3-small` | Content embeddings for pgvector | live tests only |
 | `APP_ENV` | api, worker, migrate | No | `development` | `development` or `production`: sets the `Secure` cookie flag and refuses demo seeding | yes (the full DEP-04 guard is later) |
 | `SECRET_KEY` | api, migrate | In production | `dev-only-insecure-secret-key-change-me` | JWT and CSRF signing | yes |
@@ -94,9 +104,10 @@ Every variable has a default in `compose.yaml`, so `.env` is optional. [.env.exa
 | `CONTENT_SERVE_MODE` | api | No | `allow_drafts` | `allow_drafts` serves drafts with a "Draft – not yet teacher-reviewed" badge; `approved_only` serves approved variants only | yes |
 | `SEED_DEMO_DATA` | migrate | No | `true` | Seed the synthetic demo accounts. Refused when `APP_ENV=production`. | yes |
 | `DEMO_PASSWORD` | migrate | No | `bologuru-demo` | Password for the seeded demo accounts, set only when an account is first created | yes |
-| `STORE_RAW_AUDIO` | api, worker | No | `false` | Raw audio retention (off) | later |
+| `STORE_RAW_AUDIO` | api, worker | No | `false` | Raw audio retention (off; no audio is stored) | later |
 | `TRANSCRIPT_RETENTION_DAYS` | worker | No | `30` | Transcript purge window | later |
-| `VOICE_MAX_SESSION_MINUTES` | api | No | `20` | Voice session cap | later |
+| `VOICE_MAX_SESSION_MINUTES` | api, worker | No | `20` | Voice session cap: the worker checkpoints and hangs up (SAFE-04) | yes |
+| `PRICING_FILE` | api, worker | No | `/config/pricing.yaml` | Price table for per-session cost (OBS-02), baked into the image from `config/` | yes |
 | `WEB_PORT` / `API_PORT` | web / api (host ports) | No | `3000` / `8000` | Host ports | yes |
 | `LOG_LEVEL` | api, worker, migrate | No | `info` | Logging level | yes |
 | `API_INTERNAL_URL` | web | No | `http://api:8000` | API address used by the web server. It is also baked into the `/api/*` rewrite **at build time**. | yes |
@@ -106,17 +117,21 @@ Every variable has a default in `compose.yaml`, so `.env` is optional. [.env.exa
 | Path | Contents |
 |---|---|
 | `api/` | FastAPI app (`app/`), Alembic migrations (`migrations/`), pytest suite |
-| `worker/` | Async worker. Phase 0: Redis heartbeat only. |
+| `api/app/worker.py`, `api/app/voice/` | The worker process (heartbeat, sideband per call) and the Realtime client. The `worker` service runs the api image (ADR-0006). |
+| `api/app/tutor/`, `api/app/grading/` | Engine (pure state machine), lesson service, voice tools, number parser and graders |
 | `web/` | Next.js App Router (TypeScript strict) with a PWA manifest. The status page is at `/`. |
 | `content/` | Authored content (YAML), JSON Schemas, language packs. See [content/README.md](content/README.md). |
-| `evals/` | Eval sets. Empty until the features they measure exist. |
+| `evals/` | Eval sets. Phase 2: the fraction/number parser table (`evals/parser/fractions.yaml`). |
 | `config/pricing.yaml` | Provider prices with source URL and retrieval date (OBS-02) |
 | `docs/` | Spec, phase status, research (`research/`), decisions (`decisions/`), metrics (`metrics/`) |
 | `tests/e2e/` | Playwright end-to-end tests |
 
-## Known limitations (Phase 1)
+## Known limitations (Phase 2)
 
-- No voice, tutoring engine, grading or progress dashboards yet. The student page is a read-only preview.
+- Voice has **not been run live yet** (no key during the build). Research items H1–H4 and H10 are open; see `docs/PHASES.md`.
+- No mastery decisions (ENG-04), remediation beyond one misconception block plus a worked example, material viewer or parent dashboard yet (Phases 3 and 6).
+- Without a key, reasoning answers ("Kaise nikala?") are stored **ungraded** with the reason.
+- Transcripts in `attempts.answer_text` are not purged yet (SAFE-02 job is later). All data is synthetic.
 - All content is an **AI-drafted, unreviewed** set for one chapter (Class 6 *Ganita Prakash* Ch 7, three objectives). The Hindi text needs a native-speaker review.
 - The UI is in English. The Hindi UI strings exist in the language pack but aren't wired in yet.
 - Logout clears cookies but doesn't revoke a copied token before it expires (ADR-0005).

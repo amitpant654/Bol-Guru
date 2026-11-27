@@ -236,7 +236,7 @@ class CallRunner:
                     args,
                     transcript,
                 )
-            except Exception as exc:  # the model must always get an output; never a fake one
+            except Exception as exc:  # the model must always get an output, never an invented one
                 log.exception(
                     "tool failed",
                     extra={"session_id": str(self.session_id), "error": type(exc).__name__},

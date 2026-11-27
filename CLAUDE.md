@@ -87,15 +87,17 @@ Filled in during Phase 0 and kept current. Docker is the only host requirement, 
 
 ```
 docker compose up --build          # run everything at http://localhost:3000
-make test                          # api + worker pytest (unit + integration vs real db/redis) + web vitest
+make test                          # api pytest (also covers the worker, ADR-0006; unit + integration vs real db/redis) + web vitest
 make test-e2e                      # compose up --wait, then Playwright (Chromium, fake media device) via the `e2e` service
 make test-live                     # pytest -m live; skipped with a reason unless OPENAI_API_KEY is set
+make test-e2e-live                 # @live Playwright voice tests (needs the key and `make audio-fixtures`)
+make audio-fixtures                # OBS-04: synthetic TTS clips + manifest into tests/e2e/fixtures/audio
 make check                         # no-fakes scan + gitleaks + content-check + ruff/mypy + eslint/tsc + all tests
 make content-check                 # content linter (scripts/content_check.py over content/)
 make down                          # stop everything, delete volumes
 ```
 
-To format Python code: `docker compose --profile test run --rm --build -v ./api:/app api-test ruff format .` (use `worker-test` with `./worker:/app` for the worker).
+To format Python code: `docker compose --profile test run --rm --build -v ./api:/app api-test ruff format .` The worker code lives in `api/app/` (ADR-0006).
 
 ---
 
