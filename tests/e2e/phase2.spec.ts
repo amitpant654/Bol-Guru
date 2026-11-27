@@ -57,10 +57,14 @@ test("SCN-MATH-01 in text mode: misconception, worked example, recheck, reasonin
 
   await answer(page, "Half is two quarters, so two quarters and one quarter make three quarters");
   await expect(log(page)).toContainText("rubric grader disabled: OPENAI_API_KEY not set");
+  // Phase 3 (ADR-0007): new practice items are the real recheck, then the transfer problem.
+  await expect(log(page).getByRole("region", { name: "Practice" }).last()).toContainText("What is 1/2 + 1/3?");
+  await answer(page, "5/6");
+  await answer(page, "7/8");
   await expect(log(page).getByRole("region", { name: "New problem" })).toContainText("A water tank is 1/4 full");
 
   await answer(page, "11/12");
-  await expect(log(page)).toContainText("Answers checked: 3, correct: 2");
+  await expect(log(page)).toContainText("Answers checked: 5, correct: 4");
   await expect(log(page)).toContainText("Mistakes we worked on: added denominators");
 });
 

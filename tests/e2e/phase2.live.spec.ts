@@ -70,9 +70,16 @@ test("@live SCN-MATH-01 by voice", async ({ page }) => {
 
   await say(page, "two_sixths");
   await expect(log(page).getByRole("region", { name: "Common mistake" })).toBeVisible({ timeout: TURN });
+  // Phase 3 viewer: the worked example's steps are highlighted as the tutor calls
+  // set_authored_content_step (UX-01/05); the highlight moves past step 1.
+  const viewer = page.getByRole("region", { name: "Lesson material" });
+  await expect(viewer.locator('li[aria-current="step"]')).toBeVisible({ timeout: TURN });
+  await expect(viewer.locator('li[aria-current="step"]')).not.toHaveText(/The denominators are 2 and 4/, { timeout: TURN });
   await say(page, "three_fourths");
   await expect(log(page)).toContainText("How did you get that?", { timeout: TURN });
   await say(page, "reasoning");
+  await say(page, "five_sixths"); // new practice items (Phase 3)
+  await say(page, "seven_eighths");
   await expect(log(page).getByRole("region", { name: "New problem" })).toBeVisible({ timeout: TURN });
   await say(page, "eleven_twelfths");
   await expect(log(page)).toContainText("Answers checked:", { timeout: TURN });

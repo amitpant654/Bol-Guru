@@ -44,6 +44,7 @@ CLIPS = {
     "bas_karo": "Bas karo.",
     "aadha": "Aadha.",
     "five_sixths": "Five sixths.",
+    "seven_eighths": "Seven eighths.",
 }
 
 
