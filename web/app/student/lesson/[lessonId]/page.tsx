@@ -6,18 +6,19 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { LessonMessage } from "@/components/lesson-message";
 import { useMe } from "@/components/use-me";
 import { api, errorMessage } from "@/lib/api";
-import { acceptView, emptyLesson, newAttemptKey, type LessonState, type View } from "@/lib/lesson";
+import { acceptView, applyEnvelope, emptyLesson, newAttemptKey, type Envelope, type LessonState, type View } from "@/lib/lesson";
+import { nextVoiceState, VOICE_LABEL, VoiceCall, VoiceError, type VoiceState } from "@/lib/voice";
 
 type Resumable = { resumable: boolean; phase: string | null; tutor_mode: string | null; test_index: number | null };
 type VoiceStatus = { configured: boolean; reason: string | null };
 type Action = "next" | "pause" | "resume" | "repeat" | "hint" | "stop" | "test";
 
-function statusText(v: View): string {
+function statusText(v: View, voice: boolean): string {
   if (v.status === "ended") return "Lesson ended. Your place is saved.";
   if (v.status === "paused") return "Paused";
   if (v.awaiting === "confirmation") return "Your turn: say yes or no";
   if (v.awaiting === "reasoning") return "Your turn: explain how you got it";
-  if (v.awaiting === "answer") return "Your turn: type your answer";
+  if (v.awaiting === "answer") return voice ? "Your turn: say or type your answer" : "Your turn: type your answer";
   if (v.awaiting === "next") return "Press Continue when you are ready";
   return "";
 }
@@ -34,9 +35,34 @@ function LessonPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const logEnd = useRef<HTMLLIElement>(null);
+  const call = useRef<VoiceCall | null>(null);
+  const [voiceOn, setVoiceOn] = useState(false);
+  const [voiceState, setVoiceState] = useState<VoiceState>("connecting");
+  const [voiceError, setVoiceError] = useState<string | null>(null);
   const v = lesson.view;
 
-  const show = useCallback((view: View) => setLesson((s) => acceptView(s, view)), []);
+  // Text mode shows HTTP responses. In voice mode the same transition also arrives over SSE, so
+  // views go through the ENG-08 envelope check and are shown once.
+  const show = useCallback(
+    (view: View) =>
+      setLesson((s) =>
+        view.mode === "voice" && s.view?.session_id === view.session_id
+          ? applyEnvelope(s, { session_id: view.session_id, lesson_id: view.lesson_id, block_id: view.block_id, question_id: view.question_id, seq: view.seq, state_version: view.state_version, type: "step", payload: view })
+          : acceptView(s, view),
+      ),
+    [],
+  );
+  const sessionId = v?.session_id;
+
+  // VOICE-07: UI events from the worker (Redis -> API SSE -> here), ENG-08 envelope.
+  useEffect(() => {
+    if (!voiceOn || !sessionId) return;
+    const es = new EventSource(`/api/lessons/${sessionId}/events`);
+    es.onmessage = (e) => setLesson((s) => applyEnvelope(s, JSON.parse(e.data) as Envelope));
+    return () => es.close();
+  }, [voiceOn, sessionId]);
+
+  useEffect(() => () => call.current?.close(), []);
 
   useEffect(() => {
     if (!me) return;
@@ -70,11 +96,66 @@ function LessonPage() {
     if (wantsTest && !fromCheckpoint) await control("test", view.session_id);
   }
 
-  async function control(action: Action, sessionId = v?.session_id) {
-    if (!sessionId) return;
-    const view = await run(() => api<View>(`/api/lessons/${sessionId}/control`, { method: "POST", body: { action } }));
+  async function control(action: Action, id = v?.session_id) {
+    if (!id) return;
+    if (action === "pause") {
+      call.current?.pause();
+      if (call.current) setVoiceState("paused");
+    }
+    if (action === "resume" && call.current) {
+      call.current.resume();
+      setVoiceState("listening");
+    }
+    const view = await run(() => api<View>(`/api/lessons/${id}/control`, { method: "POST", body: { action } }));
     if (view) show(view);
   }
+
+  async function startVoice() {
+    setVoiceError(null);
+    setVoiceState("connecting");
+    const c = new VoiceCall((type) => setVoiceState((s) => nextVoiceState(s, type)));
+    call.current = c;
+    setBusy(true);
+    try {
+      // Switching from text keeps the place: the text session is checkpointed and resumed.
+      const view = await c.start({ lesson_id: lessonId, locale: v?.locale ?? locale ?? "en-IN", resume: !!v || !!resume?.resumable });
+      setLesson((s) => acceptView(s, view));
+      setVoiceOn(true);
+      if (wantsTest && !v && !resume?.resumable) await control("test", view.session_id);
+    } catch (e) {
+      c.close();
+      call.current = null;
+      setVoiceError(e instanceof VoiceError ? e.message : errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function stopVoice() {
+    const c = call.current;
+    call.current = null;
+    setVoiceOn(false);
+    setVoiceState("ended");
+    if (!c) return;
+    c.close();
+    const t = c.timings;
+    if (t && v && (t.ttfaMs !== null || t.turnLatencyMs.length))
+      await api(`/api/lessons/${v.session_id}/metrics`, { method: "POST", body: { ttfa_ms: t.ttfaMs, turn_latency_ms: t.turnLatencyMs.slice(-50) } }).catch(() => undefined);
+  }
+
+  async function switchToText() {
+    await stopVoice();
+    await start(true);
+  }
+
+  // When the lesson ends, let the goodbye finish, then hang up (the server already checkpointed).
+  const ended = v?.status === "ended";
+  useEffect(() => {
+    if (!voiceOn || !ended) return;
+    const timer = setTimeout(() => void stopVoice(), voiceState === "speaking" ? 10_000 : 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voiceOn, ended, voiceState]);
 
   async function send(text: string) {
     if (!v || !text.trim()) return;
@@ -88,7 +169,6 @@ function LessonPage() {
 
   if (!me || locale === null || resume === null) return <main aria-busy="true">{error ?? "Loading…"}</main>;
 
-  const ended = v?.status === "ended";
   const paused = v?.status === "paused";
   const canAnswer = !!v && !busy && (v.awaiting === "answer" || v.awaiting === "reasoning" || v.awaiting === "confirmation");
 
@@ -102,13 +182,29 @@ function LessonPage() {
       </header>
 
       <section className="mode-bar" aria-label="How to learn">
-        <span className="badge mode-label">Text mode: type your answers</span>
-        <button type="button" className="secondary" disabled={!voice?.configured} aria-describedby="voice-status">
-          Talk instead (voice)
-        </button>
+        <span className="badge mode-label">{voiceOn ? "Voice mode: talk with your tutor" : "Text mode: type your answers"}</span>
+        {voiceOn ? (
+          <button type="button" className="secondary" disabled={busy} onClick={switchToText}>
+            Switch to text mode
+          </button>
+        ) : (
+          <button type="button" className="secondary" disabled={!voice?.configured || busy || ended} aria-describedby="voice-status" onClick={startVoice}>
+            Talk instead (voice)
+          </button>
+        )}
         <p id="voice-status" className="note" role="note">
           {voice === null ? "Checking voice…" : voice.configured ? "Voice is available." : `Voice unavailable: ${voice.reason}`}
         </p>
+        {voiceError && (
+          <p className="error" role="alert">
+            {voiceError}
+          </p>
+        )}
+        {voiceOn && (
+          <p className="voice-state" aria-live="polite" data-voice-state={voiceState}>
+            {VOICE_LABEL[voiceState]}
+          </p>
+        )}
       </section>
 
       {!v && (
@@ -133,7 +229,7 @@ function LessonPage() {
       {v && (
         <>
           <p className="lesson-status" role="status" aria-live="polite">
-            {statusText(v)}
+            {statusText(v, voiceOn)}
             {v.test && ` · Question ${Math.min(v.test.index + 1, v.test.total)} of ${v.test.total}`}
           </p>
           <ol className="lesson-log" aria-label="Lesson">
