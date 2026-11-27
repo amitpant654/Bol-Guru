@@ -5,7 +5,7 @@ Claude Code updates this file at the end of every phase. A phase is "done" only 
 | Phase | Status | Git tag | Report |
 |---|---|---|---|
 | 0 Verify and scaffold | exit gate passed locally (2026-11-27) | `phase-0` | Phase 0 report (in session) |
-| 1 Auth, curriculum and bilingual material | exit gate passed locally (2026-11-27); committed, awaiting audit and sign-off | | Phase 1 report (in session) |
+| 1 Auth, curriculum and bilingual material | **done**: owner signed off 2026-11-28 | `phase-1` | Phase 1 report (in session) |
 | 2 Live Maths voice and grading | **partial**: keyless exit-gate items pass locally (2026-11-28); live voice not run (no key yet) | | Phase 2 report (in session) |
 | 3 Remediation and material viewer | not started | | |
 | 4 English and Science | not started | | |
@@ -14,7 +14,7 @@ Claude Code updates this file at the end of every phase. A phase is "done" only 
 | 7 Security, testing and deployment | not started | | |
 
 ## Current phase
-Phase 2, live Maths voice and grading. Everything that runs without a provider key passes: clean-clone compose, text-mode lesson and chapter test, contract tests against a fake sideband, and `make check`. **The live half of the exit gate (a real voice lesson) has not run, because no `OPENAI_API_KEY` was available.** Phase 2 stays partial until the owner adds the key and the `@live` tests pass (blocker 4). Phase 1 is committed but still awaits sign-off (blocker 1).
+Phase 2, live Maths voice and grading. Everything that runs without a provider key passes: clean-clone compose, text-mode lesson and chapter test, contract tests against a fake sideband, and `make check`. **The live half of the exit gate (a real voice lesson) has not run, because no `OPENAI_API_KEY` was available.** Phase 2 stays partial until the owner adds the key and the `@live` tests pass (blocker 4). Phase 1 was signed off and tagged `phase-1` on 2026-11-28.
 
 ## What works (with demo steps)
 From a clean clone, run `docker compose up --build` and open http://localhost:3000. The demo credentials are in the README; the password is `bologuru-demo`.
@@ -53,10 +53,7 @@ From a clean clone, run `docker compose up --build` and open http://localhost:30
 - Only Maths, with one chapter. **No content is teacher-reviewed.** The UI is English-only. There is no service worker and no offline mode. Logout doesn't revoke a copied token (ADR-0005).
 
 ## Blockers (numbered: what's needed and from whom)
-1. **Push, CI and the `phase-1` tag (owner).**
-   - Both phases are committed locally. `phase-0` tags a faithful rebuild of the Phase 0 tree: the originals were never committed, and the rebuild was re-verified with `make check` and `make test-e2e` before tagging.
-   - Pushing `main` and the tags needs your approval. CI has never run on GitHub.
-   - `phase-1` is tagged after your sign-off.
+1. **Phase 2 sign-off (owner), after blocker 4.** Phase 1 was signed off on 2026-11-28: `phase-1` tags `abef1b6`. `main` and the tags are pushed, and CI runs on GitHub.
 2. **English seed chapter (owner, before Phase 4).** Class 4 *Santoor* Ch 9, or Class 6 *Poorvi* Unit 2? See `docs/research/ncert.md`.
 3. **Content review (teacher and native Hindi speaker).** All 98 Maths variants are drafts. Hindi wording, terminology (हर/अंश, ल.स.) and the lexicon entries need a native review. Leave approval to a human reviewer.
 4. **Live voice (owner adds `OPENAI_API_KEY` to the local, gitignored `.env`).** Needed to close Phase 2. Then I run:
