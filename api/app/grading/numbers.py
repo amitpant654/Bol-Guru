@@ -22,6 +22,7 @@ INTENT_PRIORITY: tuple[Intent, ...] = ("stop", "test", "hint", "repeat")
 _DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 _PUNCT = re.compile(r"[,.?!;:\"()\[\]।॥…]")
 _DECIMAL = re.compile(r"^\d+\.\d+$")
+_ORDINAL_LIKE = re.compile(r"^[a-z]+ths?$")  # "thirtieths": a part-size word we don't know
 
 
 def _frac(text: str) -> Fraction:
@@ -80,7 +81,7 @@ class Lexicon:
 
 @dataclass
 class Sym:
-    kind: Literal["num", "den", "val", "mod", "sep", "rsep", "plus", "one"]
+    kind: Literal["num", "den", "val", "mod", "sep", "rsep", "plus", "one", "unknown_part"]
     num: int = 0
     val: Fraction = Fraction(0)
     raw: str = ""  # unreduced "n/d" for value words
@@ -135,7 +136,9 @@ def _symbols(tokens: list[str], lex: Lexicon) -> list[Sym]:
                 out.append(Sym("one"))
                 break
         else:
-            n = 1  # unknown word: filler
+            n = 1  # unknown word: filler, unless it names an unknown part size after a number
+            if _ORDINAL_LIKE.match(tok) and out and out[-1].kind == "num":
+                out.append(Sym("unknown_part", raw=tok))
         i += n
     return _merge_tens(out)
 
@@ -183,6 +186,9 @@ def _quantities(syms: list[Sym]) -> tuple[list[Quantity | None], bool, list[str]
         if s.kind == "plus":
             out.append(None)
             i += 1
+        elif s.kind == "num" and nxt and nxt.kind == "unknown_part":
+            ambiguous = True  # "three thirtieths": never read it as just 3. Ask again.
+            i += 2
         elif (
             s.kind == "num"
             and nxt

@@ -97,6 +97,8 @@ rows:
   - {utterance: "3 4", expected: "needs_confirmation", alternatives: ["3/4"]}
   - {utterance: "half or a quarter", expected: "needs_confirmation"}
   - {utterance: "3 by 0", expected: "needs_confirmation"}
+  - {utterance: "three thirtieths", expected: "needs_confirmation", alternatives: []}  # unknown part word
+  - {utterance: "three fifteenths", expected: "1/5", raw: "3/15"}
   # ---- nothing numeric
   - {utterance: "", expected: "none"}
   - {utterance: "pata nahi", expected: "none"}

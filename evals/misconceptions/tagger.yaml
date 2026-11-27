@@ -1,0 +1,70 @@
+# OBS-03 / Phase 3: misconception tagger eval. Each row is a child's answer to one authored
+# question; expected is the misconception tag the deterministic grader must assign, or:
+#   correct    - graded correct, no tag
+#   untagged   - graded incorrect with no misconception tag (not an authored wrong answer)
+#   ask_again  - not gradable as said (no number / ambiguous with several readings): asked again
+#   confirm    - one candidate reading: the child is asked to confirm it before grading
+# Authored by Claude (AI draft, 2026-11-28); Hinglish rows need native review (blocker 3).
+# Question ids are relative to "math.c6.fractions.". Run: api/tests/test_tagger_eval.py
+rows:
+  # ---- o3 add unlike: added_denominators / numerators_not_scaled (SCN-MATH-01)
+  - {q: o3-add-unlike.diag-1, said: "Two sixths.", expected: added_denominators}
+  - {q: o3-add-unlike.diag-1, said: "2/6", expected: added_denominators}
+  - {q: o3-add-unlike.diag-1, said: "do bata chhe", expected: added_denominators}
+  - {q: o3-add-unlike.diag-1, said: "two quarters", expected: numerators_not_scaled}
+  - {q: o3-add-unlike.diag-1, said: "aadha", expected: untagged}           # 1/2: wrong, not authored
+  - {q: o3-add-unlike.diag-1, said: "one third", expected: untagged}       # = 2/6 in value, but not the authored form
+  - {q: o3-add-unlike.diag-1, said: "teen chauthai", expected: correct}
+  - {q: o3-add-unlike.diag-1, said: "six eighths", expected: correct}      # equivalent accepted
+  - {q: o3-add-unlike.diag-2, said: "two ninths", expected: added_denominators}
+  - {q: o3-add-unlike.diag-2, said: "2/6", expected: numerators_not_scaled}
+  - {q: o3-add-unlike.diag-2, said: "aadha", expected: correct}
+  - {q: o3-add-unlike.practice-1, said: "two fifths", expected: added_denominators}
+  - {q: o3-add-unlike.practice-1, said: "two sixths", expected: numerators_not_scaled}
+  - {q: o3-add-unlike.practice-1, said: "paanch bata chhe", expected: correct}
+  - {q: o3-add-unlike.practice-2, said: "4/12", expected: added_denominators}
+  - {q: o3-add-unlike.practice-2, said: "four eighths", expected: numerators_not_scaled}
+  - {q: o3-add-unlike.practice-2, said: "seven eighths", expected: correct}
+  - {q: o3-add-unlike.practice-3, said: "three fifteenths", expected: added_denominators}
+  - {q: o3-add-unlike.practice-3, said: "3/15", expected: added_denominators}
+  - {q: o3-add-unlike.practice-3, said: "three tenths", expected: numerators_not_scaled}
+  - {q: o3-add-unlike.practice-3, said: "5/10", expected: untagged}         # simplest form was asked for
+  - {q: o3-add-unlike.practice-3, said: "half", expected: correct}
+  - {q: o3-add-unlike.transfer-1, said: "3/7", expected: added_denominators}
+  - {q: o3-add-unlike.transfer-1, said: "three twelfths", expected: numerators_not_scaled}
+  - {q: o3-add-unlike.transfer-1, said: "eleven twelfths", expected: correct}
+  # ---- o2 add like: added_denominators / multiplied_denominators
+  - {q: o2-add-like.diag-1, said: "five fourteenths", expected: added_denominators}
+  - {q: o2-add-like.diag-1, said: "5/14", expected: added_denominators}
+  - {q: o2-add-like.diag-1, said: "5 by 49", expected: multiplied_denominators}
+  - {q: o2-add-like.diag-1, said: "five sevenths", expected: correct}
+  - {q: o2-add-like.diag-2, said: "three tenths", expected: added_denominators}
+  - {q: o2-add-like.diag-2, said: "teen bata paanch", expected: correct}
+  - {q: o2-add-like.practice-1, said: "five twelfths", expected: added_denominators}
+  - {q: o2-add-like.practice-1, said: "5/36", expected: multiplied_denominators}
+  - {q: o2-add-like.practice-2, said: "7/18", expected: added_denominators}
+  - {q: o2-add-like.practice-2, said: "7/81", expected: multiplied_denominators}
+  - {q: o2-add-like.practice-3, said: "6/20", expected: added_denominators}
+  - {q: o2-add-like.practice-3, said: "6/10", expected: untagged}           # simplest form was asked for
+  - {q: o2-add-like.transfer-1, said: "5/16", expected: added_denominators}
+  - {q: o2-add-like.transfer-1, said: "five eighths", expected: correct}
+  # ---- o1 equivalent: changed_denominator_only / added_same_number / bigger_numbers_bigger_fraction
+  - {q: o1-equivalent.diag-1, said: "one sixth", expected: changed_denominator_only}
+  - {q: o1-equivalent.diag-1, said: "do tihai", expected: added_same_number}
+  - {q: o1-equivalent.diag-1, said: "three sixths", expected: correct}
+  - {q: o1-equivalent.diag-2, said: "nahi", expected: bigger_numbers_bigger_fraction}
+  - {q: o1-equivalent.diag-2, said: "no", expected: bigger_numbers_bigger_fraction}
+  - {q: o1-equivalent.diag-2, said: "haan", expected: correct}
+  - {q: o1-equivalent.practice-1, said: "three eighths", expected: changed_denominator_only}
+  - {q: o1-equivalent.practice-1, said: "4/5", expected: added_same_number}
+  - {q: o1-equivalent.practice-1, said: "six eighths", expected: correct}
+  - {q: o1-equivalent.practice-2, said: "2/15", expected: changed_denominator_only}
+  - {q: o1-equivalent.practice-2, said: "three sixths", expected: added_same_number}
+  - {q: o1-equivalent.practice-3, said: "3/6", expected: added_same_number}
+  - {q: o1-equivalent.transfer-1, said: "a quarter", expected: changed_denominator_only}
+  - {q: o1-equivalent.transfer-1, said: "two quarters", expected: correct}
+  # ---- not gradable as said: never tagged, never guessed
+  - {q: o3-add-unlike.diag-1, said: "pata nahi", expected: ask_again}
+  - {q: o3-add-unlike.diag-1, said: "two sixths no three fourths", expected: ask_again}
+  - {q: o3-add-unlike.diag-1, said: "teen chaar", expected: confirm}
+  - {q: o3-add-unlike.diag-1, said: "two thirtieths", expected: ask_again}  # unknown part size: never "2"
