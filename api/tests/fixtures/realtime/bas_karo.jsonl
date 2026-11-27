@@ -1,0 +1,5 @@
+{"send": {"type": "response.function_call_arguments.done", "event_id": "ev_2", "response_id": "resp_1", "item_id": "fc_1", "output_index": 0, "call_id": "call_1", "name": "get_next_question", "arguments": "{\"purpose\": \"assessment\"}"}}
+{"expect": "response.create", "count": 1}
+{"send": {"type": "input_audio_buffer.speech_started", "event_id": "ev_3", "audio_start_ms": 1000, "item_id": "item_u1"}}
+{"send": {"type": "conversation.item.input_audio_transcription.completed", "event_id": "ev_5", "item_id": "item_u1", "content_index": 0, "transcript": "Bas karo.", "usage": {"type": "duration", "seconds": 1}}}
+{"expect": "response.create", "count": 2}

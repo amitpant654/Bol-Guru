@@ -11,9 +11,8 @@ up:            ## run everything at http://localhost:3000
 down:          ## stop and delete volumes
 	$(COMPOSE) --profile test down -v
 
-test:          ## unit + integration (no live key needed)
+test:          ## unit + integration (no live key needed); api-test also covers the worker (ADR-0006)
 	$(RUN) api-test pytest
-	$(RUN) worker-test pytest
 	$(RUN) web-test npm test
 
 test-e2e:      ## Playwright against the running compose stack
@@ -25,7 +24,6 @@ test-live:     ## live provider tests; skipped with a reason unless OPENAI_API_K
 
 check: no-fakes secret-scan content-check   ## lint + typecheck + tests
 	$(RUN) api-test sh -c "ruff check . && ruff format --check . && mypy . && pytest"
-	$(RUN) worker-test sh -c "ruff check . && ruff format --check . && mypy . && pytest"
 	$(RUN) web-test sh -c "npm run lint && npm run typecheck && npm test"
 
 content-check: ## content linter

@@ -4,7 +4,19 @@ from datetime import UTC, datetime
 from typing import Any
 
 # Extra attributes callers may attach via `logger.info(msg, extra={...})`.
-_EXTRA_KEYS = ("request_id", "session_id", "method", "path", "status", "duration_ms")
+_EXTRA_KEYS = (
+    "request_id",
+    "session_id",
+    "method",
+    "path",
+    "status",
+    "duration_ms",
+    "outcome",
+    "type",
+    "code",
+    "error",
+    "body",
+)
 
 
 class JsonFormatter(logging.Formatter):

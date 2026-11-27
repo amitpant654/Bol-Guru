@@ -1,0 +1,2 @@
+{"send": {"type": "session.created", "event_id": "ev_1", "session": {"type": "realtime", "id": "sess_1"}}}
+{"sleep_ms": 3000}

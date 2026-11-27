@@ -97,7 +97,7 @@ class EndArgs(BaseModel):
 # ---------------------------------------------------------------- helpers
 
 
-def _say(v: service.View) -> list[str]:
+def say_lines(v: service.View) -> list[str]:
     """What the model may say: the authored text of the messages, in order."""
     out: list[str] = []
     for m in v.messages:
@@ -132,7 +132,7 @@ def _result(v: service.View, **extra: Any) -> dict[str, Any]:
         "block_id": v.block_id,
         "seq": v.seq,
         "state_version": v.state_version,
-        "say": _say(v),
+        "say": say_lines(v),
         **extra,
     }
 
@@ -194,6 +194,25 @@ async def get_next_question(c: Ctx, a: NextQuestionArgs) -> dict[str, Any]:
 async def evaluate_answer(c: Ctx, a: EvaluateArgs) -> dict[str, Any]:
     state = State.model_validate(c.sess.state)
     current = state.pending.question_id if state.pending else state.question_id
+    key = f"item:{c.transcript.item_id}:{a.question_id}"[:200] if c.transcript else ""
+    if key and await service.attempt_exists(c.db, c.sess, key):
+        # Already graded this spoken answer (a repeated or late call): replay the result.
+        r = await service.answer(
+            c.db,
+            c.redis,
+            c.cfg,
+            c.sess,
+            text=c.transcript.text if c.transcript else "",
+            attempt_key=key,
+            source="transcript",
+        )
+        return {
+            "verdict": r.verdict,
+            "misconception_tag": r.misconception_tag,
+            "next_action": r.next_action,
+            "replayed": True,
+            **(await _snapshot(c)),
+        }
     if a.question_id != current:
         return {"error": "not_current_question", "question_id": current}
     if c.transcript is None or not c.transcript.text.strip():
@@ -212,7 +231,6 @@ async def evaluate_answer(c: Ctx, a: EvaluateArgs) -> dict[str, Any]:
             disagrees = a.answer_text
     # ADR-0006 §5: the key is derived from the transcript item, so one spoken answer is graded
     # once however many times (or with whatever keys) the model asks.
-    key = f"item:{c.transcript.item_id}:{a.question_id}"[:200]
     r = await service.answer(
         c.db,
         c.redis,

@@ -50,6 +50,7 @@ services:
       # content/ is baked into the image so a clean clone needs no bind mounts.
       additional_contexts:
         content: ./content
+        config: ./config
     command: ["sh", "-c", "alembic upgrade head && python -m app.seed"]
     environment:
       <<: *app-env
@@ -80,17 +81,24 @@ services:
       retries: 10
       start_period: 10s
 
+  # ADR-0006: the worker runs from the api image (shared engine, tools and sideband code).
   worker:
-    build: { context: ./worker, target: runtime }
+    build: *api-build
+    command: ["python", "-m", "app.worker"]
     environment:
       <<: [*app-env, *openai-env]
+      OPENAI_REALTIME_VOICE: ${OPENAI_REALTIME_VOICE:-marin}
+      OPENAI_TRANSCRIBE_MODEL: ${OPENAI_TRANSCRIBE_MODEL:-gpt-transcribe}
       OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
       TRANSCRIPT_RETENTION_DAYS: ${TRANSCRIPT_RETENTION_DAYS:-30}
+      VOICE_MAX_SESSION_MINUTES: ${VOICE_MAX_SESSION_MINUTES:-20}
+      SECRET_KEY: ${SECRET_KEY:-dev-only-insecure-secret-key-change-me}
+      CONTENT_SERVE_MODE: ${CONTENT_SERVE_MODE:-allow_drafts}
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
     healthcheck:
-      test: ["CMD", "python", "-m", "worker.healthcheck"]
+      test: ["CMD", "python", "-m", "app.worker", "--health"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -122,6 +130,7 @@ services:
       target: dev
       additional_contexts:
         content: ./content
+        config: ./config
     environment:
       <<: [*app-env, *openai-env]
       # Tests use their own database (created by tests/conftest.py) and Redis DB, so they
@@ -138,14 +147,6 @@ services:
       - ./evals:/evals:ro
     depends_on:
       db: { condition: service_healthy }
-      redis: { condition: service_healthy }
-
-  worker-test:
-    profiles: [test]
-    build: { context: ./worker, target: dev }
-    environment:
-      REDIS_URL: redis://redis:6379/15
-    depends_on:
       redis: { condition: service_healthy }
 
   web-test:

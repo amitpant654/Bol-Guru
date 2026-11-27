@@ -10,11 +10,13 @@ FROM base AS dev
 RUN uv sync --frozen
 COPY . .
 COPY --from=content . /content
+COPY --from=config . /config
 
 FROM base AS runtime
 RUN uv sync --frozen --no-dev && useradd --system --no-create-home app
 COPY . .
 COPY --from=content . /content
+COPY --from=config . /config
 USER app
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
