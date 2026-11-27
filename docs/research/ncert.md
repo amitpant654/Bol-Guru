@@ -250,3 +250,11 @@ mappings:
 9. **Class 10 books are older.** The Class 10 books are NCF-2005-era (revised edition 2022). The listing on the access date has no NCF-2023 Class 10 books, which may change for 2027-28. Re-check before seeding Class 10.
 10. **Not text-scanned.** Class 9 *Ganita Manjari* and Class 10 *Mathematics* / *Science* chapters were judged by Contents titles only. *Words and Expressions 2* units 4 and 9 returned HTTP 404.
 11. **Poorvi 7 text attribution.** The simple-past exercise is on PDF p.40 of the Unit 2 PDF. Attributing it to "Say the Right Thing" is inferred from the book page number falling in that text's Contents page range.
+
+## 6. Phase 4 re-check (accessed 2026-11-28)
+- `https://ncert.nic.in/textbook/pdf/fepr102.pdf` (Class 6 *Poorvi*, Unit 2): HTTP 200, `application/pdf`, 12,342,631 bytes.
+- `https://ncert.nic.in/textbook/pdf/fecu108.pdf` (Class 6 *Curiosity*, Ch 8): HTTP 200, `application/pdf`, 7,233,382 bytes.
+
+Both were checked with curl from the development host. A sandboxed fetcher failed on the site's TLS chain ("unable to get local issuer certificate"); curl succeeded with normal verification. Titles and sections are as recorded in §2b, §2c and §4, verified 2026-11-27. No body text was copied.
+
+**Owner decision (2026-11-28):** English seeds Class 6 *Poorvi*, Unit 2, "The Unlikely Best Friends". This closes open question 1 in §5, and Science uses Class 6 *Curiosity* Ch 8. All three seed subjects are now Class 6.

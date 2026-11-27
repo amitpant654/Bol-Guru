@@ -366,3 +366,23 @@ Re-checked before Phase 2 coding, for every endpoint and event the Phase 2 code 
 - `input_audio_buffer.speech_started` has `item_id` ("The ID of the user message item that will be created when speech stops"). `input_audio_buffer.committed` has `item_id` and `previous_item_id` (summary).
 - `conversation.item.input_audio_transcription.completed` has `item_id`, "The ID of the item containing the audio that is being transcribed". So it is the same user item as in `speech_started` and `committed`. This is inferred from the field descriptions; no single sentence states it.
 - `session.update`, verbatim: "The client may send this event at any time to update any field except for `voice` and `model`." The worker changes `instructions` when the engine switches TEACHING ↔ ASSESSMENT (ENG-02).
+
+## J. Phase 4 additions (accessed 2026-11-28)
+
+**Embeddings** (worker embedding job):
+- Sources: https://developers.openai.com/api/reference/resources/embeddings/methods/create and https://developers.openai.com/api/docs/guides/embeddings
+- **Request** `POST /v1/embeddings`:
+  - `input`: a string or an array of strings. The limits, quoted: "The input must not exceed the max input tokens for the model (8192 tokens for all embedding models), cannot be an empty string, and any array must be 2048 dimensions or less". Also: "all embedding models enforce a maximum of 300,000 tokens summed across all inputs in a single request".
+  - `model`: e.g. `text-embedding-3-small`.
+  - Optional fields: `dimensions` ("Only supported in `text-embedding-3` and later models"), `encoding_format` (`float` by default, or `base64`), `user`.
+- **Response:** `{object: "list", data: [{object: "embedding", embedding, index}], model, usage: {prompt_tokens, total_tokens}}`.
+- **Dimension:** "By default, the length of the embedding vector is `1536` for `text-embedding-3-small`". This matches `vector(1536)` (owner decision 2026-11-28).
+
+**TTS accent** (accent-neutrality fixtures):
+- Source: https://developers.openai.com/api/docs/guides/text-to-speech
+- Quoted: "`gpt-4o-mini-tts` lets you use prompts to control these aspects of speech:", with a list that includes "Accent".
+- The `instructions` field carries that prompt in every example on the page. The deprecation notice (shutdown 2027-01-06) still applies.
+
+**PostgreSQL, for the retrieval index** (not OpenAI; recorded here for one place to look):
+- The `jsonb_to_tsvector(regconfig, jsonb, jsonb)` signature and the `["string"]` filter are documented at https://www.postgresql.org/docs/18/functions-textsearch.html.
+- Its volatility comes from the server catalog: `pg_proc.provolatile = 'i'` (IMMUTABLE) on PostgreSQL 18.7, our `pgvector/pgvector:0.8.7-pg18-trixie` image. The one-argument-config-less form is `s` (STABLE). So the generated column must pass an explicit `regconfig`.
