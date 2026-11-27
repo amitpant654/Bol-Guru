@@ -3,13 +3,17 @@
 The answer key lives in `content_items.structure` and never leaves the server.
 """
 
+import re
 from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any, Literal
 
 from app.grading.numbers import Lexicon, Parsed, normalize, parse_answer, yes_no
 
-Outcome = Literal["correct", "incorrect", "needs_confirmation", "ask_again", "unsupported"]
+Outcome = Literal[
+    "correct", "incorrect", "needs_confirmation", "ask_again", "unsupported", "undecided"
+]
+_WORDS = re.compile(r"[a-z]+(?:'[a-z]+)?")
 
 
 @dataclass(frozen=True)
@@ -66,10 +70,36 @@ def _grade_mcq(text: str, structure: dict[str, Any], body: dict[str, Any], lex: 
     return Grade("incorrect", parsed=parsed)
 
 
+def _words(text: str) -> list[str]:
+    return _WORDS.findall(text.lower().replace("’", "'"))
+
+
+def _has(words: list[str], phrase: str) -> bool:
+    target = _words(phrase)
+    n = len(target)
+    return n > 0 and any(words[i : i + n] == target for i in range(len(words) - n + 1))
+
+
+def _grade_form(text: str, structure: dict[str, Any]) -> Grade:
+    """ENG-03 tier 1 for English (ADR-0008): the target word form must appear and no authored
+    error form. Only the words matter: never accent or pronunciation (LANG-05)."""
+    words = _words(text)
+    parsed: dict[str, Any] = {"words": len(words)}
+    errors = sorted(structure.get("misconceptions", []), key=lambda m: -len(_words(m["answer"])))
+    for m in errors:  # longest first: "did went" before "went"
+        if _has(words, str(m["answer"])):
+            return Grade("incorrect", m["tag"], parsed={**parsed, "matched": m["answer"]})
+    if _has(words, str(structure["answer"]["value"])):
+        return Grade("correct", parsed={**parsed, "matched": structure["answer"]["value"]})
+    return Grade("undecided", parsed=parsed)  # tier 2 (rubric grader) decides, or ask again
+
+
 def grade_text(text: str, structure: dict[str, Any], body: dict[str, Any], lex: Lexicon) -> Grade:
     kind = structure["answer"]["type"]
     if kind == "mcq":
         return _grade_mcq(text, structure, body, lex)
+    if kind == "form":
+        return _grade_form(text, structure)
     if kind not in ("fraction", "integer"):
         return Grade("unsupported")
     p: Parsed = parse_answer(text, lex)

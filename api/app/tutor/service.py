@@ -19,11 +19,11 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import Settings
+from app.config import Settings, settings
 from app.content.serve import DRAFT_BADGE, allowed_statuses
 from app.grading.grade import Grade, grade_candidate, grade_text
 from app.grading.numbers import Lexicon, yes_no
-from app.grading.rubric import grade_reasoning
+from app.grading.rubric import grade_reasoning, grade_with_rubric
 from app.models import (
     Attempt,
     Chapter,
@@ -203,6 +203,7 @@ class Message(BaseModel):
     question_id: str | None = None
     body: dict[str, Any] | None = None
     is_draft: bool = False
+    needs_grader: bool = False  # a rubric-only question (ADR-0008): unchecked without a key
 
 
 class TestProgress(BaseModel):
@@ -228,6 +229,7 @@ class View(BaseModel):
     seq: int
     state_version: int
     draft_badge: str
+    grader_available: bool = False  # ENG-03 tier 2 (OPENAI_API_KEY set)
     test: TestProgress | None
     messages: list[Message]
 
@@ -308,6 +310,7 @@ async def render(db: AsyncSession, sess: LessonSession, effects: list[Effect]) -
                         question_id=item.id,
                         body=_question_body(item),
                         is_draft=item.is_draft,
+                        needs_grader=item.structure.get("answer", {}).get("type") == "text",
                     )
                 )
             else:
@@ -322,6 +325,12 @@ async def render(db: AsyncSession, sess: LessonSession, effects: list[Effect]) -
                             is_draft=item.is_draft,
                         )
                     )
+        elif t == "feedback":
+            fb = (await load_items(db, [e["question_id"]], state.locale)).get(e["question_id"])
+            line = (fb.body.get("feedback") or {}).get(e["tag"]) if fb else None
+            out.append(
+                Message(kind="say", text=line or ui_text(all_packs, state.locale, "incorrect"))
+            )
         elif t == "summary":
             out.append(Message(kind="summary", body=await summary(db, sess)))
         elif t == "route":
@@ -419,6 +428,7 @@ def view(sess: LessonSession, messages: list[Message]) -> View:
         seq=state.seq,
         state_version=sess.state_version,
         draft_badge=DRAFT_BADGE,
+        grader_available=bool(settings.openai_key),
         test=test,
         messages=messages,
     )
@@ -778,10 +788,20 @@ async def answer(
         )
 
     g: Grade = grade_text(text, item.structure, item.body, lex)
-    if g.outcome == "unsupported":
-        return AnswerResult(verdict="ungraded", next_action="none", view=view(sess, []))
+    answer_type = item.structure.get("answer", {}).get("type")
+    if g.outcome in ("unsupported", "undecided"):
+        # ENG-03 tier 2: free-text answers, and form answers tier 1 could not decide.
+        if g.outcome == "undecided" and not cfg.openai_key:
+            msgs = await say_only(db, sess, "not_understood_words")
+            return AnswerResult(
+                verdict="needs_confirmation", next_action="ask_again", view=view(sess, msgs)
+            )
+        return await _rubric_answer(db, redis, cfg, sess, state, item, text, base, attempt_key)
     if g.outcome == "ask_again":
-        msgs = await say_only(db, sess, "not_understood")
+        key = {"mcq": "not_understood_choice", "form": "not_understood_words"}.get(
+            str(answer_type), "not_understood"
+        )
+        msgs = await say_only(db, sess, key)
         return AnswerResult(
             verdict="needs_confirmation", next_action="ask_again", view=view(sess, msgs)
         )
@@ -833,12 +853,86 @@ async def _gap(
     return None
 
 
-async def _rubric(db: AsyncSession, question: Item, locale: str) -> tuple[str, int] | None:
+async def _rubric(
+    db: AsyncSession, question: Item, locale: str, kind: str = "reasoning"
+) -> tuple[str, int] | None:
+    """The authored rubric criterion of `kind` (answer | reasoning | transfer) for a question."""
     rid = f"{question.objective_id}.rubric"
     rubric = (await load_items(db, [rid], locale)).get(rid)
     if rubric is None:
         return None
     for c in rubric.structure.get("criteria", []):
-        if c.get("kind") == "reasoning":
+        if c.get("kind") == kind:
             return str(rubric.body.get("criteria", {}).get(c["id"], c["id"])), rubric.version
     return None
+
+
+async def subject_of(db: AsyncSession, objective_id: str) -> str:
+    subject = await db.scalar(
+        select(Textbook.subject_id)
+        .join(Chapter, Chapter.textbook_id == Textbook.id)
+        .join(Topic, Topic.chapter_id == Chapter.id)
+        .join(Objective, Objective.topic_id == Topic.id)
+        .where(Objective.id == objective_id)
+    )
+    return str(subject or "mathematics")
+
+
+async def _rubric_answer(
+    db: AsyncSession,
+    redis: Redis,
+    cfg: Settings,
+    sess: LessonSession,
+    state: State,
+    item: Item,
+    text: str,
+    base: dict[str, Any],
+    attempt_key: str,
+) -> AnswerResult:
+    """Grade a free-text answer with the rubric grader against the authored criterion (transfer
+    questions use the transfer criterion). Without a key: stored `ungraded`, never assumed."""
+    assert state.purpose is not None
+    kind = "transfer" if state.purpose == "transfer" else "answer"
+    rubric = await _rubric(db, item, state.locale, kind)
+    if rubric is None:
+        verdict, grader, model, conf, evidence, version = (
+            "ungraded",
+            "none",
+            None,
+            None,
+            {"reason": f"no {kind} criterion authored"},
+            None,
+        )
+    else:
+        criterion, version = rubric
+        r = await grade_with_rubric(
+            cfg,
+            subject=await subject_of(db, item.objective_id),
+            question=str(item.body.get("prompt", "")),
+            criterion=criterion,
+            answer=text,
+        )
+        verdict, grader, model, conf, evidence = (
+            r.verdict,
+            r.grader,
+            r.model,
+            r.confidence,
+            r.evidence,
+        )
+    return await _record_and_apply(
+        db,
+        redis,
+        sess,
+        {
+            **base,
+            "question_id": item.id,
+            "purpose": state.purpose,
+            "verdict": verdict,
+            "grader": grader,
+            "grader_model": model,
+            "rubric_version": version,
+            "confidence": conf,
+            "evidence": evidence,
+        },
+        Graded(question_id=item.id, verdict=verdict, attempt_key=attempt_key),
+    )

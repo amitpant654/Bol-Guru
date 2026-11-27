@@ -25,6 +25,23 @@ INSTRUCTIONS = (
     "Hindi or Hinglish, may come from speech recognition, and may have grammar or spelling "
     "mistakes: never penalise language, accent or grammar. Return JSON only."
 )
+# ENG-03 / LANG-05: what to judge depends on the subject; accent and pronunciation never count.
+SUBJECT_INSTRUCTIONS = {
+    "english": (
+        "You check a school child's English answer against the rubric criterion. Judge the "
+        "meaning and the grammar the criterion asks about (for example the correct simple past "
+        "verb form). The answer may come from speech recognition: ignore pronunciation, accent, "
+        "spelling, capital letters and punctuation. Explanations in Hindi or Hinglish are fine. "
+        "Return JSON only."
+    ),
+    "science": (
+        "You check a school child's answer to a science question against the rubric criterion. "
+        "Judge the scientific idea only. The answer may be in English, Hindi or Hinglish and may "
+        "come from speech recognition: never penalise language, accent, grammar or spelling. "
+        "Return JSON only."
+    ),
+    "mathematics": INSTRUCTIONS,
+}
 SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
@@ -62,12 +79,35 @@ async def grade_reasoning(
     criterion: str,
     explanation: str,
     transport: httpx.AsyncBaseTransport | None = None,
+    subject: str = "mathematics",
 ) -> RubricResult:
+    """Reasoning answers ("Kaise nikala?"): one reasoning criterion."""
+    return await grade_with_rubric(
+        cfg,
+        subject=subject,
+        question=question,
+        criterion=criterion,
+        answer=explanation,
+        transport=transport,
+    )
+
+
+async def grade_with_rubric(
+    cfg: Settings,
+    *,
+    subject: str,
+    question: str,
+    criterion: str,
+    answer: str,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> RubricResult:
+    """ENG-03 tier 2 for any free-text answer, judged against one authored criterion."""
     if not cfg.openai_key:
         return RubricResult("ungraded", "none", evidence={"reason": NO_KEY})
+    explanation = answer
     payload = {
         "model": cfg.openai_grader_model,
-        "instructions": INSTRUCTIONS,
+        "instructions": SUBJECT_INSTRUCTIONS.get(subject, INSTRUCTIONS),
         "input": json.dumps(
             {"problem": question, "criterion": criterion, "child_explanation": explanation[:1000]},
             ensure_ascii=False,

@@ -302,6 +302,26 @@ def test_revision_session_reviews_planned_items_then_summarises() -> None:
     ]
 
 
+def test_ungraded_is_neutral_and_feedback_names_the_tag() -> None:
+    s = at_practice()
+    s, fx = run(s, Graded(question_id=f"{OBJ}.practice-1", verdict="ungraded"))
+    assert {"type": "say", "key": "answer_saved_unchecked", "params": {}} in fx
+    assert (s.independent_correct, s.question_id, s.phase) == (0, f"{OBJ}.practice-2", "QUESTION")
+    s, fx = run(
+        s,
+        Graded(
+            question_id=f"{OBJ}.practice-2",
+            verdict="incorrect",
+            misconception_tag="added_denominators",
+        ),
+    )
+    assert fx[0] == {
+        "type": "feedback",
+        "question_id": f"{OBJ}.practice-2",
+        "tag": "added_denominators",
+    }
+
+
 # ---------------------------------------------------------------- properties
 
 QUESTIONS = [*PLAN.diagnostic, *PLAN.practice, *PLAN.transfer, *PLAN.test, "other"]

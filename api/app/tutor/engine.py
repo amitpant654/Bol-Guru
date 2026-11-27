@@ -282,24 +282,32 @@ def _route(s: State, objective_id: str) -> list[Effect]:
     ]
 
 
+def _wrong(s: State, tag: str | None) -> Effect:
+    """The correction line: the question's authored feedback for this tag when there is one
+    (e.g. SCN-ENG-01 "For yesterday, say 'went'. Try again."), else the generic line."""
+    if tag and s.question_id:
+        return {"type": "feedback", "question_id": s.question_id, "tag": tag}
+    return _say("incorrect")
+
+
 def _wrong_in_teaching(s: State, tag: str | None, route_to: str | None) -> list[Effect]:
     if tag and tag not in s.tags_seen:
         s.tags_seen.append(tag)
     if s.purpose == "transfer":
-        return [_say("incorrect"), *_summary(s)]
+        return [_wrong(s, tag), *_summary(s)]
     if route_to and s.purpose == "diagnostic" and not s.recheck:
-        return [_say("incorrect"), *_route(s, route_to)]
+        return [_wrong(s, tag), *_route(s, route_to)]
     if s.rechecks >= MAX_RECHECKS:
         # Remediation did not land: teach the authored steps (once), then practise.
         s.rechecks = 0
         if s.purpose == "practice":
             s.practice_index += 1
-            return [_say("incorrect"), *_to_practice_or_reasoning(s)]
+            return [_wrong(s, tag), *_to_practice_or_reasoning(s)]
         if s.plan.steps:
             s.step_index = 0
-            return [_say("incorrect"), _show(s, s.plan.steps[0], "EXPLAIN")]
+            return [_wrong(s, tag), _show(s, s.plan.steps[0], "EXPLAIN")]
         return _to_practice_or_reasoning(s)
-    return [_say("incorrect"), *_remediate(s, tag)]
+    return [_wrong(s, tag), *_remediate(s, tag)]
 
 
 def _to_practice_or_reasoning(s: State) -> list[Effect]:
@@ -344,6 +352,16 @@ def _graded(s: State, e: Graded) -> list[Effect]:
         )
         s.practice_index += 1
         return [_say("correct" if e.verdict == "correct" else "incorrect"), *_next_revision(s)]
+    if e.verdict == "ungraded":
+        # No grader (ADR-0008): neutral. Saved, never remediated, never counted.
+        effects = [_say("answer_saved_unchecked")]
+        if s.purpose == "transfer":
+            return [*effects, *_summary(s)]
+        s.recheck = False
+        if s.purpose == "practice":
+            s.practice_index += 1
+            return [*effects, *_reasoning(s)]
+        return [*effects, *_next_diagnostic_or_reasoning(s)]
     if e.verdict != "correct":
         return _wrong_in_teaching(s, e.misconception_tag, e.route_to)
     effects = [_say("correct")]
