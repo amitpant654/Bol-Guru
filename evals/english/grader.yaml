@@ -1,0 +1,74 @@
+# OBS-03 / Phase 4: English simple-past grader eval (ENG-03). Each row is a child's answer to an
+# authored item. `truth` is the teacher's judgement under the item's rubric answer criterion
+# ("uses the correct simple past verb form"); `tag` is the expected misconception for wrong
+# answers that match an authored error form. The deterministic tier may abstain ("undecided"):
+# those rows go to the rubric grader when a key exists, so they count against tier-1 recall.
+# Authored by Claude (AI draft, 2026-11-28); needs teacher review. Ids are relative to
+# "english.c6.past.". Run: api/tests/test_english_eval.py
+rows:
+  # ---- e3 diag-1 (SCN-ENG-01): "Say this for yesterday: 'I go to school.'"
+  - {q: e3-time-words.diag-1, said: "Yesterday I went to school.", truth: correct}
+  - {q: e3-time-words.diag-1, said: "Yesterday I go to school.", truth: incorrect, tag: present_for_past}
+  - {q: e3-time-words.diag-1, said: "Yesterday I goed to school.", truth: incorrect, tag: overregularized_ed}
+  - {q: e3-time-words.diag-1, said: "Yesterday I did went to school.", truth: incorrect, tag: double_past}
+  - {q: e3-time-words.diag-1, said: "I went to school yesterday.", truth: correct}
+  - {q: e3-time-words.diag-1, said: "went", truth: correct}
+  - {q: e3-time-words.diag-1, said: "Kal I went to school", truth: correct}
+  - {q: e3-time-words.diag-1, said: "Yesterday I have gone to school.", truth: incorrect}
+  - {q: e3-time-words.diag-1, said: "Yesterday I was going to school.", truth: incorrect}
+  - {q: e3-time-words.diag-1, said: "umm yesterday I went to school na", truth: correct}
+  # ---- e1 regular -ed
+  - {q: e1-regular-ed.diag-1, said: "Yesterday I walked to the park.", truth: correct}
+  - {q: e1-regular-ed.diag-1, said: "Yesterday I walk to the park.", truth: incorrect, tag: present_for_past}
+  - {q: e1-regular-ed.diag-1, said: "walked", truth: correct}
+  - {q: e1-regular-ed.diag-1, said: "Yesterday I walkd to the park", truth: incorrect}
+  - {q: e1-regular-ed.diag-1, said: "Yesterday I was walking to the park", truth: incorrect}
+  - {q: e1-regular-ed.diag-2, said: "The bus stopped near my house yesterday.", truth: correct}
+  - {q: e1-regular-ed.diag-2, said: "stoped", truth: incorrect, tag: ed_spelling}
+  - {q: e1-regular-ed.diag-2, said: "The bus stop near my house yesterday", truth: incorrect, tag: present_for_past}
+  - {q: e1-regular-ed.diag-2, said: "The bus stops near my house", truth: incorrect}
+  - {q: e1-regular-ed.practice-1, said: "Last Sunday we played carrom.", truth: correct}
+  - {q: e1-regular-ed.practice-1, said: "plaied", truth: incorrect, tag: ed_spelling}
+  - {q: e1-regular-ed.practice-1, said: "Last Sunday we play carrom", truth: incorrect, tag: present_for_past}
+  - {q: e1-regular-ed.practice-1, said: "Last Sunday we plays carrom", truth: incorrect}
+  - {q: e1-regular-ed.practice-2, said: "The baby cried all night.", truth: correct}
+  - {q: e1-regular-ed.practice-2, said: "cryed", truth: incorrect, tag: ed_spelling}
+  - {q: e1-regular-ed.practice-2, said: "The baby cry all night", truth: incorrect, tag: present_for_past}
+  - {q: e1-regular-ed.practice-2, said: "The baby cries all night", truth: incorrect}
+  - {q: e1-regular-ed.transfer-1, said: "Yesterday she cooked rice.", truth: correct}
+  - {q: e1-regular-ed.transfer-1, said: "Yesterday she cook rice.", truth: incorrect, tag: present_for_past}
+  - {q: e1-regular-ed.transfer-1, said: "Yesterday she cooks rice.", truth: incorrect}
+  - {q: e1-regular-ed.assess-2, said: "liked", truth: correct}
+  - {q: e1-regular-ed.assess-2, said: "likeed", truth: incorrect, tag: ed_spelling}
+  - {q: e1-regular-ed.assess-2, said: "As a child, my father like mangoes", truth: incorrect, tag: present_for_past}
+  # ---- e2 irregular
+  - {q: e2-irregular.diag-1, said: "Yesterday I went to the market.", truth: correct}
+  - {q: e2-irregular.diag-1, said: "Yesterday I goed to the market.", truth: incorrect, tag: overregularized_ed}
+  - {q: e2-irregular.diag-1, said: "Yesterday I go to the market.", truth: incorrect, tag: present_for_past}
+  - {q: e2-irregular.diag-1, said: "Yesterday I gone to the market.", truth: incorrect}
+  - {q: e2-irregular.diag-2, said: "Last night we ate rotis.", truth: correct}
+  - {q: e2-irregular.diag-2, said: "eated", truth: incorrect, tag: overregularized_ed}
+  - {q: e2-irregular.diag-2, said: "Last night we eat rotis.", truth: incorrect, tag: present_for_past}
+  - {q: e2-irregular.diag-2, said: "Last night we eaten rotis.", truth: incorrect}
+  - {q: e2-irregular.practice-1, said: "I saw a rainbow yesterday.", truth: correct}
+  - {q: e2-irregular.practice-1, said: "I seed a rainbow yesterday.", truth: incorrect, tag: overregularized_ed}
+  - {q: e2-irregular.practice-1, said: "I see a rainbow yesterday.", truth: incorrect, tag: present_for_past}
+  - {q: e2-irregular.practice-1, said: "I seen a rainbow yesterday.", truth: incorrect}
+  - {q: e2-irregular.practice-2, said: "came", truth: correct}
+  - {q: e2-irregular.practice-2, said: "comed", truth: incorrect, tag: overregularized_ed}
+  - {q: e2-irregular.practice-2, said: "My cousin come home last week.", truth: incorrect, tag: present_for_past}
+  - {q: e2-irregular.transfer-1, said: "Last month she wrote a letter.", truth: correct}
+  - {q: e2-irregular.transfer-1, said: "Last month she writed a letter.", truth: incorrect, tag: overregularized_ed}
+  - {q: e2-irregular.transfer-1, said: "Last month she write a letter.", truth: incorrect, tag: present_for_past}
+  - {q: e2-irregular.transfer-1, said: "Last month she has written a letter.", truth: incorrect}
+  # ---- e3 more
+  - {q: e3-time-words.diag-2, said: "Last week we played kabaddi.", truth: correct}
+  - {q: e3-time-words.diag-2, said: "Last week we play kabaddi.", truth: incorrect, tag: present_for_past}
+  - {q: e3-time-words.practice-1, said: "Last night they watched a film.", truth: correct}
+  - {q: e3-time-words.practice-1, said: "Last night they watch a film.", truth: incorrect, tag: present_for_past}
+  - {q: e3-time-words.practice-1, said: "Last night they were watching a film.", truth: incorrect}
+  - {q: e3-time-words.practice-2, said: "Two days ago Riya wrote a poem.", truth: correct}
+  - {q: e3-time-words.practice-2, said: "Two days ago Riya writes a poem.", truth: incorrect, tag: present_for_past}
+  - {q: e3-time-words.practice-2, said: "Two days ago Riya writed a poem.", truth: incorrect, tag: overregularized_ed}
+  - {q: e3-time-words.assess-1, said: "Last week my uncle came to visit.", truth: correct}
+  - {q: e3-time-words.assess-1, said: "Last week my uncle comes to visit.", truth: incorrect, tag: present_for_past}

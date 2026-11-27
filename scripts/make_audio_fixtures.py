@@ -45,7 +45,22 @@ CLIPS = {
     "aadha": "Aadha.",
     "five_sixths": "Five sixths.",
     "seven_eighths": "Seven eighths.",
+    # Phase 4 voice scenarios
+    "yesterday_i_go": "Yesterday I go to school.",
+    "yesterday_i_went": "Yesterday I went to school.",
+    "why_evaporate": "Why does water evaporate?",
+    "prediction_clothes": "Yes, they will dry. The water goes into the air as water vapour.",
 }
+
+# LANG-05 accent-neutrality set: one sentence, several accents (docs/research/openai-realtime.md
+# §J: gpt-4o-mini-tts lets prompts control accent). Same words must get the same grade.
+ACCENTS = {
+    "indian": "Speak clearly, like an Indian school student, with an Indian English accent.",
+    "tamil": "Speak clearly, like a school student from Tamil Nadu, with a Tamil-accented English.",
+    "bengali": "Speak clearly, like a school student from West Bengal, with a Bengali-accented English.",
+}
+ACCENT_SENTENCES = {"yesterday_i_go": "Yesterday I go to school.",
+                    "yesterday_i_went": "Yesterday I went to school."}
 
 
 def silence(path: Path, seconds: float = 1.0, rate: int = 24_000) -> None:
@@ -56,9 +71,9 @@ def silence(path: Path, seconds: float = 1.0, rate: int = 24_000) -> None:
         w.writeframes(b"\x00\x00" * int(seconds * rate))
 
 
-def speak(text: str, key: str, base: str) -> bytes:
+def speak(text: str, key: str, base: str, instructions: str = INSTRUCTIONS) -> bytes:
     body = json.dumps({"model": MODEL, "voice": VOICE, "input": text,
-                       "instructions": INSTRUCTIONS, "response_format": "wav"}).encode()
+                       "instructions": instructions, "response_format": "wav"}).encode()
     req = urllib.request.Request(  # noqa: S310  # fixed https URL from configuration
         f"{base.rstrip('/')}/audio/speech", data=body, method="POST",
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
@@ -81,6 +96,13 @@ def main(out: Path) -> int:
             (out / f"{clip_id}.wav").write_bytes(speak(text, key, base))
             entries.append({"id": clip_id, "file": f"{clip_id}.wav", "text": text})
             print(f"wrote {clip_id}.wav")
+        for sentence_id, text in ACCENT_SENTENCES.items():
+            for accent, instructions in ACCENTS.items():
+                clip_id = f"{sentence_id}_{accent}"
+                (out / f"{clip_id}.wav").write_bytes(speak(text, key, base, instructions))
+                entries.append({"id": clip_id, "file": f"{clip_id}.wav", "text": text,
+                                "instructions": instructions})
+                print(f"wrote {clip_id}.wav")
     now = datetime.now(UTC).isoformat(timespec="seconds")
     lines = [
         "# OBS-04 provenance manifest, written by scripts/make_audio_fixtures.py. Do not edit.",

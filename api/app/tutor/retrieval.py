@@ -56,7 +56,8 @@ _VISIBLE = """
       AND b.subject_id = ANY(:subjects)
 """
 FTS_SQL = text(
-    "SELECT v.item_id, i.objective_id, b.subject_id, i.kind, tsvector_to_array(v.search) AS lx, "
+    "SELECT v.item_id, i.objective_id, b.subject_id, i.kind, o.position, "
+    "tsvector_to_array(v.search) AS lx, "
     "ts_rank_cd(v.search, q) AS rank "
     "FROM content_variants v CROSS JOIN to_tsquery(CAST(:cfg AS regconfig), :tsq) q "
     + _VISIBLE
@@ -134,14 +135,15 @@ async def by_fts(
         },
     )
     best: Match | None = None
-    for item_id, objective_id, subject, kind, lx, rank in rows:
+    for item_id, objective_id, subject, kind, position, lx, rank in rows:
         coverage = len(set(lexemes) & set(lx)) / len(set(lexemes))
         # Coverage decides; the rest only orders blocks with the same coverage.
         score = (
             coverage
             + (LESSON_BONUS if objective_id == prefer_objective else 0.0)
             + KIND_BONUS.get(kind, 0.0)
-            + min(float(rank), 1.0) / 100
+            + 0.005 / max(int(position), 1)  # earlier objective: where definitions live
+            + min(float(rank), 1.0) / 1000
         )
         if coverage >= COVERAGE_MIN and (best is None or score > best.score):
             best = Match(item_id, objective_id, subject, round(score, 4), "fts")

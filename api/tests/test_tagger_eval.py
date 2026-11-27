@@ -35,7 +35,7 @@ def rows() -> list[dict[str, str]]:
 
 def label(q: str, said: str) -> str:
     lex, items = content()
-    item = items[PREFIX + q]
+    item = items[q if q.startswith("science.") else PREFIX + q]
     g = grade_text(said, item["structure"], item["locales"]["en-IN"], lex)
     if g.outcome == "correct":
         return "correct"
@@ -46,10 +46,11 @@ def label(q: str, said: str) -> str:
 
 def test_eval_covers_every_authored_tag() -> None:
     _, items = content()
+    # Maths and Science tags; English tags are covered by evals/english/grader.yaml.
     authored = {
         i["structure"]["tag"]
         for i in items.values()
-        if i["kind"] == "misconception" and i["id"].startswith(PREFIX)
+        if i["kind"] == "misconception" and i["id"].startswith((PREFIX, "science."))
     }
     assert authored <= {r["expected"] for r in rows()}
     assert len(rows()) >= 40

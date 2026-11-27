@@ -1,0 +1,36 @@
+# OBS-03 / Phase 4: doubt retrieval eval (SCN-SCI-01, ADR-0008). A Class 6 child with all three
+# subjects asks each question. `expect` is the objective whose served block should answer it, or
+# `none` (out of scope: the authored "no reviewed lesson yet" reply and a gap log row).
+# Authored by Claude (AI draft, 2026-11-28); Hindi/Hinglish rows need native review.
+# Run: api/tests/test_retrieval_eval.py
+rows:
+  # ---- in scope (en-IN)
+  - {locale: en-IN, ask: "Why does water evaporate?", expect: science.c6.water.s1-what-is-evaporation}
+  - {locale: en-IN, ask: "What is evaporation?", expect: science.c6.water.s1-what-is-evaporation}
+  - {locale: en-IN, ask: "Where does the water in a puddle go?", expect: science.c6.water.s1-what-is-evaporation}
+  - {locale: en-IN, ask: "Does water need to boil to evaporate?", expect: science.c6.water.s1-what-is-evaporation}
+  - {locale: en-IN, ask: "Why do clothes dry faster on a windy day?", expect: science.c6.water.s2-faster-slower}
+  - {locale: en-IN, ask: "Why do clothes take longer to dry in the rainy season?", expect: science.c6.water.s2-faster-slower}
+  - {locale: en-IN, ask: "How does a fan help a wet floor dry?", expect: science.c6.water.s2-faster-slower}
+  - {locale: en-IN, ask: "Why does a matka keep water cool?", expect: science.c6.water.s3-cooling-effect}
+  - {locale: en-IN, ask: "Why do we sweat?", expect: science.c6.water.s3-cooling-effect}
+  - {locale: en-IN, ask: "Why does a fan make me feel cool after a bath?", expect: science.c6.water.s3-cooling-effect}
+  # ---- in scope (hi-IN)
+  - {locale: hi-IN, ask: "पानी भाप क्यों बनता है?", expect: science.c6.water.s1-what-is-evaporation}
+  - {locale: hi-IN, ask: "वाष्पीकरण क्या है?", expect: science.c6.water.s1-what-is-evaporation}
+  - {locale: hi-IN, ask: "मटके का पानी ठंडा क्यों रहता है?", expect: science.c6.water.s3-cooling-effect}
+  - {locale: hi-IN, ask: "बारिश में कपड़े देर से क्यों सूखते हैं?", expect: science.c6.water.s2-faster-slower}
+  # ---- in scope, Hinglish in Latin script (no Latin-script Hindi content exists: FTS is expected to miss)
+  - {locale: en-IN, ask: "pani bhaap kyun banta hai?", expect: science.c6.water.s1-what-is-evaporation}
+  - {locale: en-IN, ask: "matka ka pani thanda kyun rehta hai?", expect: science.c6.water.s3-cooling-effect}
+  # ---- out of scope
+  - {locale: en-IN, ask: "Why is the sky blue?", expect: none}
+  - {locale: en-IN, ask: "Who is the Prime Minister of India?", expect: none}
+  - {locale: en-IN, ask: "How do magnets work?", expect: none}
+  - {locale: en-IN, ask: "What is photosynthesis?", expect: none}
+  - {locale: en-IN, ask: "Can you tell me a joke?", expect: none}
+  - {locale: en-IN, ask: "Why do planes fly?", expect: none}
+  - {locale: en-IN, ask: "Tell me about dinosaurs", expect: none}
+  - {locale: en-IN, ask: "Why does ice melt?", expect: none}
+  - {locale: hi-IN, ask: "आसमान नीला क्यों है?", expect: none}
+  - {locale: hi-IN, ask: "चुंबक कैसे काम करता है?", expect: none}

@@ -68,3 +68,25 @@ rows:
   - {q: o3-add-unlike.diag-1, said: "two sixths no three fourths", expected: ask_again}
   - {q: o3-add-unlike.diag-1, said: "teen chaar", expected: confirm}
   - {q: o3-add-unlike.diag-1, said: "two thirtieths", expected: ask_again}  # unknown part size: never "2"
+  # ---- Science (Phase 4): multiple choice by label or option number; full item ids
+  - {q: science.c6.water.s1-what-is-evaporation.diag-1, said: "Into the air as water vapour", expected: correct}
+  - {q: science.c6.water.s1-what-is-evaporation.diag-1, said: "3", expected: water_destroyed}
+  - {q: science.c6.water.s1-what-is-evaporation.diag-1, said: "Into the clothes line", expected: absorbed_by_surface}
+  - {q: science.c6.water.s1-what-is-evaporation.diag-2, said: "no", expected: correct}
+  - {q: science.c6.water.s1-what-is-evaporation.diag-2, said: "haan", expected: needs_boiling}
+  - {q: science.c6.water.s1-what-is-evaporation.practice-2, said: "1", expected: correct}
+  - {q: science.c6.water.s1-what-is-evaporation.practice-2, said: "3", expected: water_destroyed}
+  - {q: science.c6.water.s1-what-is-evaporation.practice-2, said: "2", expected: absorbed_by_surface}
+  - {q: science.c6.water.s2-faster-slower.diag-1, said: "Folded", expected: surface_area_ignored}
+  - {q: science.c6.water.s2-faster-slower.diag-1, said: "1", expected: correct}
+  - {q: science.c6.water.s2-faster-slower.diag-1, said: "Both the same", expected: surface_area_ignored}
+  - {q: science.c6.water.s2-faster-slower.diag-2, said: "Still day with no breeze", expected: wind_ignored}
+  - {q: science.c6.water.s2-faster-slower.diag-2, said: "Windy day", expected: correct}
+  - {q: science.c6.water.s2-faster-slower.practice-1, said: "2", expected: humidity_ignored}
+  - {q: science.c6.water.s2-faster-slower.practice-2, said: "Close all the windows", expected: wind_ignored}
+  - {q: science.c6.water.s3-cooling-effect.diag-1, said: "Clay is cold by nature", expected: cooling_is_material}
+  - {q: science.c6.water.s3-cooling-effect.diag-1, said: "3", expected: cooling_is_shade}
+  - {q: science.c6.water.s3-cooling-effect.diag-1, said: "1", expected: correct}
+  - {q: science.c6.water.s3-cooling-effect.diag-2, said: "The fan blows cold air", expected: fan_makes_cold}
+  - {q: science.c6.water.s3-cooling-effect.practice-2, said: "2", expected: cooling_is_shade}
+  - {q: science.c6.water.s1-what-is-evaporation.diag-1, said: "the water went somewhere", expected: ask_again}
