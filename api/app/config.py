@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     openai_realtime_voice: str = "marin"
     openai_transcribe_model: str = "gpt-transcribe"
     openai_grader_model: str = "gpt-6-luna"
+    openai_embedding_model: str = "text-embedding-3-small"
     voice_max_session_minutes: int = 20
     pricing_file: str = "/config/pricing.yaml"
     log_level: str = "info"

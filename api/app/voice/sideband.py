@@ -205,7 +205,8 @@ class CallRunner:
         ):
             return
         name = str(event.get("name", ""))
-        transcript = await self._latest_transcript() if name == "evaluate_answer" else None
+        needs_words = name in ("evaluate_answer", "find_reviewed_answer")  # VOICE-08
+        transcript = await self._latest_transcript() if needs_words else None
         result = await self._dispatch(name, str(event.get("arguments") or "{}"), transcript)
         await self._send(
             {

@@ -8,6 +8,7 @@ from hypothesis import strategies as st
 from app.tutor.engine import (
     ConfirmNo,
     ContentStep,
+    Doubt,
     Event,
     Graded,
     Hint,
@@ -320,6 +321,28 @@ def test_ungraded_is_neutral_and_feedback_names_the_tag() -> None:
         "question_id": f"{OBJ}.practice-2",
         "tag": "added_denominators",
     }
+
+
+def test_doubt_shows_block_asks_prediction_then_returns() -> None:
+    s, _ = run(new(), Start(), Next())  # at diag-1
+    d, fx = run(s, Doubt(block_id=f"{OBJ}.step-1", follow_up_id=f"{OBJ}.transfer-1"))
+    assert {"type": "show", "block_id": f"{OBJ}.step-1"} in fx
+    assert (d.question_id, d.purpose, d.awaiting) == (f"{OBJ}.transfer-1", "prediction", "answer")
+    back, fx = run(d, Graded(question_id=f"{OBJ}.transfer-1", verdict="ungraded"))
+    assert (back.phase, back.question_id, back.purpose, back.doubt_return) == (
+        s.phase,
+        s.question_id,
+        s.purpose,
+        None,
+    )
+    assert fx[-1] == {"type": "ask", "question_id": f"{OBJ}.diag-1", "purpose": "diagnostic"}
+    assert f"{OBJ}.step-1" in back.shown_blocks
+
+
+def test_no_doubts_during_a_test() -> None:
+    s, _ = run(new(), Start(), StartTest())
+    after, fx = transition(s, Doubt(block_id=f"{OBJ}.step-1"))
+    assert after == s and types(fx) == ["rejected"]
 
 
 # ---------------------------------------------------------------- properties

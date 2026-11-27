@@ -44,6 +44,9 @@ phrases:
   test: [test lo, is chapter ka test lo, chapter ka test lo, test do, mera test lo, टेस्ट लो]
   hint: [sanket, sanket do, hint do, madad karo, संकेत, संकेत दो]
   repeat: [phir se, fir se, dobara, phir se bolo, फिर से, दोबारा]
+  stopwords: [है, हैं, था, थी, थे, क्यों, क्या, कैसे, कब, कहाँ, का, की, के, में, से, को, और, यह, वह, ये, वो,
+    तो, भी, ही, पर, एक, होता, होती, होते, जाता, जाती, जाते, मुझे, हम, तुम, आप, kyun, kya, kaise, hai,
+    hota, hoti, jata, jati, mein, se, ka, ki, ke, aur, ko, par]
 speech:
   voice: marin
   transcription_language: hi

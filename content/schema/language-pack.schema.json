@@ -77,7 +77,8 @@
         "stop": {"$ref": "#/$defs/phraseList"},
         "test": {"$ref": "#/$defs/phraseList"},
         "hint": {"$ref": "#/$defs/phraseList"},
-        "repeat": {"$ref": "#/$defs/phraseList"}
+        "repeat": {"$ref": "#/$defs/phraseList"},
+        "stopwords": {"$ref": "#/$defs/phraseList", "description": "Words ignored when matching a child's question to lesson content (retrieval)"}
       }
     },
     "speech": {

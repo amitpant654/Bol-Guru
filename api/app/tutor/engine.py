@@ -50,7 +50,9 @@ Phase = Literal[
     "ENDED",
 ]
 Mode = Literal["TEACHING", "ASSESSMENT"]
-Purpose = Literal["diagnostic", "practice", "transfer", "assessment", "reasoning", "revision"]
+Purpose = Literal[
+    "diagnostic", "practice", "transfer", "assessment", "reasoning", "revision", "prediction"
+]
 Verdict = Literal["correct", "incorrect", "partial", "needs_confirmation", "ungraded"]
 Awaiting = Literal["answer", "reasoning", "confirmation", "next"]
 MAX_RECHECKS = 2
@@ -109,6 +111,7 @@ class State(BaseModel):
     reasoning_done: bool = False
     route_to: str | None = None  # gap routing: prerequisite objective to teach first
     return_lesson: str | None = None  # set by the service: lesson to go back to after a route
+    doubt_return: dict[str, Any] | None = None  # where to go back to after a doubt's question
     confirm_phase: Phase | None = None  # phase to return to after a yes/no confirmation
     resume_phase: Phase | None = None  # set by pause/stop (ENG-06)
     resume_awaiting: Awaiting | None = None
@@ -134,6 +137,15 @@ class Graded(BaseModel):
     candidate: str | None = None  # parsed value, for needs_confirmation
     attempt_key: str = ""
     route_to: str | None = None  # set by the service: gap to an unmastered prerequisite
+
+
+class Doubt(BaseModel):
+    """A child's question answered from served content (ADR-0008): show the block, and for
+    Science ask a real-life prediction question, then return to where the child was."""
+
+    type: Literal["doubt"] = "doubt"
+    block_id: str
+    follow_up_id: str | None = None
 
 
 class ContentStep(BaseModel):
@@ -188,7 +200,8 @@ Event = Annotated[
     | Stop
     | StartTest
     | SetLocale
-    | ContentStep,
+    | ContentStep
+    | Doubt,
     Field(discriminator="type"),
 ]
 Effect = dict[str, Any]
@@ -325,6 +338,12 @@ def _next_revision(s: State) -> list[Effect]:
 def _graded(s: State, e: Graded) -> list[Effect]:
     if e.question_id != s.question_id or s.awaiting not in ("answer", "reasoning", "confirmation"):
         return [{"type": "rejected", "reason": "not_awaiting_this_question"}]
+    if s.purpose == "prediction" and s.doubt_return is not None:
+        key = {"correct": "correct", "incorrect": "incorrect"}.get(
+            e.verdict, "answer_saved_unchecked"
+        )
+        _restore(s)
+        return [_say(key), _replay(s)]
     if s.awaiting == "reasoning":
         s.pending, s.reasoning_done = None, True
         key = "reasoning_ungraded" if e.verdict == "ungraded" else "reasoning_saved"
@@ -426,6 +445,36 @@ def _replay(s: State) -> Effect:
     return _say("greeting")
 
 
+_RETURN_FIELDS = (
+    "phase",
+    "awaiting",
+    "question_id",
+    "block_id",
+    "purpose",
+    "content_step",
+    "hint_level",
+    "recheck",
+)
+
+
+def _restore(s: State) -> None:
+    for k, v in (s.doubt_return or {}).items():
+        setattr(s, k, v)
+    s.doubt_return, s.pending = None, None
+
+
+def _doubt(s: State, e: Doubt) -> list[Effect]:
+    if s.awaiting == "confirmation" or s.mode == "ASSESSMENT":
+        return [{"type": "rejected", "reason": "not_during_a_test_or_confirmation"}]
+    effects: list[Effect] = [_say("doubt_answer_intro"), {"type": "show", "block_id": e.block_id}]
+    _seen(s, e.block_id)
+    if e.follow_up_id is None:
+        return effects
+    if s.doubt_return is None:  # a doubt during a doubt keeps the original return point
+        s.doubt_return = {k: getattr(s, k) for k in _RETURN_FIELDS}
+    return [*effects, _say("doubt_follow_up"), _ask(s, e.follow_up_id, "prediction", "QUESTION")]
+
+
 def _content_step(s: State, e: ContentStep) -> list[Effect]:
     """UX-01/05: move the highlight within the current block. Unknown or out-of-range: rejected."""
     if e.block_id not in (s.block_id, s.question_id) or s.block_id is None:
@@ -509,6 +558,8 @@ def transition(state: State, event: Event) -> tuple[State, list[Effect]]:
             effects = [{"type": "locale", "locale": event.locale}, _replay(s)]
         case ContentStep():
             effects = _content_step(s, event)
+        case Doubt():
+            effects = _doubt(s, event)
     if effects and all(e["type"] == "rejected" for e in effects):
         return state, effects
     s.seq += 1

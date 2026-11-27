@@ -91,6 +91,10 @@ class ContentStepArgs(BaseModel):
     question_id: str | None = Field(default=None, max_length=160)
 
 
+class DoubtArgs(BaseModel):
+    question: str = Field(min_length=1, max_length=300)
+
+
 class EndArgs(BaseModel):
     reason: Literal["completed", "child_requested", "timeout", "error"]
 
@@ -295,6 +299,13 @@ async def end_lesson(c: Ctx, a: EndArgs) -> dict[str, Any]:
     return out
 
 
+async def find_reviewed_answer(c: Ctx, a: DoubtArgs) -> dict[str, Any]:
+    """ADR-0008 (addition to SPEC §6.1): the child's own words when we have them."""
+    question = c.transcript.text if c.transcript and c.transcript.text.strip() else a.question
+    r = await service.doubt(c.db, c.redis, c.cfg, c.sess, question)
+    return {"matched": r.matched, "block_id": r.block_id, **_result(r.view)}
+
+
 Handler = Callable[[Ctx, Any], Awaitable[dict[str, Any]]]
 TOOLS: dict[str, tuple[type[BaseModel], Handler, str]] = {
     "get_lesson_context": (
@@ -329,6 +340,12 @@ TOOLS: dict[str, tuple[type[BaseModel], Handler, str]] = {
         set_authored_content_step,
         "Call as you explain each step of the current authored block (step_index from 0), so "
         "the screen highlights it.",
+    ),
+    "find_reviewed_answer": (
+        DoubtArgs,
+        find_reviewed_answer,
+        "When the child asks a question about the topic, call this. It answers only from reviewed "
+        "lesson content; if it returns matched=false, say exactly its text and go on.",
     ),
     "end_lesson": (
         EndArgs,

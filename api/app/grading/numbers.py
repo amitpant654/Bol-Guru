@@ -68,6 +68,8 @@ class Lexicon:
             for w, n in pack.get("denominators", {}).items():
                 lex.denominators[" ".join(normalize(w))] = int(n)
             for kind, forms in pack.get("phrases", {}).items():
+                if kind == "stopwords":  # retrieval only (app/tutor/retrieval.py)
+                    continue
                 bucket = lex.phrases.setdefault(kind, set())
                 bucket.update(" ".join(normalize(f)) for f in forms)
         every = [*lex.values, *lex.modifiers, *lex.cardinals, *lex.denominators]

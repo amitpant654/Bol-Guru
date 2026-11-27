@@ -112,6 +112,7 @@ async def test_relays_offer_and_keeps_call_id_server_side(
         "get_remediation",
         "set_authored_content_step",
         "end_lesson",
+        "find_reviewed_answer",
     }
     assert "I can only help with your school lessons" in session["instructions"]
 

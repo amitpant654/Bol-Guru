@@ -29,6 +29,7 @@ from app.models import (
     Chapter,
     ContentItem,
     ContentVariant,
+    DoubtGap,
     LanguagePack,
     Lesson,
     LessonSession,
@@ -39,9 +40,10 @@ from app.models import (
     Textbook,
     Topic,
 )
-from app.tutor import mastery, revision
+from app.tutor import mastery, retrieval, revision
 from app.tutor.engine import (
     ConfirmNo,
+    Doubt,
     Effect,
     Event,
     Graded,
@@ -851,6 +853,78 @@ async def _gap(
             if not await mastery.mastered(db, sess.student_id, str(m["gap"])):
                 return str(m["gap"])
     return None
+
+
+class DoubtResult(BaseModel):
+    matched: bool
+    block_id: str | None = None
+    method: str | None = None
+    view: View
+
+
+async def doubt(
+    db: AsyncSession, redis: Redis, cfg: Settings, sess: LessonSession, question: str
+) -> DoubtResult:
+    """A child's question (SCN-SCI-01, ADR-0008): answer only from served content, else the
+    authored "no reviewed lesson yet" reply and a gap-log row. Science adds a prediction."""
+    question = question[:MAX_ANSWER_CHARS]
+    state = State.model_validate(sess.state)
+    student = await db.get(Student, sess.student_id)
+    assert student is not None
+    all_packs = await packs(db)
+    stop = set((all_packs.get(state.locale, {}).get("phrases") or {}).get("stopwords", []))
+    lesson = await db.get(Lesson, sess.lesson_id)
+    assert lesson is not None
+    match, best = await retrieval.find(
+        db, cfg, student, state.locale, question, stop, prefer_objective=lesson.objective_id
+    )
+    if match is None:
+        subject = await subject_of(db, lesson.objective_id)
+        db.add(
+            DoubtGap(
+                student_id=sess.student_id,
+                session_id=sess.id,
+                subject=subject,
+                locale=state.locale,
+                question_text=question,
+                best_score=best,
+            )
+        )
+        await db.commit()
+        return DoubtResult(
+            matched=False, view=view(sess, await say_only(db, sess, "no_reviewed_lesson"))
+        )
+    follow_up = None
+    if match.subject == "science":
+        transfer = await db.scalar(
+            select(ContentItem.id)
+            .where(
+                ContentItem.objective_id == match.objective_id,
+                ContentItem.kind == "transfer_question",
+            )
+            .order_by(ContentItem.position)
+            .limit(1)
+        )
+        if transfer and (await load_items(db, [transfer], state.locale)).get(transfer):
+            follow_up = transfer
+    v = await apply(db, redis, sess, Doubt(block_id=match.item_id, follow_up_id=follow_up))
+    if not v.messages:  # rejected (e.g. during a test): still answer, without the follow-up
+        item = (await load_items(db, [match.item_id], state.locale)).get(match.item_id)
+        msgs = (
+            [
+                Message(
+                    kind="block",
+                    item_kind=item.kind,
+                    block_id=item.id,
+                    body=item.body,
+                    is_draft=item.is_draft,
+                )
+            ]
+            if item
+            else []
+        )
+        v = view(sess, msgs)
+    return DoubtResult(matched=True, block_id=match.item_id, method=match.method, view=v)
 
 
 async def _rubric(

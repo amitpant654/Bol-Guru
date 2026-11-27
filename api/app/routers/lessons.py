@@ -201,6 +201,22 @@ async def control(
     return await control_session(db, redis, sess, body.action)
 
 
+class DoubtBody(BaseModel):
+    text: str = Field(min_length=1, max_length=300)
+
+
+@router.post("/{session_id}/doubt")
+async def ask_doubt(
+    session_id: uuid.UUID, body: DoubtBody, principal: StudentP, db: Db, redis: Rds
+) -> service.DoubtResult:
+    """SCN-SCI-01 in text mode: answered only from served lesson content (ADR-0008)."""
+    sess = await load_lesson_session(db, principal, session_id)
+    try:
+        return await service.doubt(db, redis, settings, sess, body.text)
+    except service.Conflict as exc:
+        raise HTTPException(409, "The lesson changed; reload it") from exc
+
+
 class StepBody(BaseModel):
     block_id: str = Field(max_length=160)
     step_index: int = Field(ge=0, le=100)
