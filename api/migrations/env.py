@@ -5,14 +5,14 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.config import settings
 
-# Phase 0 has no ORM models; autogenerate metadata arrives with the first tables.
+# The schema is written by hand in versions/; models.py mirrors it for the app.
 target_metadata = None
+# Tests pass an explicit URL (tests/conftest.py); otherwise use DATABASE_URL.
+DATABASE_URL: str = context.config.attributes.get("database_url", settings.database_url)
 
 
 def run_offline() -> None:
-    context.configure(
-        url=settings.database_url, target_metadata=target_metadata, literal_binds=True
-    )
+    context.configure(url=DATABASE_URL, target_metadata=target_metadata, literal_binds=True)
     with context.begin_transaction():
         context.run_migrations()
 
@@ -24,7 +24,7 @@ def _run_sync(connection: object) -> None:
 
 
 async def run_online() -> None:
-    engine = create_async_engine(settings.database_url)
+    engine = create_async_engine(DATABASE_URL)
     async with engine.connect() as conn:
         await conn.run_sync(_run_sync)
     await engine.dispose()
