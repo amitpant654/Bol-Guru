@@ -15,6 +15,7 @@ from sqlalchemy import (
     Boolean,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     SmallInteger,
@@ -249,7 +250,7 @@ class LanguagePack(Base):
 
 # ---------------------------------------------------------------- progress (CUR-05)
 # Completion (content covered) and mastery (verified evidence) are separate tables and are
-# never derived from each other. Both are written by the engine from Phase 2.
+# never derived from each other. Mastery writes arrive with ENG-04 (Phase 3).
 
 
 class ObjectiveCompletion(Base):
@@ -276,3 +277,49 @@ class ObjectiveMastery(Base):
     mastered: Mapped[bool] = mapped_column(Boolean, server_default="false")
     evidence: Mapped[dict[str, Any]] = mapped_column(JsonB, server_default="{}")
     updated_at: Mapped[datetime] = _created()
+
+
+# ---------------------------------------------------------------- lessons and attempts (ENG-05)
+
+
+class LessonSession(Base):
+    """One lesson run, text or voice. `state` is the engine checkpoint; writes go through
+    app.tutor.service.save_state, which checks `state_version` (optimistic concurrency)."""
+
+    __tablename__ = "lesson_sessions"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"))
+    family_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"))
+    lesson_id: Mapped[str] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"))
+    mode: Mapped[str] = mapped_column(String(8))
+    locale: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(8), server_default="active")
+    call_id: Mapped[str | None] = mapped_column(String(128), unique=True)  # never sent to browser
+    state: Mapped[dict[str, Any]] = mapped_column(JsonB)
+    state_version: Mapped[int] = mapped_column(Integer, server_default="1")
+    metrics: Mapped[dict[str, Any]] = mapped_column(JsonB, server_default="{}")
+    started_at: Mapped[datetime] = _created()
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Attempt(Base):
+    __tablename__ = "attempts"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("lesson_sessions.id", ondelete="CASCADE")
+    )
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"))
+    question_id: Mapped[str] = mapped_column(String(160))
+    attempt_key: Mapped[str] = mapped_column(String(200))
+    purpose: Mapped[str] = mapped_column(String(16))
+    answer_source: Mapped[str] = mapped_column(String(16))  # transcript | typed
+    answer_text: Mapped[str | None] = mapped_column(Text)
+    parsed: Mapped[dict[str, Any]] = mapped_column(JsonB, server_default="{}")
+    verdict: Mapped[str] = mapped_column(String(24))
+    misconception_tag: Mapped[str | None] = mapped_column(String(64))
+    grader: Mapped[str] = mapped_column(String(16))  # deterministic | rubric_model | none
+    grader_model: Mapped[str | None] = mapped_column(String(64))
+    rubric_version: Mapped[int | None] = mapped_column(Integer)
+    confidence: Mapped[float | None] = mapped_column(Float)
+    evidence: Mapped[dict[str, Any]] = mapped_column(JsonB, server_default="{}")
+    created_at: Mapped[datetime] = _created()
