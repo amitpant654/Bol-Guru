@@ -1,6 +1,7 @@
 """Routes for a student-scoped (kid mode) session. Phase 1: profile plus a read-only preview of
 authored material. Lessons, questions and grading arrive with the engine in Phase 2."""
 
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -13,6 +14,7 @@ from app.config import settings
 from app.content.serve import DRAFT_BADGE, ServedItem, served_items, supported_locales
 from app.deps import get_db
 from app.models import Chapter, Objective, Textbook, Topic
+from app.tutor import revision
 
 router = APIRouter(prefix="/api/student", tags=["student"])
 StudentP = Annotated[Principal, Depends(require("student"))]
@@ -33,6 +35,13 @@ class ChapterRef(BaseModel):
     objectives: list[ObjectiveRef]
 
 
+class RevisionDue(BaseModel):
+    objective_id: str
+    lesson_id: str
+    titles: dict[str, str]
+    due_at: datetime
+
+
 class StudentHome(BaseModel):
     display_name: str
     grade: int
@@ -41,6 +50,7 @@ class StudentHome(BaseModel):
     content_serve_mode: str
     draft_badge: str
     chapters: list[ChapterRef]
+    revision_due: list[RevisionDue] = []  # ENG-07: surfaces at the next visit
 
 
 class Material(BaseModel):
@@ -63,6 +73,7 @@ async def student_home(principal: StudentP, db: Db) -> StudentHome:
         .order_by(Chapter.id, Topic.position, Objective.position)
     )
     chapters: dict[str, ChapterRef] = {}
+    titles: dict[str, dict[str, str]] = {}
     for chapter, book, _topic, objective in rows:
         ref = chapters.setdefault(
             chapter.id,
@@ -76,6 +87,7 @@ async def student_home(principal: StudentP, db: Db) -> StudentHome:
             ),
         )
         ref.objectives.append(ObjectiveRef(id=objective.id, titles=objective.titles))
+        titles[objective.id] = objective.titles
     return StudentHome(
         display_name=student.display_name,
         grade=student.grade,
@@ -84,6 +96,16 @@ async def student_home(principal: StudentP, db: Db) -> StudentHome:
         content_serve_mode=settings.content_serve_mode,
         draft_badge=DRAFT_BADGE,
         chapters=list(chapters.values()),
+        revision_due=[
+            RevisionDue(
+                objective_id=r.objective_id,
+                lesson_id=f"{r.objective_id}.lesson",
+                titles=titles.get(r.objective_id, {}),
+                due_at=r.due_at,
+            )
+            for r in await revision.due(db, student.id, revision.utcnow())
+            if r.due_at is not None
+        ],
     )
 
 

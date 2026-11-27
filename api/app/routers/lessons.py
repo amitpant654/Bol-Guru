@@ -47,6 +47,8 @@ class StartBody(BaseModel):
     lesson_id: str = Field(max_length=140)
     locale: str = Field(max_length=16)
     resume: bool = False
+    kind: Literal["lesson", "revision"] = "lesson"
+    return_to: str | None = Field(default=None, max_length=140)  # gap routing: come back here
 
 
 class TurnBody(BaseModel):
@@ -119,7 +121,15 @@ async def start_lesson(body: StartBody, principal: StudentP, db: Db, redis: Rds)
         raise HTTPException(422, {"error": "unsupported_locale"})
     try:
         return await service.start(
-            db, redis, student, body.lesson_id, body.locale, "text", body.resume
+            db,
+            redis,
+            student,
+            body.lesson_id,
+            body.locale,
+            "text",
+            body.resume,
+            kind=body.kind,
+            return_to=body.return_to,
         )
     except service.NotFound as exc:
         raise HTTPException(404, "Not found") from exc

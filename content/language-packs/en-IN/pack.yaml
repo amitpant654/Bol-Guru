@@ -63,6 +63,7 @@ ui_strings:
   deflection: "I can only help with your school lessons. Let's get back to our lesson."
   no_more_hints: "No more hints for this one. Give it your best try!"
   not_understood: "I didn't catch a number. Please say or type your answer again."
+  route_intro: "First, let's practise an earlier skill this lesson needs. We will come back to this question right after."
   unsupported_locale: "That language is not available yet. I can teach in English or Hindi."
   draft_badge: "Draft – not yet teacher-reviewed"
   voice_unavailable: "Voice unavailable"

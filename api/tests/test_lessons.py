@@ -12,7 +12,8 @@ from sqlalchemy import select
 
 from app.config import settings
 from app.deps import SessionLocal, redis_client
-from app.models import Attempt, LessonSession
+from app.grading.rubric import RubricResult
+from app.models import Attempt, LessonSession, ObjectiveMastery
 from app.tutor import service
 from app.tutor.engine import Next
 from tests.conftest import NewClient, csrf
@@ -69,11 +70,14 @@ async def attempts(sid: str) -> list[Attempt]:
         return list(rows)
 
 
-async def test_scn_math_01_text_mode(new_client: NewClient) -> None:
-    c, _ = await as_student(new_client)
-    v = await start(c)
-    sid = v["session_id"]
-    assert v["phase"] == "GREETING" and v["mode"] == "text"
+async def mastery_row(student: str) -> ObjectiveMastery | None:
+    async with SessionLocal() as db:
+        return await db.get(ObjectiveMastery, (uuid.UUID(student), O3))
+
+
+async def scn_math_01(c: AsyncClient, sid: str, student: str) -> dict[str, Any]:
+    """SCN-MATH-01, complete (Phase 3): misconception -> worked example -> recheck ->
+    "Kaise nikala?" -> new practice items -> transfer. Returns the final turn result."""
     v = await ctl(c, sid, "next")
     q = v["messages"][-1]
     assert q["kind"] == "question" and q["question_id"] == f"{O3}.diag-1"
@@ -84,6 +88,7 @@ async def test_scn_math_01_text_mode(new_client: NewClient) -> None:
     assert (r["verdict"], r["misconception_tag"]) == ("incorrect", "added_denominators")
     blocks = [m["block_id"] for m in r["view"]["messages"] if m["kind"] == "block"]
     assert blocks == [f"{O3}.misc-added-denominators", f"{O3}.example-1"]
+    assert r["view"]["route_lesson"] is None  # added_denominators is remediated in place
 
     v = await ctl(c, sid, "next")
     assert (v["phase"], v["question_id"]) == ("RECHECK", f"{O3}.diag-1")
@@ -92,26 +97,101 @@ async def test_scn_math_01_text_mode(new_client: NewClient) -> None:
     assert "How did you get that? Tell me your steps." in [m["text"] for m in r["view"]["messages"]]
 
     r = await say(c, sid, "half is two quarters, two quarters plus one quarter is three quarters")
-    assert r["verdict"] == "ungraded"
-    msgs = r["view"]["messages"]
-    assert any("rubric grader disabled: OPENAI_API_KEY not set" in (m["text"] or "") for m in msgs)
+    assert r["view"]["question_id"] == f"{O3}.practice-1"  # the new item: the real recheck
+    assert (await say(c, sid, "5/6"))["view"]["question_id"] == f"{O3}.practice-2"
+    r = await say(c, sid, "seven eighths")
     assert r["view"]["question_id"] == f"{O3}.transfer-1"
-
+    assert await mastery_row(student) is None  # not before all three succeed
     r = await say(c, sid, "11/12")
     assert r["verdict"] == "correct" and r["view"]["phase"] == "SUMMARY"
-    summary = next(m["body"] for m in r["view"]["messages"] if m["kind"] == "summary")
-    assert summary["misconceptions"] == ["added_denominators"]
-    assert summary["answers_graded"] == 3 and summary["answers_correct"] == 2
+    return r
 
+
+def summary_of(r: dict[str, Any]) -> dict[str, Any]:
+    body: dict[str, Any] = next(m["body"] for m in r["view"]["messages"] if m["kind"] == "summary")
+    return body
+
+
+async def test_scn_math_01_keyless_is_honestly_not_mastered(new_client: NewClient) -> None:
+    c, student = await as_student(new_client)
+    sid = (await start(c))["session_id"]
+    s = summary_of(await scn_math_01(c, sid, student))
+    assert s["misconceptions"] == ["added_denominators"]
+    assert s["mastery"] == {
+        "mastered": False,
+        "practice": {"correct": 2, "needed": 2},
+        "reasoning": "not_checked",
+        "transfer": "met",
+    }
+    assert s["completion"] == {"done": 2, "total": 8}
+    assert await mastery_row(student) is None
     rows = await attempts(sid)
-    assert [(a.purpose, a.verdict, a.grader) for a in rows] == [
-        ("diagnostic", "incorrect", "deterministic"),
-        ("diagnostic", "correct", "deterministic"),
-        ("reasoning", "ungraded", "none"),
-        ("transfer", "correct", "deterministic"),
+    assert [(a.purpose, a.verdict, a.independent) for a in rows] == [
+        ("diagnostic", "incorrect", False),
+        ("diagnostic", "correct", False),  # the recheck: never independent
+        ("reasoning", "ungraded", False),
+        ("practice", "correct", True),
+        ("practice", "correct", True),
+        ("transfer", "correct", False),
     ]
     assert rows[0].parsed["raw"] == "2/6" and rows[0].misconception_tag == "added_denominators"
     assert rows[2].evidence["reason"] == "rubric grader disabled: OPENAI_API_KEY not set"
+
+
+async def test_scn_math_01_mastered_only_after_answer_reasoning_and_transfer(
+    new_client: NewClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def grader(*_: Any, **__: Any) -> RubricResult:  # test double of ENG-03 tier 2
+        return RubricResult("correct", "rubric_model", "test-grader", 0.95, {"criterion_met": True})
+
+    monkeypatch.setattr(service, "grade_reasoning", grader)
+    c, student = await as_student(new_client)
+    sid = (await start(c))["session_id"]
+    s = summary_of(await scn_math_01(c, sid, student))
+    assert s["mastery"]["mastered"] is True and s["mastery"]["reasoning"] == "met"
+    row = await mastery_row(student)
+    assert row is not None and row.mastered
+    ev = row.evidence["attempt_ids"]
+    assert len(ev["practice"]) == 2 and len(ev["reasoning"]) == 1 and len(ev["transfer"]) == 1
+    assert row.evidence["thresholds"]["min_correct_practice"] == 2
+
+
+async def test_gap_routes_to_prerequisite_then_back(new_client: NewClient) -> None:
+    c, _ = await as_student(new_client)
+    sid = (await start(c))["session_id"]
+    await ctl(c, sid, "next")
+    r = await say(c, sid, "2/4")  # numerators_not_scaled -> gap: o1 (not mastered)
+    v = r["view"]
+    assert (r["misconception_tag"], v["status"]) == ("numerators_not_scaled", "ended")
+    assert v["route_lesson"] == "math.c6.fractions.o1-equivalent.lesson"
+    assert any(m["kind"] == "route" for m in v["messages"])
+    r1 = await c.post(
+        "/api/lessons",
+        json={
+            "lesson_id": "math.c6.fractions.o1-equivalent.lesson",
+            "locale": "en-IN",
+            "return_to": LESSON,
+        },
+        headers=csrf(c),
+    )
+    assert r1.status_code == 201 and r1.json()["return_lesson"] == LESSON
+    back = await start(c, resume=True)
+    assert (back["phase"], back["question_id"]) == ("DIAGNOSTIC", f"{O3}.diag-1")
+
+
+async def test_hinted_practice_is_recorded_as_not_independent(new_client: NewClient) -> None:
+    c, _ = await as_student(new_client)
+    sid = (await start(c))["session_id"]
+    await ctl(c, sid, "next")
+    await say(c, sid, "3/4")
+    await say(c, sid, "1/2")  # diag-2 correct -> reasoning
+    r = await say(c, sid, "make the bottoms the same")
+    assert r["view"]["question_id"] == f"{O3}.practice-1"
+    v = await ctl(c, sid, "hint")
+    assert v["messages"][0]["kind"] == "hint"
+    await say(c, sid, "5/6")
+    practice = [a for a in await attempts(sid) if a.purpose == "practice"]
+    assert [(a.hints_used, a.independent) for a in practice] == [(1, False)]
 
 
 async def test_scn_test_01_text_mode_confirm_stop_resume(new_client: NewClient) -> None:

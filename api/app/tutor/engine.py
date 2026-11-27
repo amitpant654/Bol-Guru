@@ -5,17 +5,22 @@ happens outside (app/tutor/service.py) and arrives here as a `Graded` event; eff
 the caller what to show or say. The lesson plan (ordered item ids) is part of the state, so
 a checkpoint resumes exactly even if content changes later.
 
-Flow for one lesson (one objective):
+Flow for one lesson (one objective), docs/decisions/0007-mastery-and-remediation.md:
 
     GREETING --next--> DIAGNOSTIC (diagnostic questions, in authored order)
       correct                 -> next diagnostic; after the last one: reasoning check
+      incorrect + route_to    -> the lesson ends with a checkpoint at this question and a
+                                 `route` effect: the prerequisite is taught first (gap routing)
       incorrect               -> REMEDIATE (misconception block if tagged, worked example)
-      REMEDIATE --next-->        RECHECK (same question again)
-      RECHECK correct         -> reasoning check ("Kaise nikala?")
+      REMEDIATE --next-->        RECHECK (the same question again; never independent evidence)
+      RECHECK correct         -> reasoning check ("Kaise nikala?"), once per lesson
       RECHECK incorrect       -> REMEDIATE again, at most MAX_RECHECKS times, then
                                  EXPLAIN (authored steps) --next--> QUESTION (practice)
-    reasoning answered        -> QUESTION (transfer problem)
+    after reasoning           -> QUESTION practice with NEW items until independent_correct
+                                 reaches the objective's min_correct_practice (a correct answer
+                                 with no hints and not a recheck), then the transfer problem
     transfer answered         -> SUMMARY --next--> ENDED
+    revision session          -> the planned revision items one by one, then SUMMARY (ENG-07)
 
     needs_confirmation        -> EVALUATE (awaiting yes/no); yes grades the candidate,
                                  no asks the same question again
@@ -23,7 +28,8 @@ Flow for one lesson (one objective):
                                  at a time, no hints or remediation; then SUMMARY
     pause / stop              -> PAUSED / ENDED, remembering where to resume (ENG-06)
 
-Mastery (ENG-04) is not decided here: it arrives in Phase 3.
+Mastery (ENG-04) is decided by app/tutor/mastery.py from persisted attempts, not here.
+`ContentStep` moves the on-screen step highlight within the current block (UX-01/05).
 """
 
 from typing import Annotated, Any, Literal
@@ -44,7 +50,7 @@ Phase = Literal[
     "ENDED",
 ]
 Mode = Literal["TEACHING", "ASSESSMENT"]
-Purpose = Literal["diagnostic", "practice", "transfer", "assessment", "reasoning"]
+Purpose = Literal["diagnostic", "practice", "transfer", "assessment", "reasoning", "revision"]
 Verdict = Literal["correct", "incorrect", "partial", "needs_confirmation", "ungraded"]
 Awaiting = Literal["answer", "reasoning", "confirmation", "next"]
 MAX_RECHECKS = 2
@@ -60,6 +66,9 @@ class Plan(BaseModel):
     test: list[str] = []
     misconceptions: dict[str, str] = {}  # tag -> misconception item id
     hints: dict[str, int] = {}  # question id -> number of authored hints
+    steps_count: dict[str, int] = {}  # block id -> highlightable steps (UX-01)
+    min_correct: int = 1  # ENG-04 min_correct_practice of the objective
+    revision: list[str] = []  # revision sessions only: the items to review (ENG-07)
 
 
 class Pending(BaseModel):
@@ -92,6 +101,14 @@ class State(BaseModel):
     test_index: int = 0
     test_results: list[TestResult] = []
     tags_seen: list[str] = []
+    kind: Literal["lesson", "revision"] = "lesson"
+    content_step: int = 0  # highlighted step within block_id
+    shown_blocks: list[str] = []  # CUR-05 completion: authored blocks shown
+    independent_correct: int = 0  # ENG-04: seeded from earlier sessions by the service
+    recheck: bool = False  # the open question is a recheck: never independent evidence
+    reasoning_done: bool = False
+    route_to: str | None = None  # gap routing: prerequisite objective to teach first
+    return_lesson: str | None = None  # set by the service: lesson to go back to after a route
     confirm_phase: Phase | None = None  # phase to return to after a yes/no confirmation
     resume_phase: Phase | None = None  # set by pause/stop (ENG-06)
     resume_awaiting: Awaiting | None = None
@@ -116,6 +133,13 @@ class Graded(BaseModel):
     misconception_tag: str | None = None
     candidate: str | None = None  # parsed value, for needs_confirmation
     attempt_key: str = ""
+    route_to: str | None = None  # set by the service: gap to an unmastered prerequisite
+
+
+class ContentStep(BaseModel):
+    type: Literal["content_step"] = "content_step"
+    block_id: str
+    step_index: int
 
 
 class ConfirmNo(BaseModel):
@@ -163,7 +187,8 @@ Event = Annotated[
     | Resume
     | Stop
     | StartTest
-    | SetLocale,
+    | SetLocale
+    | ContentStep,
     Field(discriminator="type"),
 ]
 Effect = dict[str, Any]
@@ -176,14 +201,23 @@ def _say(key: str, **params: str) -> Effect:
     return {"type": "say", "key": key, "params": params}
 
 
-def _ask(s: State, question_id: str, purpose: Purpose, phase: Phase) -> Effect:
+def _ask(
+    s: State, question_id: str, purpose: Purpose, phase: Phase, recheck: bool = False
+) -> Effect:
     s.phase, s.question_id, s.purpose = phase, question_id, purpose
     s.block_id, s.awaiting, s.hint_level, s.pending = question_id, "answer", 0, None
+    s.content_step, s.recheck = 0, recheck
     return {"type": "ask", "question_id": question_id, "purpose": purpose}
 
 
+def _seen(s: State, block_id: str) -> None:
+    if block_id not in s.shown_blocks:
+        s.shown_blocks.append(block_id)
+
+
 def _show(s: State, block_id: str, phase: Phase) -> Effect:
-    s.phase, s.block_id, s.awaiting = phase, block_id, "next"
+    s.phase, s.block_id, s.awaiting, s.content_step = phase, block_id, "next", 0
+    _seen(s, block_id)
     return {"type": "show", "block_id": block_id}
 
 
@@ -193,16 +227,19 @@ def _summary(s: State) -> list[Effect]:
     return [_say("summary"), {"type": "mode", "mode": "TEACHING"}, {"type": "summary"}]
 
 
-def _after_reasoning(s: State) -> list[Effect]:
+def _continue(s: State) -> list[Effect]:
+    """After reasoning: new practice items until the threshold, then the transfer problem."""
+    s.rechecks = 0
+    if s.independent_correct < s.plan.min_correct and s.practice_index < len(s.plan.practice):
+        return [_ask(s, s.plan.practice[s.practice_index], "practice", "QUESTION")]
     if s.plan.transfer:
-        s.rechecks = 0
         return [_say("transfer_intro"), _ask(s, s.plan.transfer[0], "transfer", "QUESTION")]
     return _summary(s)
 
 
 def _reasoning(s: State) -> list[Effect]:
-    if s.question_id is None:
-        return _after_reasoning(s)
+    if s.question_id is None or s.reasoning_done:
+        return _continue(s)
     s.phase, s.purpose, s.awaiting, s.pending = "QUESTION", "reasoning", "reasoning", None
     return [{"type": "ask_reasoning", "question_id": s.question_id}, _say("reasoning_prompt")]
 
@@ -223,20 +260,35 @@ def _next_test_question(s: State) -> list[Effect]:
 def _remediate(s: State, tag: str | None) -> list[Effect]:
     effects: list[Effect] = []
     block = s.plan.misconceptions.get(tag or "")
-    if block:
-        effects.append({"type": "show", "block_id": block})
-    if s.plan.examples:
-        effects.append({"type": "show", "block_id": s.plan.examples[0]})
-    s.phase, s.awaiting = "REMEDIATE", "next"
+    for shown in (block, s.plan.examples[0] if s.plan.examples else None):
+        if shown:
+            effects.append({"type": "show", "block_id": shown})
+            _seen(s, shown)
+    s.phase, s.awaiting, s.content_step = "REMEDIATE", "next", 0
     s.block_id = s.plan.examples[0] if s.plan.examples else block
     return effects
 
 
-def _wrong_in_teaching(s: State, tag: str | None) -> list[Effect]:
+def _route(s: State, objective_id: str) -> list[Effect]:
+    """Gap routing: end here with a checkpoint at this question; teach the prerequisite first."""
+    s.route_to = objective_id
+    s.resume_phase, s.resume_awaiting = s.phase, "answer"
+    s.phase, s.awaiting = "ENDED", None
+    return [
+        _say("route_intro"),
+        {"type": "route", "objective_id": objective_id},
+        {"type": "end", "reason": "route"},
+        {"type": "checkpoint"},
+    ]
+
+
+def _wrong_in_teaching(s: State, tag: str | None, route_to: str | None) -> list[Effect]:
     if tag and tag not in s.tags_seen:
         s.tags_seen.append(tag)
     if s.purpose == "transfer":
         return [_say("incorrect"), *_summary(s)]
+    if route_to and s.purpose == "diagnostic" and not s.recheck:
+        return [_say("incorrect"), *_route(s, route_to)]
     if s.rechecks >= MAX_RECHECKS:
         # Remediation did not land: teach the authored steps (once), then practise.
         s.rechecks = 0
@@ -256,13 +308,19 @@ def _to_practice_or_reasoning(s: State) -> list[Effect]:
     return _reasoning(s)
 
 
+def _next_revision(s: State) -> list[Effect]:
+    if s.practice_index < len(s.plan.revision):
+        return [_ask(s, s.plan.revision[s.practice_index], "revision", "QUESTION")]
+    return _summary(s)
+
+
 def _graded(s: State, e: Graded) -> list[Effect]:
     if e.question_id != s.question_id or s.awaiting not in ("answer", "reasoning", "confirmation"):
         return [{"type": "rejected", "reason": "not_awaiting_this_question"}]
     if s.awaiting == "reasoning":
-        s.pending = None
+        s.pending, s.reasoning_done = None, True
         key = "reasoning_ungraded" if e.verdict == "ungraded" else "reasoning_saved"
-        return [_say(key), *_after_reasoning(s)]
+        return [_say(key), *_continue(s)]
     if e.verdict == "needs_confirmation":
         assert s.purpose is not None
         s.pending = Pending(
@@ -280,13 +338,26 @@ def _graded(s: State, e: Graded) -> list[Effect]:
         )
         s.test_index += 1
         return _next_test_question(s)
+    if s.purpose == "revision":
+        s.test_results.append(
+            TestResult(question_id=e.question_id, verdict=e.verdict, attempt_key=e.attempt_key)
+        )
+        s.practice_index += 1
+        return [_say("correct" if e.verdict == "correct" else "incorrect"), *_next_revision(s)]
     if e.verdict != "correct":
-        return _wrong_in_teaching(s, e.misconception_tag)
+        return _wrong_in_teaching(s, e.misconception_tag, e.route_to)
     effects = [_say("correct")]
     if s.purpose == "transfer":
         return [*effects, *_summary(s)]
-    if s.purpose == "practice" or s.phase == "RECHECK":
-        s.rechecks = 0
+    if s.recheck:
+        s.rechecks, s.recheck = 0, False
+        if s.purpose == "practice":
+            s.practice_index += 1
+        return [*effects, *_reasoning(s)]
+    if s.purpose == "practice":
+        if s.hint_level == 0:
+            s.independent_correct += 1
+        s.practice_index += 1
         return [*effects, *_reasoning(s)]
     return [*effects, *_next_diagnostic_or_reasoning(s)]
 
@@ -296,13 +367,15 @@ def _next(s: State) -> list[Effect]:
         return [{"type": "rejected", "reason": "awaiting_answer"}]
     if s.phase == "GREETING":
         s.diag_index = 0
+        if s.kind == "revision":
+            return _next_revision(s)
         if s.plan.diagnostic:
             return [_ask(s, s.plan.diagnostic[0], "diagnostic", "DIAGNOSTIC")]
         return _to_practice_or_reasoning(s)
     if s.phase == "REMEDIATE":
         assert s.question_id is not None and s.purpose is not None
         s.rechecks += 1
-        return [_ask(s, s.question_id, s.purpose, "RECHECK")]
+        return [_ask(s, s.question_id, s.purpose, "RECHECK", recheck=True)]
     if s.phase == "EXPLAIN":
         s.step_index += 1
         if s.step_index < len(s.plan.steps):
@@ -331,8 +404,20 @@ def _replay(s: State) -> Effect:
     if s.awaiting == "reasoning":
         return {"type": "ask_reasoning", "question_id": s.question_id}
     if s.block_id:
-        return {"type": "show", "block_id": s.block_id}
+        return {"type": "show", "block_id": s.block_id, "step_index": s.content_step}
     return _say("greeting")
+
+
+def _content_step(s: State, e: ContentStep) -> list[Effect]:
+    """UX-01/05: move the highlight within the current block. Unknown or out-of-range: rejected."""
+    if e.block_id not in (s.block_id, s.question_id) or s.block_id is None:
+        return [{"type": "rejected", "reason": "not_current_block"}]
+    if not 0 <= e.step_index < s.plan.steps_count.get(e.block_id, 1):
+        return [{"type": "rejected", "reason": "step_out_of_range"}]
+    if e.step_index == s.content_step:
+        return [{"type": "rejected", "reason": "already_there"}]
+    s.content_step = e.step_index
+    return [{"type": "step", "block_id": e.block_id, "step_index": e.step_index}]
 
 
 # ---------------------------------------------------------------- transition
@@ -404,6 +489,8 @@ def transition(state: State, event: Event) -> tuple[State, list[Effect]]:
         case SetLocale():
             s.locale = event.locale
             effects = [{"type": "locale", "locale": event.locale}, _replay(s)]
+        case ContentStep():
+            effects = _content_step(s, event)
     if effects and all(e["type"] == "rejected" for e in effects):
         return state, effects
     s.seq += 1
@@ -415,7 +502,7 @@ def resume_from(state: State) -> State:
     s = state.model_copy(deep=True)
     s.phase = s.resume_phase or s.phase
     s.awaiting = s.resume_awaiting
-    s.resume_phase = s.resume_awaiting = None
+    s.resume_phase = s.resume_awaiting = s.route_to = None
     if s.phase == "EVALUATE":  # an unconfirmed answer is asked again, never assumed
         s.phase = s.confirm_phase or ("ASSESS" if s.mode == "ASSESSMENT" else "QUESTION")
         s.awaiting, s.pending, s.confirm_phase = "answer", None, None

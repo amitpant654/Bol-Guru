@@ -7,6 +7,7 @@ from hypothesis import strategies as st
 
 from app.tutor.engine import (
     ConfirmNo,
+    ContentStep,
     Event,
     Graded,
     Hint,
@@ -34,7 +35,10 @@ PLAN = Plan(
     test=[f"t{i}" for i in range(1, 6)],
     misconceptions={"added_denominators": f"{OBJ}.misc-added-denominators"},
     hints={f"{OBJ}.practice-1": 3, f"{OBJ}.practice-2": 3},
+    steps_count={f"{OBJ}.example-1": 3},
+    min_correct=2,
 )
+O1 = "math.c6.fractions.o1-equivalent"
 VALID_PHASES = {
     "GREETING",
     "DIAGNOSTIC",
@@ -85,12 +89,19 @@ def test_scn_math_01_path() -> None:
     assert (s.phase, s.question_id) == ("RECHECK", f"{OBJ}.diag-1")
     s, fx = run(s, Graded(question_id=f"{OBJ}.diag-1", verdict="correct"))
     assert s.awaiting == "reasoning" and "ask_reasoning" in types(fx)
-    # Reasoning (ungraded without a key) -> transfer problem
+    assert s.independent_correct == 0  # the recheck never counts (ADR-0007)
+    # Reasoning (ungraded without a key) -> NEW practice items until min_correct (2)
     s, fx = run(s, Graded(question_id=f"{OBJ}.diag-1", verdict="ungraded"))
     assert {"type": "say", "key": "reasoning_ungraded", "params": {}} in fx
+    assert (s.question_id, s.purpose, s.recheck) == (f"{OBJ}.practice-1", "practice", False)
+    s, _ = run(s, Graded(question_id=f"{OBJ}.practice-1", verdict="correct"))
+    assert (s.independent_correct, s.question_id) == (1, f"{OBJ}.practice-2")
+    s, _ = run(s, Graded(question_id=f"{OBJ}.practice-2", verdict="correct"))
+    assert s.independent_correct == 2
     assert (s.phase, s.question_id, s.purpose) == ("QUESTION", f"{OBJ}.transfer-1", "transfer")
     s, _ = run(s, Graded(question_id=f"{OBJ}.transfer-1", verdict="correct"), Next())
     assert s.phase == "ENDED"
+    assert f"{OBJ}.misc-added-denominators" in s.shown_blocks
 
 
 def test_correct_diagnostics_go_to_reasoning_then_transfer() -> None:
@@ -187,6 +198,110 @@ def test_set_locale_keeps_position() -> None:
     assert fx[-1]["type"] == "ask"
 
 
+# ------------------------------------------------- Phase 3: ENG-04 flow, routing, steps
+
+
+def at_practice(**over: Any) -> State:
+    s, _ = run(
+        new().model_copy(update=over),
+        Start(),
+        Next(),
+        Graded(question_id=f"{OBJ}.diag-1", verdict="correct"),
+        Graded(question_id=f"{OBJ}.diag-2", verdict="correct"),
+        Graded(question_id=f"{OBJ}.diag-2", verdict="ungraded"),
+    )
+    return s
+
+
+def test_hinted_practice_is_not_independent() -> None:
+    s = at_practice()
+    assert s.question_id == f"{OBJ}.practice-1"
+    s, _ = run(s, Hint(), Graded(question_id=f"{OBJ}.practice-1", verdict="correct"))
+    assert (s.independent_correct, s.question_id) == (0, f"{OBJ}.practice-2")
+    s, _ = run(s, Graded(question_id=f"{OBJ}.practice-2", verdict="correct"))
+    # Practice ran out before the threshold: on to transfer; mastery will say "needs practice".
+    assert (s.independent_correct, s.purpose) == (1, "transfer")
+
+
+def test_wrong_practice_rechecks_same_item_then_moves_to_a_new_one() -> None:
+    s = at_practice()
+    s, _ = run(s, Graded(question_id=f"{OBJ}.practice-1", verdict="incorrect"), Next())
+    assert (s.phase, s.question_id, s.recheck) == ("RECHECK", f"{OBJ}.practice-1", True)
+    s, _ = run(s, Graded(question_id=f"{OBJ}.practice-1", verdict="correct"))
+    assert (s.independent_correct, s.question_id, s.recheck) == (0, f"{OBJ}.practice-2", False)
+
+
+def test_threshold_met_earlier_skips_practice() -> None:
+    s = at_practice(independent_correct=2)
+    assert s.purpose == "transfer"
+
+
+def test_gap_routes_to_prerequisite_with_checkpoint_at_the_question() -> None:
+    s, _ = run(new(), Start(), Next())
+    s, fx = run(
+        s,
+        Graded(
+            question_id=f"{OBJ}.diag-1",
+            verdict="incorrect",
+            misconception_tag="numerators_not_scaled",
+            route_to=O1,
+        ),
+    )
+    assert s.phase == "ENDED" and s.route_to == O1
+    assert {"type": "route", "objective_id": O1} in fx and "checkpoint" in types(fx)
+    back = resume_from(s)
+    assert (back.phase, back.question_id, back.awaiting, back.route_to) == (
+        "DIAGNOSTIC",
+        f"{OBJ}.diag-1",
+        "answer",
+        None,
+    )
+
+
+def test_no_routing_on_a_recheck() -> None:
+    wrong = Graded(question_id=f"{OBJ}.diag-1", verdict="incorrect")
+    s, _ = run(new(), Start(), Next(), wrong, Next())
+    s, _ = run(s, Graded(question_id=f"{OBJ}.diag-1", verdict="incorrect", route_to=O1))
+    assert s.phase == "REMEDIATE" and s.route_to is None
+
+
+def test_content_step_highlight_rules() -> None:
+    wrong = Graded(
+        question_id=f"{OBJ}.diag-1", verdict="incorrect", misconception_tag="added_denominators"
+    )
+    s, _ = run(new(), Start(), Next(), wrong)
+    assert (s.block_id, s.content_step) == (f"{OBJ}.example-1", 0)
+    s2, fx = transition(s, ContentStep(block_id=f"{OBJ}.example-1", step_index=2))
+    assert s2.content_step == 2
+    assert fx == [{"type": "step", "block_id": f"{OBJ}.example-1", "step_index": 2}]
+    for bad in (
+        ContentStep(block_id=f"{OBJ}.example-1", step_index=3),
+        ContentStep(block_id=f"{OBJ}.step-1", step_index=0),
+        ContentStep(block_id=f"{OBJ}.example-1", step_index=-1),
+        ContentStep(block_id=f"{OBJ}.example-1", step_index=2),
+    ):
+        after, fx = transition(s2, bad)
+        assert after == s2 and types(fx) == ["rejected"]
+    s3, _ = run(s2, Next())  # a new block (the recheck question) resets the highlight
+    assert s3.content_step == 0
+
+
+def test_revision_session_reviews_planned_items_then_summarises() -> None:
+    plan = PLAN.model_copy(update={"revision": ["r1", "r2"]})
+    s, _ = run(State(locale="en-IN", plan=plan, kind="revision"), Start(), Next())
+    assert (s.question_id, s.purpose) == ("r1", "revision")
+    s, _ = run(
+        s,
+        Graded(question_id="r1", verdict="incorrect", attempt_key="k1"),
+        Graded(question_id="r2", verdict="correct", attempt_key="k2"),
+    )
+    assert s.phase == "SUMMARY"
+    assert [(r.question_id, r.verdict) for r in s.test_results] == [
+        ("r1", "incorrect"),
+        ("r2", "correct"),
+    ]
+
+
 # ---------------------------------------------------------------- properties
 
 QUESTIONS = [*PLAN.diagnostic, *PLAN.practice, *PLAN.transfer, *PLAN.test, "other"]
@@ -206,6 +321,12 @@ events = st.one_of(
         verdict=st.sampled_from(["correct", "incorrect", "needs_confirmation", "ungraded"]),
         misconception_tag=st.sampled_from([None, "added_denominators", "unknown"]),
         candidate=st.just("3/4"),
+        route_to=st.sampled_from([None, None, O1]),
+    ),
+    st.builds(
+        ContentStep,
+        block_id=st.sampled_from([f"{OBJ}.example-1", f"{OBJ}.step-1", "other"]),
+        step_index=st.integers(-1, 4),
     ),
 )
 
@@ -227,6 +348,10 @@ def test_random_sequences_stay_valid(seq: list[Event]) -> None:
             assert s.pending is not None and s.phase == "EVALUATE"
         if s.mode == "ASSESSMENT" and s.awaiting == "answer":
             assert s.question_id in PLAN.test
+        assert 0 <= s.content_step < max(1, PLAN.steps_count.get(s.block_id or "", 1))
+        assert s.independent_correct <= len(PLAN.practice)
+        if s.route_to is not None:
+            assert s.phase == "ENDED" and s.resume_awaiting == "answer"
         # Pause then resume always lands where we were (ENG-06).
         if s.phase not in ("PAUSED", "ENDED"):
             back, _ = transition(transition(s, Pause())[0], Resume())

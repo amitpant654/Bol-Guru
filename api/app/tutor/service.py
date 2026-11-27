@@ -33,10 +33,13 @@ from app.models import (
     Lesson,
     LessonSession,
     Objective,
+    ObjectiveCompletion,
+    RevisionItem,
     Student,
     Textbook,
     Topic,
 )
+from app.tutor import mastery, revision
 from app.tutor.engine import (
     ConfirmNo,
     Effect,
@@ -161,6 +164,11 @@ async def build_plan(db: AsyncSession, objective_id: str, locale: str) -> Plan:
             plan.misconceptions[str(item.structure["tag"])] = item.id
     for item_id, it in (await load_items(db, plan.practice, locale)).items():
         plan.hints[item_id] = len(it.body.get("hints", []))
+    # UX-01: steps the viewer can highlight. A worked example has one per authored step.
+    for item_id, it in (await load_items(db, plan.examples, locale)).items():
+        plan.steps_count[item_id] = max(1, len(it.body.get("steps", [])))
+    thresholds = await db.scalar(select(Objective.mastery).where(Objective.id == objective_id))
+    plan.min_correct = int((thresholds or {}).get("min_correct_practice", 1))
     # SCN-TEST-01: the chapter test is the first TEST_SIZE assessment questions of the
     # objective's chapter, in authored order.
     chapter_id = await db.scalar(
@@ -188,7 +196,7 @@ async def build_plan(db: AsyncSession, objective_id: str, locale: str) -> Plan:
 
 
 class Message(BaseModel):
-    kind: Literal["say", "block", "question", "hint", "summary"]
+    kind: Literal["say", "block", "question", "hint", "summary", "route"]
     text: str | None = None
     item_kind: str | None = None
     block_id: str | None = None
@@ -213,6 +221,10 @@ class View(BaseModel):
     awaiting: str | None
     question_id: str | None
     block_id: str | None
+    content_step: int = 0  # UX-01: highlighted step within block_id
+    kind: str = "lesson"
+    route_lesson: str | None = None  # gap routing: the prerequisite lesson to do first
+    return_lesson: str | None = None  # after a routed lesson: where to go back to
     seq: int
     state_version: int
     draft_badge: str
@@ -237,12 +249,30 @@ async def summary(db: AsyncSession, sess: LessonSession) -> dict[str, Any]:
         "misconceptions": tags,
         "evidence_attempt_ids": [str(a.id) for a in rows],
     }
-    if state.test_results:
+    if state.test_results and state.kind == "revision":
+        out["revision"] = {
+            "correct": sum(r.verdict == "correct" for r in state.test_results),
+            "total": len(state.plan.revision),
+        }
+    elif state.test_results:
         out["test"] = {
             "correct": sum(r.verdict == "correct" for r in state.test_results),
             "answered": len(state.test_results),
             "total": len(state.plan.test),
         }
+    objective_id = await db.scalar(select(Lesson.objective_id).where(Lesson.id == sess.lesson_id))
+    if objective_id and state.kind == "lesson":
+        report = await mastery.evaluate(db, sess.student_id, objective_id)
+        comp = await db.get(ObjectiveCompletion, (sess.student_id, objective_id))
+        out["mastery"] = {
+            "mastered": report.mastered,
+            "practice": {"correct": report.practice_correct, "needed": report.practice_needed},
+            "reasoning": report.reasoning,
+            "transfer": report.transfer,
+        }
+        out["completion"] = (
+            {"done": comp.blocks_completed, "total": comp.blocks_total} if comp else None
+        )
     return out
 
 
@@ -294,6 +324,20 @@ async def render(db: AsyncSession, sess: LessonSession, effects: list[Effect]) -
                     )
         elif t == "summary":
             out.append(Message(kind="summary", body=await summary(db, sess)))
+        elif t == "route":
+            titles = (
+                await db.scalar(select(Objective.titles).where(Objective.id == e["objective_id"]))
+                or {}
+            )
+            out.append(
+                Message(
+                    kind="route",
+                    body={
+                        "lesson_id": f"{e['objective_id']}.lesson",
+                        "title": titles.get(state.locale) or titles.get("en-IN"),
+                    },
+                )
+            )
     return out
 
 
@@ -315,6 +359,10 @@ def view(sess: LessonSession, messages: list[Message]) -> View:
         awaiting=state.awaiting,
         question_id=state.question_id,
         block_id=state.block_id,
+        content_step=state.content_step,
+        kind=state.kind,
+        route_lesson=f"{state.route_to}.lesson" if state.route_to else None,
+        return_lesson=state.return_lesson,
         seq=state.seq,
         state_version=sess.state_version,
         draft_badge=DRAFT_BADGE,
@@ -346,7 +394,11 @@ def _status(state: State) -> str:
 
 
 async def _save(db: AsyncSession, sess: LessonSession, state: State) -> None:
-    """Optimistic write of the checkpoint. Raises Conflict if someone wrote first."""
+    """Optimistic write of the checkpoint. Raises Conflict if someone wrote first.
+
+    In the same transaction it updates completion (CUR-05) and, when a revision session
+    reaches its summary, the spaced-revision schedule (ENG-07)."""
+    before = State.model_validate(sess.state)
     status = _status(state)
     res = await db.execute(
         update(LessonSession)
@@ -362,6 +414,17 @@ async def _save(db: AsyncSession, sess: LessonSession, state: State) -> None:
     if res.scalar_one_or_none() is None:
         raise Conflict
     await db.refresh(sess)
+    if state.shown_blocks != before.shown_blocks:
+        await mastery.update_completion(db, sess.student_id, sess.lesson_id)
+    if state.kind == "revision" and state.phase == "SUMMARY" and before.phase != "SUMMARY":
+        all_correct = all(r.verdict == "correct" for r in state.test_results)
+        objective_id = await db.scalar(
+            select(Lesson.objective_id).where(Lesson.id == sess.lesson_id)
+        )
+        if objective_id:
+            await revision.record_review(
+                db, sess.student_id, objective_id, all_correct, revision.utcnow()
+            )
 
 
 async def lesson_for(db: AsyncSession, student: Student, lesson_id: str) -> Lesson:
@@ -393,8 +456,12 @@ async def start(
     locale: str,
     mode: Literal["text", "voice"],
     resume: bool,
+    kind: Literal["lesson", "revision"] = "lesson",
+    return_to: str | None = None,
 ) -> View:
     lesson = await lesson_for(db, student, lesson_id)
+    if return_to is not None:
+        await lesson_for(db, student, return_to)  # only a lesson this student may see
     # One running session per student: stop (and checkpoint) any other active one, so a
     # reloaded tab can resume it.
     for other in list(
@@ -406,14 +473,26 @@ async def start(
     ):
         st, _ = transition(State.model_validate(other.state), Stop(reason="timeout"))
         await _save(db, other, st)
-    previous = await resumable(db, student, lesson_id) if resume else None
+    previous = await resumable(db, student, lesson_id) if resume and kind == "lesson" else None
     if previous is not None:
         state, effects = transition(resume_from(State.model_validate(previous.state)), Repeat())
         effects.insert(0, {"type": "say", "key": "resumed", "params": {}})
     else:
-        state, effects = transition(
-            State(locale=locale, plan=await build_plan(db, lesson.objective_id, locale)), Start()
-        )
+        plan = await build_plan(db, lesson.objective_id, locale)
+        fresh = State(locale=locale, plan=plan, kind=kind, return_lesson=return_to)
+        if kind == "revision":
+            item = await db.get(RevisionItem, (student.id, lesson.objective_id))
+            cfg = await revision.config(db, lesson.objective_id)
+            if item is None or item.due_at is None or cfg is None:
+                raise NotFound
+            plan.revision = revision.pick_items(
+                plan.practice, item.step, int(cfg["items_per_review"])
+            )
+        else:
+            fresh.independent_correct = await mastery.independent_correct(
+                db, student.id, lesson.objective_id
+            )
+        state, effects = transition(fresh, Start())
     sess = LessonSession(
         student_id=student.id,
         family_id=student.family_id,
@@ -477,9 +556,18 @@ async def _record_and_apply(
     event: Event,
 ) -> AnswerResult:
     """Insert the attempt and checkpoint the engine in ONE transaction (ENG-05)."""
-    state, effects = transition(State.model_validate(sess.state), event)
+    before = State.model_validate(sess.state)
+    state, effects = transition(before, event)
     if effects and all(e["type"] == "rejected" for e in effects):
         return AnswerResult(verdict="ungraded", next_action="none", view=view(sess, []))
+    # ENG-04 evidence: hints used on this item, and whether the answer was independent.
+    values = {
+        "hints_used": before.hint_level,
+        "independent": values["purpose"] == "practice"
+        and before.hint_level == 0
+        and not before.recheck,
+        **values,
+    }
     ins = (
         insert(Attempt)
         .values(id=uuid.uuid4(), session_id=sess.id, student_id=sess.student_id, **values)
@@ -491,6 +579,12 @@ async def _record_and_apply(
         await db.rollback()
         return await _replay(db, sess, values["attempt_key"])
     await _save(db, sess, state)
+    if state.kind == "lesson" and values["verdict"] in ("correct", "incorrect", "ungraded"):
+        objective_id = await db.scalar(
+            select(ContentItem.objective_id).where(ContentItem.id == values["question_id"])
+        )
+        if objective_id:
+            await mastery.evaluate(db, sess.student_id, objective_id)
     await db.commit()
     v = view(sess, await render(db, sess, effects))
     await publish(redis, v)
@@ -504,9 +598,9 @@ async def _record_and_apply(
 
 
 async def _replay(db: AsyncSession, sess: LessonSession, key: str) -> AnswerResult:
+    await db.refresh(sess)  # first: after a rollback its attributes are expired
     a = await _existing(db, sess, key)
     assert a is not None
-    await db.refresh(sess)
     return AnswerResult(
         verdict=a.verdict,
         misconception_tag=a.misconception_tag,
@@ -578,6 +672,7 @@ async def answer(
                 verdict=confirmed.outcome,
                 misconception_tag=confirmed.misconception_tag,
                 attempt_key=attempt_key,
+                route_to=await _gap(db, sess, state, item, confirmed.misconception_tag),
             ),
         )
 
@@ -664,8 +759,25 @@ async def answer(
             misconception_tag=g.misconception_tag,
             candidate=candidate,
             attempt_key=attempt_key,
+            route_to=await _gap(db, sess, state, item, g.misconception_tag)
+            if verdict == "incorrect"
+            else None,
         ),
     )
+
+
+async def _gap(
+    db: AsyncSession, sess: LessonSession, state: State, item: Item, tag: str | None
+) -> str | None:
+    """Gap routing: the authored `gap` of this misconception, if that prerequisite isn't
+    mastered yet (ADR-0007). Only a first diagnostic answer can route."""
+    if tag is None or state.purpose != "diagnostic" or state.recheck or state.kind != "lesson":
+        return None
+    for m in item.structure.get("misconceptions", []):
+        if m.get("tag") == tag and m.get("gap"):
+            if not await mastery.mastered(db, sess.student_id, str(m["gap"])):
+                return str(m["gap"])
+    return None
 
 
 async def _rubric(db: AsyncSession, question: Item, locale: str) -> tuple[str, int] | None:
