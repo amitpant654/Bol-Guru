@@ -190,3 +190,12 @@ These were checked against the PyPI JSON API (`https://pypi.org/pypi/<pkg>/json`
 | email-validator | dropped | n/a | 2.3.0 was evaluated, but it rejects the reserved `.test` TLD used by the demo accounts. Email is shape-checked instead (ADR-0005). |
 
 Also verified in practice: Compose v5.1.3 supports `build.additional_contexts`, which bakes `content/` into the api image. The stack built and seeded from a clean volume.
+
+## Phase 2 additions (source: `https://pypi.org/pypi/<pkg>/json`, accessed 2026-11-27)
+Rule kept: latest stable, not yanked, first uploaded before 2026-11-13.
+
+| Package | Pinned | Released | Newer, not used | Used by |
+|---|---|---|---|---|
+| websockets | 17.4 | 2026-10-30 | — | api and worker sideband client; the test-only fake Realtime server |
+| httpx | 0.28.1 (moved from dev to runtime) | 2024-12-06 | 0.29.0 (2026-11-26, too new) | `/v1/realtime/calls` relay, rubric grader, hangup |
+| hypothesis | 6.170.15 | 2026-11-06 | 6.170.21 (2026-11-27, too new) | engine property tests (dev only) |

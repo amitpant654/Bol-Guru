@@ -310,3 +310,52 @@ The spec's statement is confirmed: GPT-Live is a separate, newer API with a diff
 7. **H7:** The 60-minute max session duration is documented, but no warning or close event before termination is documented.
 8. **H8:** Hindi pronunciation quality of `marin`/`cedar` is unverified; it needs a listening test. No Hindi-specific Realtime voice exists.
 9. **H9:** Choosing between `text-embedding-3-small` and `-large` for Hindi content needs an eval (OBS-03 science retrieval set). The docs only say that `-large` is stronger on non-English.
+
+## I. Phase 2 re-verification (all accessed 2026-11-27)
+
+Re-checked before Phase 2 coding, for every endpoint and event the Phase 2 code uses. The pages were fetched as `.md` exports again.
+
+**Still current (no change):**
+- **Changelog** [S17]: no entry dated 2026-11-20 or later touches Realtime, `/v1/realtime/calls`, realtime models, `gpt-transcribe` or the sideband. The only entries after Nov 20 (Nov 24) cover a chat-latest snapshot and healthcare model configurations.
+- **WebRTC unified interface** [S1]:
+  - data channel `oai-events`
+  - the server sends multipart `sdp` + `session` to `https://api.openai.com/v1/realtime/calls` with the standard key (`fd.set("sdp", …); fd.set("session", sessionConfig)`)
+- **Sideband** [S2]:
+  - URL `"wss://api.openai.com/v1/realtime?call_id=" + callId` with `Authorization: Bearer`
+  - `call_id = location?.split("/").pop()`
+- **Calls create** [S3]: the body takes `sdp` and `session`, and `type` is "Always `realtime` for the Realtime API". The response example is an SDP body. Status `201` comes from the OpenAPI spec [S5], not this page.
+- **Client events** [S7]: `session.update`, `conversation.item.create` (a `function_call_output` item with `call_id` and an `output` string), `response.create`, `response.cancel`, `output_audio_buffer.clear` (WebRTC/SIP only), `input_audio_buffer.commit` and `input_audio_buffer.clear`.
+- **Server events** [S8], with the fields as in §C:
+  - `response.function_call_arguments.done`
+  - `conversation.item.input_audio_transcription.completed` / `.failed`
+  - `input_audio_buffer.speech_started` / `speech_stopped`
+  - `output_audio_buffer.started` / `stopped`
+  - `response.done` (status and usage token details)
+  - `response.output_audio_transcript.done`
+  - `session.created` / `session.updated`
+  - `error`
+  - Doc inconsistency: the `speech_stopped` description mentions `min_silence_duration_ms`, while the session config uses `silence_duration_ms`. Phase 2 uses `silence_duration_ms` (the session schema).
+- **Model** `gpt-realtime-2.1` [S15]: active, with no deprecation text.
+- **Pricing** [S18]: `gpt-realtime-2.1` audio is $32.00 in, $64.00 out, $0.40 cached; text is $4.00 in, $24.00 out, $0.40 cached (per 1M). `gpt-transcribe` is $0.0045/minute. These match `config/pricing.yaml`.
+
+**Changed or newly noted:**
+- The voice WebRTC and server-controls guides now **lead with GPT-Live** (`POST /v1/live/sessions`, `gpt-live-1.1`). The Realtime `/v1/realtime/calls` flow is still documented lower on the same pages and is not deprecated. ADR-0002 still holds.
+- **H1 sharpened:** the `gpt-transcribe` model page says "committed turns in Realtime sessions over WebSocket", and its endpoint table lists `v1/realtime`: **Not supported** and `v1/realtime/transcription_sessions`: Supported. No language list (Hindi) is published. Whether input transcription with `gpt-transcribe` works in a WebRTC `/v1/realtime/calls` session stays **UNVERIFIED until the live probe**.
+  - Owner decision (2026-11-27): if the probe fails, stop and ask. Do not switch models silently.
+  - Until it passes, voice answers with no transcript return `needs_confirmation`.
+- **New H10:** it is undocumented whether the WebRTC-only `output_audio_buffer.*` events also reach a **sideband** connection. Phase 2 measures speaking-state latency in the **browser**, from the data channel, where these events are documented [S1, S8].
+
+**Responses API structured outputs** (used by the ENG-03 tier-2 rubric grader):
+- https://developers.openai.com/api/docs/guides/structured-outputs and https://developers.openai.com/api/reference/resources/responses/methods/create
+- The request is `POST /v1/responses` with `text: {format: {type: "json_schema", name, schema, strict: true}}`. `name`, `schema` and `type` are required; `strict` is optional and defaults to `false`.
+- The output is a `message` item in `output[]` whose `content[]` has `{type: "output_text", text}`. The SDK helper is `output_text`.
+- `gpt-6-luna`: "`reasoning.effort` supports `none`, `low`, `medium` (default), `high`, `xhigh`, and `max`", and `structured_outputs` is supported (https://developers.openai.com/api/docs/models/gpt-6-luna).
+
+**Text-to-speech** (used only by `scripts/make_audio_fixtures.py`, OBS-04):
+- https://developers.openai.com/api/docs/guides/text-to-speech
+- "The `tts-1`, `tts-1-hd`, and `gpt-4o-mini-tts` models are deprecated and will shut down on January 6, 2027. Migrate to `gpt-realtime-2.1-mini` using the Realtime API." Also: "`gpt-realtime-2.1-mini` isn't a supported model for `/v1/audio/speech`."
+- Owner decision (2026-11-27): use `gpt-4o-mini-tts` for the fixtures until shutdown.
+- Request fields are `model`, `voice` (`marin` and `cedar` recommended), `input`, `instructions` and `response_format` (`wav` = "Uncompressed WAV audio").
+- Terms: "Our usage policies require you to provide a clear disclosure to end users that the TTS voice they are hearing is AI-generated and not a human voice." This is recorded in the fixture manifest.
+
+**Unverified (live only, owner adds the key after the keyless gates):** H1, H2, H3, H4, H10.
