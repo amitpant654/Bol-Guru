@@ -1,6 +1,8 @@
 # OBS-03 / LANG-06: fraction and number parser table (app/grading/numbers.py).
 # Authored by Claude (AI draft, 2026-11-27); Hinglish/Hindi rows need native review (blocker 3).
 # expected: a value ("3/4", "2"), needs_confirmation, or none (no number heard).
+# alternatives (optional, with needs_confirmation): readings offered to the child to confirm;
+# exactly one means "Did you mean X?", none or several means "say it again".
 # raw (optional): the unreduced form the parser must keep (misconception matching).
 # Run: api/tests/test_numbers.py (every row is a test case); accuracy goes in docs/metrics.
 rows:
@@ -66,7 +68,8 @@ rows:
   - {utterance: "teen bata chaar", expected: "3/4"}
   - {utterance: "teen by chaar", expected: "3/4"}
   - {utterance: "chaar mein se teen", expected: "3/4"}
-  - {utterance: "do chhe", expected: "needs_confirmation"}
+  - {utterance: "do chhe", expected: "needs_confirmation", alternatives: ["2/6"]}
+  - {utterance: "nau gyarah", expected: "needs_confirmation", alternatives: ["9/11"]}
   - {utterance: "mera jawab teen chauthai hai", expected: "3/4"}
   - {utterance: "aadha plus one-fourth", expected: "3/4"}
   - {utterance: "aadha aur paav", expected: "3/4"}
@@ -85,13 +88,13 @@ rows:
   - {utterance: "तीन बटा चार", expected: "3/4"}
   - {utterance: "चार में से तीन", expected: "3/4"}
   # ---- ambiguous: must ask, never guess
-  - {utterance: "paune", expected: "needs_confirmation"}
+  - {utterance: "paune", expected: "needs_confirmation", alternatives: []}
   - {utterance: "saadhe", expected: "needs_confirmation"}
   - {utterance: "पौने", expected: "needs_confirmation"}
-  - {utterance: "fourth", expected: "needs_confirmation"}
-  - {utterance: "two sixths no three fourths", expected: "needs_confirmation"}
-  - {utterance: "teen chaar", expected: "needs_confirmation"}
-  - {utterance: "3 4", expected: "needs_confirmation"}
+  - {utterance: "fourth", expected: "needs_confirmation", alternatives: ["1/4"]}
+  - {utterance: "two sixths no three fourths", expected: "needs_confirmation", alternatives: ["1/3", "3/4"]}
+  - {utterance: "teen chaar", expected: "needs_confirmation", alternatives: ["3/4"]}
+  - {utterance: "3 4", expected: "needs_confirmation", alternatives: ["3/4"]}
   - {utterance: "half or a quarter", expected: "needs_confirmation"}
   - {utterance: "3 by 0", expected: "needs_confirmation"}
   # ---- nothing numeric
