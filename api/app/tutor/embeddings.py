@@ -29,3 +29,50 @@ async def embed(
 def literal(vector: list[float]) -> str:
     """pgvector text form, passed as a bound parameter and CAST(:v AS vector) in SQL."""
     return "[" + ",".join(f"{x:.7f}" for x in vector) + "]"
+
+
+def flatten(body: Any) -> str:
+    """All authored strings of a variant body, for embedding."""
+    if isinstance(body, str):
+        return body
+    if isinstance(body, dict):
+        return " ".join(flatten(v) for k, v in body.items() if k != "needs_native_review")
+    if isinstance(body, list):
+        return " ".join(flatten(v) for v in body)
+    return ""
+
+
+async def embed_pending(
+    db: Any, cfg: Settings, transport: httpx.AsyncBaseTransport | None = None
+) -> dict[str, Any]:
+    """Worker job body (ADR-0008): embed served variants without a vector for the configured
+    model. Returns counts and usage; does nothing without a key."""
+    from sqlalchemy import text
+
+    from app.content.serve import allowed_statuses
+
+    if not cfg.openai_key:
+        return {"embedded": 0, "reason": "no key"}
+    rows = list(
+        await db.execute(
+            text(
+                "SELECT item_id, locale, body FROM content_variants "
+                "WHERE review_status = ANY(:statuses) "
+                "AND (embedding IS NULL OR embedding_model IS DISTINCT FROM :model) LIMIT :n"
+            ),
+            {"statuses": allowed_statuses(), "model": cfg.openai_embedding_model, "n": MAX_BATCH},
+        )
+    )
+    if not rows:
+        return {"embedded": 0}
+    vectors, usage = await embed(cfg, [flatten(r.body)[:6000] for r in rows], transport)
+    for r, v in zip(rows, vectors, strict=True):
+        await db.execute(
+            text(
+                "UPDATE content_variants SET embedding = CAST(:v AS vector), "
+                "embedding_model = :model WHERE item_id = :i AND locale = :l"
+            ),
+            {"v": literal(v), "model": cfg.openai_embedding_model, "i": r.item_id, "l": r.locale},
+        )
+    await db.commit()
+    return {"embedded": len(rows), "usage": usage}
