@@ -1,0 +1,36 @@
+schema: chapter/1
+# Metadata only (CUR-02), verified 2026-11-27 and re-checked 2026-11-28: docs/research/ncert.md.
+# NCERT has no grammar chapter for the simple past; Unit 2's text "The Unlikely Best Friends" has a
+# "Let us learn" item on past-tense forms (owner decision 2026-11-28, ADR-0008). No NCERT text copied.
+textbook:
+  id: ncert.c6.english.fepr1
+  class: 6
+  subject: english
+  title: Poorvi
+  medium: en
+  ncert_code: fepr1
+  edition: "First edition June 2024; reprinted March 2025 and January 2026"
+  source_url: https://ncert.nic.in/textbook/pdf/fepr1ps.pdf
+  verification_status: verified
+  verified_at: 2026-11-27
+  verified_by: "Phase 0 research by Claude Code from ncert.nic.in (docs/research/ncert.md)"
+  version: 1
+chapter:
+  id: ncert.c6.english.fepr1.u2
+  number: null
+  title: The Unlikely Best Friends
+  source_url: https://ncert.nic.in/textbook/pdf/fepr102.pdf
+  verification_status: verified
+  verified_at: 2026-11-27
+  verified_by: "Phase 0 research by Claude Code from ncert.nic.in (docs/research/ncert.md); re-checked 2026-11-28"
+  version: 1
+topics:
+  - id: english.c6.past.simple
+    version: 1
+    titles:
+      en-IN: Talking about the past (simple past)
+      hi-IN: बीती बातें बताना (सिंपल पास्ट)
+    objectives:
+      - e1-regular-ed
+      - e2-irregular
+      - e3-time-words

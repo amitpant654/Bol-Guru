@@ -1,0 +1,260 @@
+schema: objective/1
+id: english.c6.past.e3-time-words
+version: 1
+titles:
+  en-IN: Past-time words with the simple past
+  hi-IN: बीते समय वाले शब्दों के साथ सिंपल पास्ट
+prerequisites:
+  - english.c6.past.e1-regular-ed
+  - english.c6.past.e2-irregular
+rights: original_authored
+provenance:
+  author: Claude (AI draft)
+  created: 2026-11-28
+  sources_consulted:
+    - "NCERT Class 6 Poorvi, Unit 2 'The Unlikely Best Friends': metadata only (docs/research/ncert.md)"
+  notes: Independently authored; no NCERT text copied. Needs teacher review.
+mastery:
+  min_correct_practice: 2
+  require_reasoning: true
+  require_transfer_without_hints: true
+items:
+  # ---------------------------------------------------------------- diagnostic
+  # SCN-ENG-01: "Yesterday I go to school." -> "For yesterday, say 'went'. Try again."
+  - id: english.c6.past.e3-time-words.diag-1
+    kind: diagnostic_question
+    structure:
+      answer: {type: form, value: went}
+      misconceptions:
+        - {answer: did went, tag: double_past}
+        - {answer: goed, tag: overregularized_ed}
+        - {answer: go, tag: present_for_past}
+    locales:
+      en-IN:
+        prompt: "Say this for yesterday: 'I go to school.'"
+        feedback:
+          present_for_past: "For yesterday, say 'went'. Try again."
+          overregularized_ed: "We don't say goed. For yesterday, say 'went'. Try again."
+          double_past: "Just say 'went': 'Yesterday I went to school.' Try again."
+      hi-IN:
+        prompt: "इसे कल (yesterday) के लिए बोलो: 'I go to school.'"
+        feedback:
+          present_for_past: "Yesterday (कल) के लिए 'went' बोलो। फिर से कोशिश करो।"
+          overregularized_ed: "goed नहीं बोलते। Yesterday के लिए 'went' बोलो। फिर से कोशिश करो।"
+          double_past: "सिर्फ़ 'went' बोलो: 'Yesterday I went to school.' फिर से कोशिश करो।"
+        needs_native_review: true
+  - id: english.c6.past.e3-time-words.diag-2
+    kind: diagnostic_question
+    structure:
+      answer: {type: form, value: played}
+      misconceptions:
+        - {answer: play, tag: present_for_past}
+    locales:
+      en-IN:
+        prompt: "Say this for last week: 'We play kabaddi.'"
+      hi-IN:
+        prompt: "इसे पिछले हफ़्ते (last week) के लिए बोलो: 'We play kabaddi.'"
+        needs_native_review: true
+  # ---------------------------------------------------------------- explanation
+  - id: english.c6.past.e3-time-words.step-1
+    kind: explanation_step
+    structure: {order: 1}
+    locales:
+      en-IN:
+        title: Time words tell you to use the past
+        text: >-
+          Yesterday, last night, last week, two days ago and in 2020 all point to the past. When
+          you hear one of them, the verb in that sentence goes into the past form.
+      hi-IN:
+        title: समय वाले शब्द पास्ट का इशारा करते हैं
+        text: >-
+          yesterday, last night, last week, two days ago, in 2020: ये सब बीते समय की ओर इशारा करते
+          हैं। इनमें से कोई शब्द सुनो तो उस वाक्य की क्रिया पास्ट रूप में जाएगी।
+        needs_native_review: true
+  - id: english.c6.past.e3-time-words.step-2
+    kind: explanation_step
+    structure: {order: 2}
+    locales:
+      en-IN:
+        title: Change only the verb
+        text: >-
+          Keep the rest of the sentence and change only the verb: "I go to school" becomes
+          "Yesterday I went to school". In a question with did, the verb stays in its base form:
+          "Did you go?", never "Did you went?".
+      hi-IN:
+        title: सिर्फ़ क्रिया बदलो
+        text: >-
+          बाकी वाक्य वैसा ही रखो, सिर्फ़ क्रिया बदलो: "I go to school" से "Yesterday I went to
+          school"। did वाले सवाल में क्रिया मूल रूप में रहती है: "Did you go?", "Did you went?" नहीं।
+        needs_native_review: true
+  # ---------------------------------------------------------------- worked example
+  - id: english.c6.past.e3-time-words.example-1
+    kind: worked_example
+    structure:
+      answer: {type: form, value: saw}
+    locales:
+      en-IN:
+        problem: "Say 'I see my grandmother.' for last Sunday."
+        steps:
+          - "Last Sunday is a past-time word, so the verb changes."
+          - "see is irregular: see becomes saw."
+          - "Put the time word first and keep the rest: Last Sunday I saw my grandmother."
+        answer: "Last Sunday I saw my grandmother."
+      hi-IN:
+        problem: "'I see my grandmother.' को पिछले रविवार (last Sunday) के लिए बोलो।"
+        steps:
+          - "Last Sunday बीते समय वाला शब्द है, इसलिए क्रिया बदलेगी।"
+          - "see अनियमित है: see से saw।"
+          - "समय वाला शब्द पहले रखो, बाकी वैसा ही: Last Sunday I saw my grandmother."
+        answer: "Last Sunday I saw my grandmother."
+        needs_native_review: true
+  # ---------------------------------------------------------------- misconceptions
+  - id: english.c6.past.e3-time-words.misc-present-for-past
+    kind: misconception
+    structure: {tag: present_for_past}
+    locales:
+      en-IN:
+        title: Kept the present form with a past-time word
+        description: The child says "Yesterday I go to school."
+        remediation: >-
+          The word yesterday tells us the trip is over, so go becomes went: "Yesterday I went to
+          school." Listen for the time word first.
+      hi-IN:
+        title: बीते समय वाले शब्द के साथ वर्तमान रूप
+        description: बच्चा "Yesterday I go to school." बोलता है।
+        remediation: >-
+          yesterday बताता है कि जाना हो चुका, इसलिए go से went: "Yesterday I went to school."
+          पहले समय वाला शब्द सुनो।
+        needs_native_review: true
+  - id: english.c6.past.e3-time-words.misc-double-past
+    kind: misconception
+    structure: {tag: double_past}
+    locales:
+      en-IN:
+        title: Used did and the past form together
+        description: The child says "did went" or "did saw".
+        remediation: >-
+          Use one past marker, not two. In a statement say "I went". In a question did already
+          shows the past, so the verb stays as go: "Did you go?"
+      hi-IN:
+        title: did और पास्ट रूप एक साथ
+        description: बच्चा "did went" या "did saw" बोलता है।
+        remediation: >-
+          पास्ट का एक ही निशान लगाओ, दो नहीं। सामान्य वाक्य में "I went"। सवाल में did पहले से पास्ट
+          बताता है, तो क्रिया go ही रहेगी: "Did you go?"
+        needs_native_review: true
+  - id: english.c6.past.e3-time-words.misc-overregularized-ed
+    kind: misconception
+    structure: {tag: overregularized_ed}
+    locales:
+      en-IN:
+        title: Added -ed to an irregular verb
+        description: The child says "Yesterday I goed to school."
+        remediation: "go is irregular: its past is went. Say the pair aloud: go, went."
+      hi-IN:
+        title: अनियमित क्रिया में -ed लगाया
+        description: बच्चा "Yesterday I goed to school." बोलता है।
+        remediation: "go अनियमित है: इसका पास्ट went है। जोड़ी ज़ोर से बोलो: go, went।"
+        needs_native_review: true
+  # ---------------------------------------------------------------- practice
+  - id: english.c6.past.e3-time-words.practice-1
+    kind: practice_question
+    structure:
+      answer: {type: form, value: watched}
+      misconceptions:
+        - {answer: watch, tag: present_for_past}
+    locales:
+      en-IN:
+        prompt: "Say this for last night: 'They watch a film.'"
+        hints:
+          - "Last night is a past-time word."
+          - "watch is a regular verb."
+          - "Add -ed: Last night they ___ a film."
+      hi-IN:
+        prompt: "इसे पिछली रात (last night) के लिए बोलो: 'They watch a film.'"
+        hints:
+          - "Last night बीते समय वाला शब्द है।"
+          - "watch नियमित क्रिया है।"
+          - "-ed जोड़ो: Last night they ___ a film."
+        needs_native_review: true
+  - id: english.c6.past.e3-time-words.practice-2
+    kind: practice_question
+    structure:
+      answer: {type: form, value: wrote}
+      misconceptions:
+        - {answer: writed, tag: overregularized_ed}
+        - {answer: writes, tag: present_for_past}
+    locales:
+      en-IN:
+        prompt: "Say this for two days ago: 'Riya writes a poem.'"
+        hints:
+          - "Two days ago is in the past."
+          - "write is irregular."
+          - "Write becomes the word that rhymes with boat."
+      hi-IN:
+        prompt: "इसे दो दिन पहले (two days ago) के लिए बोलो: 'Riya writes a poem.'"
+        hints:
+          - "Two days ago बीता हुआ समय है।"
+          - "write अनियमित क्रिया है।"
+          - "write का पास्ट boat से मिलती आवाज़ वाला शब्द है।"
+        needs_native_review: true
+  # ---------------------------------------------------------------- transfer (open: rubric-graded)
+  - id: english.c6.past.e3-time-words.transfer-1
+    kind: transfer_question
+    structure:
+      answer: {type: text, value: "A correct simple-past sentence about something the child did yesterday"}
+      misconceptions:
+        - {answer: go, tag: present_for_past}
+    locales:
+      en-IN:
+        prompt: "Tell me one thing you did yesterday. Use a full sentence."
+      hi-IN:
+        prompt: "कल तुमने जो एक काम किया, वह अंग्रेज़ी में पूरे वाक्य में बताओ।"
+        needs_native_review: true
+  # ---------------------------------------------------------------- assessment
+  - id: english.c6.past.e3-time-words.assess-1
+    kind: assessment_question
+    structure:
+      answer: {type: form, value: came}
+      misconceptions:
+        - {answer: comes, tag: present_for_past}
+        - {answer: comed, tag: overregularized_ed}
+    locales:
+      en-IN:
+        prompt: "Say this for last week: 'My uncle comes to visit.'"
+      hi-IN:
+        prompt: "इसे पिछले हफ़्ते (last week) के लिए बोलो: 'My uncle comes to visit.'"
+        needs_native_review: true
+  # ---------------------------------------------------------------- rubric and revision
+  - id: english.c6.past.e3-time-words.rubric
+    kind: rubric
+    structure:
+      criteria:
+        - {id: answer_correct, kind: answer, weight: 0.5}
+        - {id: reasoning_time_word, kind: reasoning, weight: 0.3}
+        - {id: transfer_correct, kind: transfer, weight: 0.2}
+    locales:
+      en-IN:
+        criteria:
+          answer_correct: The sentence uses the correct simple past verb form for the past time.
+          reasoning_time_word: >-
+            Explains that the time word (yesterday, last week, ago) shows the past, so the verb
+            changes, e.g. "because it says yesterday, go becomes went".
+          transfer_correct: >-
+            Says a meaningful sentence about a past event with a correct simple past verb (any
+            verb), without hints. Pronunciation and accent are not judged.
+      hi-IN:
+        criteria:
+          answer_correct: वाक्य में बीते समय के लिए सही सिंपल पास्ट क्रिया है।
+          reasoning_time_word: >-
+            समझाता है कि समय वाला शब्द (yesterday, last week, ago) पास्ट बताता है, इसलिए क्रिया बदलती
+            है, जैसे "yesterday है, इसलिए go से went"।
+          transfer_correct: >-
+            बिना संकेत के किसी बीती घटना पर अर्थपूर्ण वाक्य, सही सिंपल पास्ट क्रिया के साथ (कोई भी क्रिया)।
+            उच्चारण और लहजा नहीं जाँचे जाते।
+        needs_native_review: true
+  - id: english.c6.past.e3-time-words.revision
+    kind: revision_config
+    structure:
+      intervals_days: [1, 3, 7, 21]
+      items_per_review: 2

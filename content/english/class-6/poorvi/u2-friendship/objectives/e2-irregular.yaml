@@ -1,0 +1,254 @@
+schema: objective/1
+id: english.c6.past.e2-irregular
+version: 1
+titles:
+  en-IN: Simple past of common irregular verbs
+  hi-IN: आम अनियमित क्रियाओं का सिंपल पास्ट
+prerequisites:
+  - english.c6.past.e1-regular-ed
+rights: original_authored
+provenance:
+  author: Claude (AI draft)
+  created: 2026-11-28
+  sources_consulted:
+    - "NCERT Class 6 Poorvi, Unit 2 'The Unlikely Best Friends': metadata only (docs/research/ncert.md)"
+  notes: Independently authored; no NCERT text copied. Needs teacher review.
+mastery:
+  min_correct_practice: 2
+  require_reasoning: true
+  require_transfer_without_hints: true
+items:
+  # ---------------------------------------------------------------- diagnostic
+  - id: english.c6.past.e2-irregular.diag-1
+    kind: diagnostic_question
+    structure:
+      answer: {type: form, value: went}
+      misconceptions:
+        - {answer: goed, tag: overregularized_ed}
+        - {answer: go, tag: present_for_past}
+    locales:
+      en-IN:
+        prompt: "Fill in the blank: Yesterday I ___ (go) to the market."
+        feedback:
+          overregularized_ed: "go is a special verb: we don't say goed. Say 'went'. Try again."
+          present_for_past: "For yesterday, say 'went'. Try again."
+      hi-IN:
+        prompt: "खाली जगह भरो: Yesterday I ___ (go) to the market."
+        feedback:
+          overregularized_ed: "go एक खास क्रिया है: goed नहीं बोलते। 'went' बोलो। फिर से कोशिश करो।"
+          present_for_past: "Yesterday (कल) के लिए 'went' बोलो। फिर से कोशिश करो।"
+        needs_native_review: true
+  - id: english.c6.past.e2-irregular.diag-2
+    kind: diagnostic_question
+    structure:
+      answer: {type: form, value: ate}
+      misconceptions:
+        - {answer: eated, tag: overregularized_ed}
+        - {answer: eat, tag: present_for_past}
+    locales:
+      en-IN:
+        prompt: "Fill in the blank: Last night we ___ (eat) rotis."
+      hi-IN:
+        prompt: "खाली जगह भरो: Last night we ___ (eat) rotis."
+        needs_native_review: true
+  # ---------------------------------------------------------------- explanation
+  - id: english.c6.past.e2-irregular.step-1
+    kind: explanation_step
+    structure: {order: 1}
+    locales:
+      en-IN:
+        title: Some verbs do not take -ed
+        text: >-
+          A few very common verbs change in their own way in the past: go becomes went, eat
+          becomes ate, see becomes saw, come becomes came, write becomes wrote. They are called
+          irregular verbs.
+      hi-IN:
+        title: कुछ क्रियाओं में -ed नहीं लगता
+        text: >-
+          कुछ बहुत आम क्रियाएँ पास्ट में अपने तरीके से बदलती हैं: go से went, eat से ate, see से saw,
+          come से came, write से wrote। इन्हें अनियमित (irregular) क्रियाएँ कहते हैं।
+        needs_native_review: true
+  - id: english.c6.past.e2-irregular.step-2
+    kind: explanation_step
+    structure: {order: 2}
+    locales:
+      en-IN:
+        title: Learn them by using them
+        text: >-
+          We never say goed or eated. Say the pairs aloud and use them in your own sentences:
+          go and went, eat and ate, see and saw. The more you use them, the easier they feel.
+      hi-IN:
+        title: बोल-बोलकर याद करो
+        text: >-
+          goed या eated कभी नहीं बोलते। जोड़ियाँ ज़ोर से बोलो और अपने वाक्यों में इस्तेमाल करो:
+          go और went, eat और ate, see और saw। जितना बोलोगे, उतना आसान लगेगा।
+        needs_native_review: true
+  # ---------------------------------------------------------------- worked example
+  - id: english.c6.past.e2-irregular.example-1
+    kind: worked_example
+    structure:
+      answer: {type: form, value: saw}
+    locales:
+      en-IN:
+        problem: "Change 'We see a peacock.' to talk about last week."
+        steps:
+          - "Last week is in the past, so the verb must change."
+          - "see is irregular: its past is saw, not seed."
+          - "Last week we saw a peacock."
+        answer: "Last week we saw a peacock."
+      hi-IN:
+        problem: "'We see a peacock.' को पिछले हफ़्ते (last week) के बारे में बोलो।"
+        steps:
+          - "Last week बीता हुआ समय है, इसलिए क्रिया बदलेगी।"
+          - "see अनियमित है: इसका पास्ट saw है, seed नहीं।"
+          - "Last week we saw a peacock."
+        answer: "Last week we saw a peacock."
+        needs_native_review: true
+  # ---------------------------------------------------------------- misconceptions
+  - id: english.c6.past.e2-irregular.misc-overregularized-ed
+    kind: misconception
+    structure: {tag: overregularized_ed}
+    locales:
+      en-IN:
+        title: Added -ed to an irregular verb
+        description: The child says goed, eated or seed.
+        remediation: >-
+          Adding -ed is a good rule, but these verbs break it. go becomes went, eat becomes ate,
+          see becomes saw. Say the pair aloud: go, went.
+      hi-IN:
+        title: अनियमित क्रिया में -ed लगाया
+        description: बच्चा goed, eated या seed बोलता है।
+        remediation: >-
+          -ed जोड़ना अच्छा नियम है, पर ये क्रियाएँ उसे नहीं मानतीं। go से went, eat से ate, see से
+          saw। जोड़ी ज़ोर से बोलो: go, went।
+        needs_native_review: true
+  - id: english.c6.past.e2-irregular.misc-present-for-past
+    kind: misconception
+    structure: {tag: present_for_past}
+    locales:
+      en-IN:
+        title: Used the present form for a past time
+        description: The child says "Yesterday I go" with a past-time word.
+        remediation: >-
+          Yesterday tells us it already happened, so the verb changes: go becomes went. First
+          notice the time word, then choose the past form.
+      hi-IN:
+        title: बीते समय के लिए वर्तमान रूप
+        description: बच्चा "Yesterday I go" बोलता है।
+        remediation: >-
+          yesterday बताता है कि काम हो चुका है, इसलिए क्रिया बदलेगी: go से went। पहले समय वाला शब्द
+          पहचानो, फिर पास्ट रूप चुनो।
+        needs_native_review: true
+  # ---------------------------------------------------------------- practice
+  - id: english.c6.past.e2-irregular.practice-1
+    kind: practice_question
+    structure:
+      answer: {type: form, value: saw}
+      misconceptions:
+        - {answer: seed, tag: overregularized_ed}
+        - {answer: see, tag: present_for_past}
+    locales:
+      en-IN:
+        prompt: "Fill in the blank: I ___ (see) a rainbow yesterday."
+        hints:
+          - "Yesterday is in the past."
+          - "see is an irregular verb, so it does not take -ed."
+          - "The past of see is the word that rhymes with law."
+      hi-IN:
+        prompt: "खाली जगह भरो: I ___ (see) a rainbow yesterday."
+        hints:
+          - "Yesterday बीता हुआ समय है।"
+          - "see अनियमित क्रिया है, इसमें -ed नहीं लगता।"
+          - "see का पास्ट law से मिलती आवाज़ वाला शब्द है।"
+        needs_native_review: true
+  - id: english.c6.past.e2-irregular.practice-2
+    kind: practice_question
+    structure:
+      answer: {type: form, value: came}
+      misconceptions:
+        - {answer: comed, tag: overregularized_ed}
+        - {answer: come, tag: present_for_past}
+    locales:
+      en-IN:
+        prompt: "Fill in the blank: My cousin ___ (come) home last week."
+        hints:
+          - "Last week is in the past."
+          - "come is irregular."
+          - "Change one letter: come becomes c_me with an a."
+      hi-IN:
+        prompt: "खाली जगह भरो: My cousin ___ (come) home last week."
+        hints:
+          - "Last week बीता हुआ समय है।"
+          - "come अनियमित क्रिया है।"
+          - "एक अक्षर बदलो: o की जगह a लगाओ।"
+        needs_native_review: true
+  # ---------------------------------------------------------------- transfer
+  - id: english.c6.past.e2-irregular.transfer-1
+    kind: transfer_question
+    structure:
+      answer: {type: form, value: wrote}
+      misconceptions:
+        - {answer: writed, tag: overregularized_ed}
+        - {answer: write, tag: present_for_past}
+    locales:
+      en-IN:
+        prompt: "Your friend writes to her grandmother every month. Last month she ___ a letter. Say the sentence."
+      hi-IN:
+        prompt: "तुम्हारी सहेली हर महीने अपनी दादी को चिट्ठी लिखती है। बोलो: Last month she ___ a letter."
+        needs_native_review: true
+  # ---------------------------------------------------------------- assessment
+  - id: english.c6.past.e2-irregular.assess-1
+    kind: assessment_question
+    structure:
+      answer: {type: form, value: came}
+      misconceptions:
+        - {answer: comed, tag: overregularized_ed}
+        - {answer: come, tag: present_for_past}
+    locales:
+      en-IN:
+        prompt: "Fill in the blank: The guests ___ (come) at seven o'clock yesterday."
+      hi-IN:
+        prompt: "खाली जगह भरो: The guests ___ (come) at seven o'clock yesterday."
+        needs_native_review: true
+  - id: english.c6.past.e2-irregular.assess-2
+    kind: assessment_question
+    structure:
+      answer: {type: form, value: ate}
+      misconceptions:
+        - {answer: eated, tag: overregularized_ed}
+        - {answer: eat, tag: present_for_past}
+    locales:
+      en-IN:
+        prompt: "Fill in the blank: The monkey ___ (eat) all the bananas."
+      hi-IN:
+        prompt: "खाली जगह भरो: The monkey ___ (eat) all the bananas."
+        needs_native_review: true
+  # ---------------------------------------------------------------- rubric and revision
+  - id: english.c6.past.e2-irregular.rubric
+    kind: rubric
+    structure:
+      criteria:
+        - {id: answer_correct, kind: answer, weight: 0.5}
+        - {id: reasoning_irregular, kind: reasoning, weight: 0.3}
+        - {id: transfer_correct, kind: transfer, weight: 0.2}
+    locales:
+      en-IN:
+        criteria:
+          answer_correct: Uses the correct irregular past form (went, ate, saw, came, wrote).
+          reasoning_irregular: >-
+            Explains that the time is past and that this verb is irregular, so it changes its own
+            way instead of taking -ed (e.g. "go is special, so it becomes went").
+          transfer_correct: Uses the correct irregular past form in a new everyday sentence without hints.
+      hi-IN:
+        criteria:
+          answer_correct: सही अनियमित पास्ट रूप (went, ate, saw, came, wrote)।
+          reasoning_irregular: >-
+            समझाता है कि समय बीत चुका है और यह क्रिया अनियमित है, इसलिए -ed की जगह अपने तरीके से बदलती
+            है (जैसे "go खास है, इसलिए went बनता है")।
+          transfer_correct: बिना संकेत के नए रोज़मर्रा के वाक्य में सही अनियमित पास्ट रूप।
+        needs_native_review: true
+  - id: english.c6.past.e2-irregular.revision
+    kind: revision_config
+    structure:
+      intervals_days: [1, 3, 7, 21]
+      items_per_review: 2
