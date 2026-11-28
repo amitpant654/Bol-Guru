@@ -24,7 +24,7 @@ test("/api/* is proxied same-origin to the API", async ({ request }) => {
   const res = await request.get("/api/health");
   expect(res.status()).toBe(200);
   const body = await res.json();
-  expect(body.phase).toBe(5);
+  expect(body.phase).toBe(7);
   expect(JSON.stringify(body)).not.toContain("sk-");
 });
 
