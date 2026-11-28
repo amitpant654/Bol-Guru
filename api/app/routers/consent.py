@@ -10,8 +10,11 @@ from app.authz import Principal, family_id_of, require
 from app.consent import CONSENT_TEXT, CONSENT_VERSION
 from app.deps import get_db
 from app.models import Consent
+from app.ratelimit import throttle
 
-router = APIRouter(prefix="/api/consent", tags=["consent"])
+router = APIRouter(
+    prefix="/api/consent", tags=["consent"], dependencies=[Depends(throttle("consent", 30))]
+)
 
 
 class ConsentText(BaseModel):

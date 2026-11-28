@@ -20,6 +20,7 @@ from app.content.serve import supported_locales
 from app.deps import get_db, get_redis
 from app.grading.numbers import Lexicon, intent, language_request
 from app.models import LessonSession
+from app.ratelimit import throttle
 from app.tutor import service
 from app.tutor.engine import (
     ContentStep,
@@ -36,7 +37,9 @@ from app.tutor.engine import (
 )
 from app.tutor.service import View
 
-router = APIRouter(prefix="/api/lessons", tags=["lessons"])
+router = APIRouter(
+    prefix="/api/lessons", tags=["lessons"], dependencies=[Depends(throttle("lessons", 240))]
+)
 StudentP = Annotated[Principal, Depends(require("student"))]
 Db = Annotated[AsyncSession, Depends(get_db)]
 Rds = Annotated[Redis, Depends(get_redis)]
@@ -286,12 +289,17 @@ async def lesson_material(
 @router.post("/{session_id}/metrics", status_code=204)
 async def metrics(session_id: uuid.UUID, body: Metrics, principal: StudentP, db: Db) -> None:
     sess = await load_lesson_session(db, principal, session_id)
-    m = dict(sess.metrics)
+    sess.metrics = with_timing(sess.metrics, body)
+    await db.commit()
+
+
+def with_timing(metrics: dict[str, Any], body: Metrics) -> dict[str, Any]:
+    """OBS-01: first time-to-first-audio, and the last 200 turn latencies."""
+    m = dict(metrics or {})
     if body.ttfa_ms is not None and "ttfa_ms" not in m:
         m["ttfa_ms"] = body.ttfa_ms
     m["turn_latency_ms"] = (list(m.get("turn_latency_ms", [])) + body.turn_latency_ms)[-200:]
-    sess.metrics = m
-    await db.commit()
+    return m
 
 
 @router.get("/{session_id}/events")

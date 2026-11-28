@@ -3,6 +3,7 @@
 AUTH-03, AUTH-05, AUTH-06, SAFE-01, SAFE-03. All queries go through app.authz scoping.
 """
 
+import json
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated
@@ -19,11 +20,14 @@ from app.config import settings
 from app.consent import CONSENT_VERSION
 from app.content.serve import supported_locales
 from app.deps import get_db, get_redis
-from app.models import Consent, Student
+from app.models import Consent, LessonSession, Student
+from app.ratelimit import throttle
 from app.routers.auth import set_session
 from app.schedule import ScheduleError, SlotIn, SubjectId, current, replace
 
-router = APIRouter(prefix="/api/students", tags=["students"])
+router = APIRouter(
+    prefix="/api/students", tags=["students"], dependencies=[Depends(throttle("students", 120))]
+)
 Guardian = Annotated[Principal, Depends(require("guardian"))]
 Db = Annotated[AsyncSession, Depends(get_db)]
 
@@ -38,7 +42,7 @@ class StudentIn(BaseModel):
     display_name: str = Field(min_length=1, max_length=60)
     grade: int = Field(ge=4, le=10)
     subjects: list[SubjectId] = Field(min_length=1, max_length=3)
-    preferred_locale: str
+    preferred_locale: str = Field(max_length=16)
     goals: list[Annotated[str, Field(max_length=200)]] = Field(default_factory=list, max_length=5)
     synthetic: bool = True
 
@@ -59,7 +63,7 @@ class StudentPatch(BaseModel):
     display_name: str | None = Field(default=None, min_length=1, max_length=60)
     grade: int | None = Field(default=None, ge=4, le=10)
     subjects: list[SubjectId] | None = Field(default=None, min_length=1, max_length=3)
-    preferred_locale: str | None = None
+    preferred_locale: str | None = Field(default=None, max_length=16)
     goals: list[Annotated[str, Field(max_length=200)]] | None = Field(default=None, max_length=5)
     synthetic: bool | None = None
 
@@ -69,7 +73,7 @@ class StudentOut(BaseModel):
     display_name: str
     grade: int
     subjects: list[str]
-    preferred_locale: str
+    preferred_locale: str = Field(max_length=16)
     goals: list[str]
     timezone: str
     synthetic: bool
@@ -200,14 +204,26 @@ async def delete_student(
     db: Db,
     redis: Annotated[Redis, Depends(get_redis)],
 ) -> None:
-    """SAFE-03: hard delete across tables (ON DELETE CASCADE) and caches. The audit row holds
-    only the id, never the name."""
+    """SAFE-03: hard delete across tables (ON DELETE CASCADE) and caches, and any live voice
+    call is hung up. The audit row holds only the id, never the name."""
     student = await load_student(db, principal, student_id)
+    live = list(
+        await db.scalars(
+            select(LessonSession.id).where(
+                LessonSession.student_id == student.id,
+                LessonSession.call_id.is_not(None),
+                LessonSession.status != "ended",
+            )
+        )
+    )
     await db.delete(student)
     audit(db, principal, "student.deleted", "student", str(student_id))
     await db.commit()
-    async for key in redis.scan_iter(match=f"student:{student_id}:*"):
-        await redis.delete(key)
+    for sid in live:  # the worker hangs up (app/voice/sideband.py _commands)
+        await redis.publish(f"voice:{sid}:cmd", json.dumps({"action": "stop"}))
+    for pattern in (f"student:{student_id}:*", f"rl:*:{student_id}"):
+        async for key in redis.scan_iter(match=pattern):
+            await redis.delete(key)
 
 
 @router.post("/{student_id}/session", status_code=201)

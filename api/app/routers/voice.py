@@ -32,13 +32,17 @@ from app.content.serve import supported_locales
 from app.deps import get_db, get_redis
 from app.health import voice_status
 from app.models import ParentSession
+from app.ratelimit import hit, throttle
+from app.routers.lessons import Metrics, with_timing
 from app.tutor import service
 from app.tutor.engine import State, Stop
 from app.tutor.tools import tool_definitions
 from app.voice import realtime
 
 log = logging.getLogger("app.voice")
-router = APIRouter(prefix="/api/voice", tags=["voice"])
+router = APIRouter(
+    prefix="/api/voice", tags=["voice"], dependencies=[Depends(throttle("voice", 30))]
+)
 Caller = Annotated[Principal, Depends(require("student", "guardian"))]
 GuardianP = Annotated[Principal, Depends(require("guardian"))]
 Db = Annotated[AsyncSession, Depends(get_db)]
@@ -72,11 +76,10 @@ def unavailable() -> str | None:
 
 
 async def rate_limit(redis: Redis, key: str, message: str) -> None:
-    count = await redis.incr(key)
-    if count == 1:
-        await redis.expire(key, 3600)
-    if count > SESSIONS_PER_HOUR:
-        raise HTTPException(429, {"error": "too_many_voice_sessions", "message": message})
+    try:
+        await hit(redis, key, SESSIONS_PER_HOUR, 3600, message)
+    except HTTPException as exc:
+        raise HTTPException(429, {"error": "too_many_voice_sessions", "message": message}) from exc
 
 
 def call_failed(call: realtime.CallResult) -> HTTPException:
@@ -143,7 +146,11 @@ async def create_voice_session(
     if not call.ok:
         log.warning(
             "realtime call rejected",
-            extra={"session_id": str(sess.id), "status": call.status, "body": call.error_body},
+            extra={
+                "session_id": str(sess.id),
+                "status": call.status,
+                "code": realtime.error_code(call.error_body),
+            },
         )
         await service.apply(db, redis, sess, Stop(reason="error"))
         raise call_failed(call)
@@ -175,7 +182,11 @@ async def parent_session(
     if not call.ok:
         log.warning(
             "realtime call rejected",
-            extra={"session_id": str(sess.id), "status": call.status, "body": call.error_body},
+            extra={
+                "session_id": str(sess.id),
+                "status": call.status,
+                "code": realtime.error_code(call.error_body),
+            },
         )
         sess.status, sess.ended_at = "ended", datetime.now(UTC)
         await db.commit()
@@ -196,3 +207,13 @@ async def stop_parent_session(
     """The guardian pressed End: the worker hangs up the call."""
     sess = await load_parent_session(db, principal, session_id)
     await redis.publish(f"voice:{sess.id}:cmd", json.dumps({"action": "stop"}))
+
+
+@router.post("/parent/{session_id}/metrics", status_code=204)
+async def parent_metrics(
+    session_id: uuid.UUID, body: Metrics, principal: GuardianP, db: Db
+) -> None:
+    """OBS-01 browser timing for the parent assistant (same shape as lessons)."""
+    sess = await load_parent_session(db, principal, session_id)
+    sess.metrics = with_timing(sess.metrics, body)
+    await db.commit()

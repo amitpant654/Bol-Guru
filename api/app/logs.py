@@ -15,7 +15,6 @@ _EXTRA_KEYS = (
     "type",
     "code",
     "error",
-    "body",
     "unmatched",  # RPT-03: spoken figures not found in tool output (numbers only)
 )
 

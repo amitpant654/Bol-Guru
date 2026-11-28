@@ -16,8 +16,11 @@ from fastapi import HTTPException, Request
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.deps import redis_client
 from app.models import LessonSession, ParentSession, Student
 from app.security import Role, csrf_valid, decode
+
+REVOKED = "revoked:{jti}"  # ADR-0011: set on logout until the token would have expired
 
 SESSION_COOKIE = "bg_session"
 CSRF_COOKIE = "bg_csrf"
@@ -66,7 +69,7 @@ def require(*roles: Role) -> RoleDep:
 
     async def dependency(request: Request) -> Principal:
         principal = principal_from_request(request)
-        if principal is None:
+        if principal is None or await redis_client.exists(REVOKED.format(jti=principal.jti)):
             raise HTTPException(401, "Not signed in")
         if request.method not in SAFE_METHODS and not csrf_valid(
             principal.jti, request.headers.get(CSRF_HEADER)

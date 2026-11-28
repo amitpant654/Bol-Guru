@@ -16,10 +16,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import report, schedule
 from app.authz import Principal, load_parent_session, load_student, require
 from app.deps import get_db, get_redis
+from app.ratelimit import throttle
 from app.routers.lessons import sse
 from app.schedule import SubjectId
 
-router = APIRouter(tags=["parent"])
+router = APIRouter(tags=["parent"], dependencies=[Depends(throttle("parent", 120))])
 Guardian = Annotated[Principal, Depends(require("guardian"))]
 Db = Annotated[AsyncSession, Depends(get_db)]
 Rds = Annotated[Redis, Depends(get_redis)]

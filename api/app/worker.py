@@ -3,7 +3,8 @@
 - writes a heartbeat to Redis, which /api/health reports,
 - owns the realtime sideband connections: one CallRunner per queued call (app/voice/sideband.py),
 - schedules spaced revision for newly mastered objectives (ENG-07, app/tutor/revision.py),
-- embeds served lesson content for retrieval when a key is set (ADR-0008).
+- embeds served lesson content for retrieval when a key is set (ADR-0008),
+- purges the child's words after TRANSCRIPT_RETENTION_DAYS (SAFE-02, app/retention.py).
 
 Run: `python -m app.worker`. Container healthcheck: `python -m app.worker --health`.
 """
@@ -19,7 +20,8 @@ from redis import Redis as SyncRedis
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.config import settings
+from app import retention
+from app.config import refuse_unsafe, settings
 from app.deps import SessionLocal
 from app.health import WORKER_HEARTBEAT_KEY
 from app.logs import configure_logging
@@ -33,6 +35,8 @@ REVISION_INTERVAL_S = 60
 REVISION_LOCK = "job:revision"
 EMBED_INTERVAL_S = 300
 EMBED_LOCK = "job:embeddings"
+RETENTION_INTERVAL_S = 3600
+RETENTION_LOCK = "job:retention"
 log = logging.getLogger("app.worker")
 
 
@@ -73,6 +77,32 @@ async def revision_loop(
             log.warning("revision job failed", extra={"error": type(exc).__name__})
         try:
             await asyncio.wait_for(stop.wait(), REVISION_INTERVAL_S)
+        except TimeoutError:
+            pass
+
+
+async def retention_once(
+    redis: Redis, sessions: async_sessionmaker[AsyncSession]
+) -> dict[str, int] | None:
+    """One SAFE-02 purge under a Redis lock; None if another worker holds it."""
+    if not await redis.set(RETENTION_LOCK, "1", nx=True, px=RETENTION_INTERVAL_S * 1000 - 5000):
+        return None
+    async with sessions() as db:
+        return await retention.purge(db, settings.transcript_retention_days, datetime.now(UTC))
+
+
+async def retention_loop(
+    redis: Redis, sessions: async_sessionmaker[AsyncSession], stop: asyncio.Event
+) -> None:
+    while not stop.is_set():
+        try:
+            out = await retention_once(redis, sessions)
+            if out and any(out.values()):
+                log.info("retention purge", extra={"outcome": str(out)})
+        except Exception as exc:  # keep the worker alive; the next run retries
+            log.warning("retention job failed", extra={"error": type(exc).__name__})
+        try:
+            await asyncio.wait_for(stop.wait(), RETENTION_INTERVAL_S)
         except TimeoutError:
             pass
 
@@ -130,6 +160,7 @@ async def amain() -> None:
             attach_loop(settings, redis, SessionLocal, stop),
             revision_loop(redis, SessionLocal, stop),
             embedding_loop(redis, SessionLocal, stop),
+            retention_loop(redis, SessionLocal, stop),
         )
     finally:
         await redis.aclose()
@@ -147,6 +178,7 @@ def main() -> None:
     if "--health" in sys.argv:
         sys.exit(0 if healthy() else 1)
     configure_logging(settings.log_level)
+    refuse_unsafe(settings)  # DEP-04
     asyncio.run(amain())
 
 

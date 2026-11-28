@@ -24,7 +24,7 @@ from sqlalchemy import case, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
-from app.config import Settings, settings
+from app.config import Settings, refuse_unsafe, settings
 from app.consent import CONSENT_VERSION
 from app.content.lint import lint_tree
 from app.content.loader import CONTAINER_OF, ContentTree, load_tree
@@ -422,6 +422,7 @@ async def _amain() -> dict[str, int]:
 
 def main() -> None:
     configure_logging(settings.log_level)
+    refuse_unsafe(settings)  # DEP-04
     try:
         counts = asyncio.run(_amain())
     except SeedError as exc:

@@ -193,8 +193,9 @@ async def test_delete_is_hard_across_all_tables_and_cache(new_client: NewClient)
         await conn.execute(
             text(
                 "INSERT INTO lesson_sessions (id, student_id, family_id, lesson_id, mode, locale,"
-                " state) SELECT :sid, id, family_id, 'math.c6.fractions.o3-add-unlike.lesson',"
-                " 'text', 'en-IN', '{}' FROM students WHERE id = :s"
+                " state, call_id) SELECT :sid, id, family_id,"
+                " 'math.c6.fractions.o3-add-unlike.lesson', 'voice', 'en-IN', '{}', 'rtc_live'"
+                " FROM students WHERE id = :s"
             ),
             {"s": child, "sid": SESSION_ID},
         )
@@ -220,11 +221,55 @@ async def test_delete_is_hard_across_all_tables_and_cache(new_client: NewClient)
             ),
             {"i": SESSION_ID, "s": child},
         )
+        # Phase 6: windowed completion and a pending schedule-change preview
+        await conn.execute(
+            text(
+                "INSERT INTO block_views (student_id, block_id, objective_id) "
+                "VALUES (:s, 'b1', 'math.c6.fractions.o1-equivalent')"
+            ),
+            {"s": child},
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO schedule_previews (id, family_id, guardian_user_id, student_id,"
+                " change, before, after, expires_at) SELECT :i, s.family_id, u.id, s.id,"
+                " '{}', '[]', '[]', now() FROM students s JOIN users u ON u.family_id ="
+                " s.family_id WHERE s.id = :s"
+            ),
+            {"i": SESSION_ID, "s": child},
+        )
+    async with engine.connect() as conn:  # every student-owned table really has a row
+        owned = (
+            (
+                await conn.execute(
+                    text(
+                        "SELECT table_name FROM information_schema.columns "
+                        "WHERE table_schema = 'public' AND column_name = 'student_id'"
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for table in owned:
+            n = await conn.scalar(
+                text(f"SELECT count(*) FROM {table} WHERE student_id = :s"),  # noqa: S608
+                {"s": child},
+            )
+            assert n and n > 0, f"{table} has no row, so its deletion would be untested"
     redis = get_redis()
-    await redis.set(f"student:{child}:checkpoint", "x")
+    # Keys the runtime really writes for a child (voice rate limit, request throttle).
+    await redis.set(f"student:{child}:voice:sessions", 1)
+    await redis.set(f"rl:lessons:{child}", 1)
+    pubsub = redis.pubsub()
+    await pubsub.subscribe(f"voice:{SESSION_ID}:cmd")
+    await pubsub.get_message(timeout=1)
 
     r = await c.delete(f"/api/students/{child}", headers=csrf(c))
     assert r.status_code == 204
+    msg = await pubsub.get_message(ignore_subscribe_messages=True, timeout=2)
+    assert msg is not None and b'"stop"' in msg["data"]  # the live call is hung up
+    await pubsub.aclose()  # type: ignore[no-untyped-call]
 
     async with engine.connect() as conn:
         tables = (
@@ -268,5 +313,5 @@ async def test_delete_is_hard_across_all_tables_and_cache(new_client: NewClient)
             )
         ).one()
         assert "Test Child" not in row.details  # no PII in the audit record
-    assert await redis.exists(f"student:{child}:checkpoint") == 0
+    assert await redis.exists(f"student:{child}:voice:sessions", f"rl:lessons:{child}") == 0
     assert (await c.get(f"/api/students/{child}")).status_code == 404

@@ -25,9 +25,12 @@ from app.models import (
     Textbook,
     Topic,
 )
+from app.ratelimit import throttle
 from app.tutor import mastery, revision
 
-router = APIRouter(prefix="/api/student", tags=["student"])
+router = APIRouter(
+    prefix="/api/student", tags=["student"], dependencies=[Depends(throttle("student", 120))]
+)
 StudentP = Annotated[Principal, Depends(require("student"))]
 Db = Annotated[AsyncSession, Depends(get_db)]
 

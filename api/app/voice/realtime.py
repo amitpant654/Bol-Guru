@@ -87,6 +87,15 @@ def safety_identifier(cfg: Settings, user_id: str) -> str:
     return hmac.new(key, user_id.encode(), hashlib.sha256).hexdigest()
 
 
+def error_code(body: str) -> str:
+    """Only the provider's error type/code for logs, never its free text (SAFE-04)."""
+    try:
+        err = json.loads(body).get("error") or {}
+        return f"{err.get('type') or '-'}/{err.get('code') or '-'}"[:80]
+    except ValueError, AttributeError:
+        return "unparsed"
+
+
 @dataclass(frozen=True)
 class CallResult:
     ok: bool

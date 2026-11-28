@@ -14,8 +14,11 @@ from app.audit import audit
 from app.authz import Principal, require
 from app.deps import get_db
 from app.models import AuditLog, ContentItem, ContentVariant, Objective
+from app.ratelimit import throttle
 
-router = APIRouter(prefix="/api/review", tags=["review"])
+router = APIRouter(
+    prefix="/api/review", tags=["review"], dependencies=[Depends(throttle("review", 300))]
+)
 Reviewer = Annotated[Principal, Depends(require("reviewer", "admin"))]
 Db = Annotated[AsyncSession, Depends(get_db)]
 Status = Literal["draft", "in_review", "approved", "rejected"]

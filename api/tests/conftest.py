@@ -58,6 +58,14 @@ async def database() -> AsyncIterator[None]:
     yield
 
 
+@pytest.fixture(autouse=True)
+async def _signup_bucket() -> None:
+    """The service-wide signup limit (SAFE-04) would trip across hundreds of test signups."""
+    from app.deps import redis_client
+
+    await redis_client.delete("rl:signup:anonymous")
+
+
 @pytest.fixture
 async def client() -> AsyncIterator[AsyncClient]:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:

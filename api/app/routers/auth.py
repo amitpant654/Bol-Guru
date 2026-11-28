@@ -1,3 +1,4 @@
+import time
 import uuid
 from typing import Annotated, Literal
 
@@ -7,15 +8,17 @@ from redis.asyncio import Redis
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.authz import CSRF_COOKIE, SESSION_COOKIE, Principal, require
+from app.authz import CSRF_COOKIE, REVOKED, SESSION_COOKIE, Principal, require
 from app.config import settings
 from app.consent import CONSENT_VERSION
 from app.deps import get_db, get_redis
 from app.models import Consent, Family, Student, User
+from app.ratelimit import throttle
 from app.security import (
     Email,
     Role,
     csrf_token,
+    decode,
     encode,
     hash_password,
     issue_token,
@@ -26,6 +29,7 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 LOGIN_MAX_FAILURES = 5
 LOGIN_WINDOW_S = 15 * 60
+SIGNUP_PER_MINUTE = 120  # service-wide: there is no trustworthy client IP (ADR-0011)
 
 
 class Credentials(BaseModel):
@@ -83,7 +87,11 @@ def clear_session(response: Response) -> None:
     response.delete_cookie(CSRF_COOKIE, path="/")
 
 
-@router.post("/signup", status_code=201)
+@router.post(
+    "/signup",
+    status_code=201,
+    dependencies=[Depends(throttle("signup", SIGNUP_PER_MINUTE, anonymous=True))],
+)
 async def signup(
     body: Credentials, response: Response, db: Annotated[AsyncSession, Depends(get_db)]
 ) -> Me:
@@ -120,8 +128,9 @@ async def login(
     redis: Annotated[Redis, Depends(get_redis)],
 ) -> Me:
     email = body.email.lower()
-    ip = request.client.host if request.client else "unknown"
-    key = f"login_fail:{email}:{ip}"
+    # Per email: the client IP isn't trustworthy behind the proxy (ADR-0011). A known email can
+    # be locked out for 15 minutes by someone guessing; accepted risk (threat model T-3).
+    key = f"login_fail:{email}"
     if int(await redis.get(key) or 0) >= LOGIN_MAX_FAILURES:
         raise HTTPException(429, "Too many failed sign-in attempts. Try again in 15 minutes.")
     user = await db.scalar(select(User).where(User.email == email))
@@ -143,7 +152,16 @@ async def login(
 
 
 @router.post("/logout", status_code=204)
-async def logout(response: Response) -> None:
+async def logout(
+    request: Request, response: Response, redis: Annotated[Redis, Depends(get_redis)]
+) -> None:
+    """Clears the cookies and revokes the token itself, so a copied cookie stops working too."""
+    token = request.cookies.get(SESSION_COOKIE)
+    claims = decode(token) if token else None
+    if claims is not None:
+        ttl = claims.exp - int(time.time())
+        if ttl > 0:
+            await redis.set(REVOKED.format(jti=claims.jti), "1", ex=ttl)
     clear_session(response)
 
 

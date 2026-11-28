@@ -160,11 +160,15 @@ export function ParentVoice({
     session.current = null;
     events.current?.close();
     events.current = null;
+    const t = call.current?.timings;
     call.current?.close();
     call.current = null;
     setOn(false);
     setState("ended");
-    if (sid) await api(`/api/voice/parent/${sid}/stop`, { method: "POST" }).catch(() => undefined);
+    if (!sid) return;
+    await api(`/api/voice/parent/${sid}/stop`, { method: "POST" }).catch(() => undefined);
+    if (t && (t.ttfaMs !== null || t.turnLatencyMs.length)) // OBS-01
+      await api(`/api/voice/parent/${sid}/metrics`, { method: "POST", body: { ttfa_ms: t.ttfaMs, turn_latency_ms: t.turnLatencyMs.slice(-50) } }).catch(() => undefined);
   }
 
   const configured = health?.voice.configured ?? false;

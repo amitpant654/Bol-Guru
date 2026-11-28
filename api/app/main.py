@@ -6,14 +6,16 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.config import settings
+from app.config import refuse_unsafe, settings
 from app.deps import engine, redis_client
 from app.health import router as health_router
 from app.logs import configure_logging
 from app.routers import admin, auth, consent, lessons, parent, review, student, students, voice
 
 configure_logging(settings.log_level)
+refuse_unsafe(settings)  # DEP-04: before serving anything
 log = logging.getLogger("app.request")
 
 
@@ -27,8 +29,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title="BoloGuru API",
     lifespan=lifespan,
-    docs_url="/api/docs",
-    openapi_url="/api/openapi.json",
+    docs_url=None if settings.is_production else "/api/docs",
+    openapi_url=None if settings.is_production else "/api/openapi.json",
     redoc_url=None,
 )
 app.include_router(health_router)
@@ -36,6 +38,47 @@ for module in (auth, consent, students, student, lessons, voice, parent, review,
     app.include_router(module.router)
 
 MUTATING = {"POST", "PUT", "PATCH", "DELETE"}
+MAX_BODY_BYTES = 64 * 1024  # SAFE-04: the largest real body is an SDP offer (<= 20,000 chars)
+
+
+class BodyLimit:
+    """Reject request bodies over MAX_BODY_BYTES with 413: by Content-Length up front, and for a
+    streamed (chunked) body by buffering it up to the limit before the app sees it."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] not in MUTATING:
+            await self.app(scope, receive, send)
+            return
+        length = dict(scope["headers"]).get(b"content-length")
+        if length is not None and (not length.isdigit() or int(length) > MAX_BODY_BYTES):
+            await JSONResponse({"detail": "Request body too large"}, 413)(scope, receive, send)
+            return
+        body, more = b"", True
+        while more:
+            message = await receive()
+            if message["type"] != "http.request":
+                return  # the client went away
+            body += message.get("body", b"")
+            if len(body) > MAX_BODY_BYTES:
+                await JSONResponse({"detail": "Request body too large"}, 413)(scope, receive, send)
+                return
+            more = message.get("more_body", False)
+        replayed = False
+
+        async def replay() -> Message:
+            nonlocal replayed
+            if replayed:
+                return await receive()
+            replayed = True
+            return {"type": "http.request", "body": body, "more_body": False}
+
+        await self.app(scope, replay, send)
+
+
+app.add_middleware(BodyLimit)
 
 
 @app.middleware("http")

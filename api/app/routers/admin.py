@@ -11,9 +11,12 @@ from app.audit import audit
 from app.authz import Principal, require
 from app.deps import get_db
 from app.models import AuditLog, User
+from app.ratelimit import throttle
 from app.security import Email, hash_password
 
-router = APIRouter(prefix="/api/admin", tags=["admin"])
+router = APIRouter(
+    prefix="/api/admin", tags=["admin"], dependencies=[Depends(throttle("admin", 300))]
+)
 Admin = Annotated[Principal, Depends(require("admin"))]
 Db = Annotated[AsyncSession, Depends(get_db)]
 
