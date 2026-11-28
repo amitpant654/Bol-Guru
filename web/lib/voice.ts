@@ -9,6 +9,16 @@ import type { View } from "@/lib/lesson";
 
 export type VoiceState = "connecting" | "listening" | "hearing" | "thinking" | "speaking" | "paused" | "ended";
 
+// ADR-0009: what the worker tells the browser about the voice link (never the lesson state).
+export type VoiceStatus = "reconnecting" | "restored" | "lost" | "busy" | "silence_paused";
+export const VOICE_STATUS_TEXT: Record<VoiceStatus, string> = {
+  reconnecting: "Reconnecting voice…",
+  restored: "Voice reconnected.",
+  lost: "Voice connection lost. Your place is saved: resume voice or keep going in text mode.",
+  busy: "Voice is busy, trying again…",
+  silence_paused: "Paused because it was quiet. Press Resume when you're ready.",
+};
+
 export const VOICE_LABEL: Record<VoiceState, string> = {
   connecting: "Connecting…",
   listening: "Your turn: I'm listening",
@@ -87,7 +97,12 @@ export class VoiceCall {
   private audio: HTMLAudioElement | null = null;
   timings: Timings | null = null;
 
-  constructor(private onProviderEvent: (type: string, event: Record<string, unknown>) => void) {}
+  speaking = false;
+
+  constructor(
+    private onProviderEvent: (type: string, event: Record<string, unknown>) => void,
+    private onConnection: (state: RTCPeerConnectionState) => void = () => {},
+  ) {}
 
   async start(body: { lesson_id: string; locale: string; resume: boolean }): Promise<View> {
     if (!window.isSecureContext) throw new VoiceError("insecure", FAILURE_TEXT.insecure);
@@ -104,6 +119,7 @@ export class VoiceCall {
     }
     const pc = new RTCPeerConnection();
     this.pc = pc;
+    pc.onconnectionstatechange = () => this.onConnection(pc.connectionState); // REL-07
     this.audio = document.createElement("audio");
     this.audio.autoplay = true;
     pc.ontrack = (e) => {
@@ -116,6 +132,8 @@ export class VoiceCall {
       try {
         const event = JSON.parse(String(m.data)) as Record<string, unknown>;
         const type = String(event.type ?? "");
+        if (type === "output_audio_buffer.started") this.speaking = true;
+        if (type === "output_audio_buffer.stopped" || type === "output_audio_buffer.cleared") this.speaking = false;
         this.timings?.observe(type, performance.now());
         this.onProviderEvent(type, event);
       } catch {
@@ -142,6 +160,22 @@ export class VoiceCall {
     for (const t of this.stream?.getAudioTracks() ?? []) t.enabled = false;
     this.send({ type: "response.cancel" });
     this.send({ type: "output_audio_buffer.clear" });
+  }
+
+  /** UX-03 push-to-talk (research §D): press clears the buffer and stops the tutor talking. */
+  pttPress(): void {
+    if (this.speaking) {
+      this.send({ type: "response.cancel" });
+      this.send({ type: "output_audio_buffer.clear" });
+    }
+    this.send({ type: "input_audio_buffer.clear" });
+    for (const t of this.stream?.getAudioTracks() ?? []) t.enabled = true;
+  }
+
+  /** Release commits what was said and asks for a reply. */
+  pttRelease(): void {
+    this.send({ type: "input_audio_buffer.commit" });
+    this.send({ type: "response.create" });
   }
 
   resume(): void {

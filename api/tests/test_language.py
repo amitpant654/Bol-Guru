@@ -185,3 +185,23 @@ async def test_lang_04_detected_language_never_switches(new_client: NewClient) -
     async with SessionLocal() as db:
         row = await db.get(LessonSession, sid)
         assert row is not None and row.state["locale"] == "en-IN"
+
+
+async def test_language_toggle_route(new_client: NewClient) -> None:
+    c, _ = await as_student(new_client)
+    v = await at_diag(c)
+    sid = v["session_id"]
+    r = (
+        await c.post(f"/api/lessons/{sid}/locale", json={"locale": "hi-IN"}, headers=csrf(c))
+    ).json()
+    assert r["switched"] is True and r["view"]["question_id"] == v["question_id"]
+    r = (
+        await c.post(f"/api/lessons/{sid}/locale", json={"locale": "mr-IN"}, headers=csrf(c))
+    ).json()
+    assert r["switched"] is False and r["locale"] == "hi-IN"
+    assert r["view"]["messages"][0]["text"].startswith("मैं अभी मराठी में नहीं पढ़ा सकता")
+    other, _ = await as_student(new_client)
+    resp = await other.post(
+        f"/api/lessons/{sid}/locale", json={"locale": "en-IN"}, headers=csrf(other)
+    )
+    assert resp.status_code == 404

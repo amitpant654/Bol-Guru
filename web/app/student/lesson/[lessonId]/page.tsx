@@ -8,10 +8,10 @@ import { MaterialViewer } from "@/components/material-viewer";
 import { useMe } from "@/components/use-me";
 import { api, errorMessage } from "@/lib/api";
 import { acceptView, applyEnvelope, emptyLesson, newAttemptKey, type Block, type Envelope, type LessonState, type View } from "@/lib/lesson";
-import { nextVoiceState, VOICE_LABEL, VoiceCall, VoiceError, type VoiceState } from "@/lib/voice";
+import { nextVoiceState, VOICE_LABEL, VOICE_STATUS_TEXT, VoiceCall, VoiceError, type VoiceState, type VoiceStatus } from "@/lib/voice";
 
 type Resumable = { resumable: boolean; phase: string | null; tutor_mode: string | null; test_index: number | null };
-type VoiceStatus = { configured: boolean; reason: string | null };
+type VoiceHealth = { configured: boolean; reason: string | null };
 type Action = "next" | "pause" | "resume" | "repeat" | "hint" | "stop" | "test";
 
 function statusText(v: View, voice: boolean): string {
@@ -34,10 +34,13 @@ function LessonPage() {
   const [blocks, setBlocks] = useState<Record<string, Block>>({});
   const [tutorSaid, setTutorSaid] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState<VoiceStatus | null>(null);
+  const [ptt, setPtt] = useState(false);
+  const recallUsed = useRef(false);
   const [locale, setLocale] = useState<string | null>(null);
   const [resume, setResume] = useState<Resumable | null>(null);
   const [lesson, setLesson] = useState<LessonState>(emptyLesson);
-  const [voice, setVoice] = useState<VoiceStatus | null>(null);
+  const [voice, setVoice] = useState<VoiceHealth | null>(null);
   const [answer, setAnswer] = useState("");
   const [doubtText, setDoubtText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -62,21 +65,33 @@ function LessonPage() {
   );
   const sessionId = v?.session_id;
 
-  // UX-01: the authored blocks of this session, for the viewer and the ENG-08 unknown-block check.
+  // UX-01: the authored blocks of this session (refetched when the language changes).
+  const sessionLocale = v?.locale;
   useEffect(() => {
     if (!sessionId) return;
     api<Block[]>(`/api/lessons/${sessionId}/material`).then(
       (list) => setBlocks(Object.fromEntries(list.map((b) => [b.block_id, b]))),
       () => setBlocks({}),
     );
-  }, [sessionId]);
+  }, [sessionId, sessionLocale]);
 
   // VOICE-07: UI events from the worker (Redis -> API SSE -> here), ENG-08 envelope.
   useEffect(() => {
     if (!voiceOn || !sessionId) return;
     const known = new Set(Object.keys(blocks));
     const es = new EventSource(`/api/lessons/${sessionId}/events`);
-    es.onmessage = (e) => setLesson((s) => applyEnvelope(s, JSON.parse(e.data) as Envelope, known.size ? known : undefined));
+    es.onmessage = (e) => {
+      const data = JSON.parse(e.data) as Envelope & { status?: VoiceStatus };
+      if (data.type === "voice_status" && data.status) {
+        setVoiceStatus(data.status); // ADR-0009: honest link state, never a lesson change
+        if (data.status === "silence_paused") {
+          call.current?.pause();
+          setVoiceState("paused");
+        }
+        return;
+      }
+      setLesson((s) => applyEnvelope(s, data, known.size ? known : undefined));
+    };
     return () => es.close();
   }, [voiceOn, sessionId, blocks]);
 
@@ -97,7 +112,7 @@ function LessonPage() {
     if (!me) return;
     api<{ preferred_locale: string }>("/api/student/me").then((h) => setLocale(h.preferred_locale));
     api<Resumable>(`/api/lessons/resumable/${encodeURIComponent(lessonId)}`).then(setResume, (e) => setError(errorMessage(e)));
-    api<{ voice: VoiceStatus }>("/api/health").then((h) => setVoice(h.voice), () => setVoice({ configured: false, reason: "server unreachable" }));
+    api<{ voice: VoiceHealth }>("/api/health").then((h) => setVoice(h.voice), () => setVoice({ configured: false, reason: "server unreachable" }));
   }, [me, lessonId]);
 
   useEffect(() => {
@@ -143,11 +158,17 @@ function LessonPage() {
   async function startVoice() {
     setVoiceError(null);
     setVoiceState("connecting");
-    const c = new VoiceCall((type, event) => {
-      setVoiceState((s) => nextVoiceState(s, type));
-      // UX-05: the provider's transcript of what the tutor said (research §C), as a caption.
-      if (type === "response.output_audio_transcript.done" && typeof event.transcript === "string") setTutorSaid(event.transcript);
-    });
+    const c = new VoiceCall(
+      (type, event) => {
+        setVoiceState((s) => nextVoiceState(s, type));
+        // UX-05: the provider's transcript of what the tutor said (research §C), as a caption.
+        if (type === "response.output_audio_transcript.done" && typeof event.transcript === "string") setTutorSaid(event.transcript);
+      },
+      (state) => {
+        // REL-07: a failed WebRTC link gets one automatic new call from the checkpoint.
+        if (state === "failed") void recoverCall();
+      },
+    );
     call.current = c;
     setBusy(true);
     try {
@@ -163,6 +184,29 @@ function LessonPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function recoverCall() {
+    if (recallUsed.current) {
+      await stopVoice();
+      setVoiceError("Voice connection failed. Try voice again, or keep going in text mode.");
+      return;
+    }
+    recallUsed.current = true;
+    setVoiceStatus("reconnecting");
+    await stopVoice();
+    await startVoice();
+  }
+
+  async function togglePtt(on: boolean) {
+    setPtt(on);
+    if (v) await api(`/api/lessons/${v.session_id}/control`, { method: "POST", body: { action: on ? "ptt_on" : "ptt_off" } }).catch(() => undefined);
+  }
+
+  async function changeLocale(target: string) {
+    if (!v) return;
+    const r = await run(() => api<{ view: View }>(`/api/lessons/${v.session_id}/locale`, { method: "POST", body: { locale: target } }));
+    if (r) show(r.view);
   }
 
   async function stopVoice() {
@@ -259,6 +303,41 @@ function LessonPage() {
           <p className="voice-state" aria-live="polite" data-voice-state={voiceState}>
             {VOICE_LABEL[voiceState]}
           </p>
+        )}
+        {voiceStatus && (
+          <p className="voice-status" role="alert" data-voice-status={voiceStatus}>
+            {VOICE_STATUS_TEXT[voiceStatus]}
+          </p>
+        )}
+        {voiceOn && (
+          <span className="ptt">
+            <label>
+              <input type="checkbox" checked={ptt} onChange={(e) => void togglePtt(e.target.checked)} /> Push-to-talk
+            </label>
+            {ptt && (
+              <button
+                type="button"
+                className="big"
+                onPointerDown={() => call.current?.pttPress()}
+                onPointerUp={() => call.current?.pttRelease()}
+                onPointerLeave={(e) => e.buttons && call.current?.pttRelease()}
+              >
+                Hold to talk
+              </button>
+            )}
+          </span>
+        )}
+        {v && (
+          <span className="row-actions" role="group" aria-label="Lesson language">
+            {[
+              ["en-IN", "English"],
+              ["hi-IN", "हिन्दी"],
+            ].map(([code, label]) => (
+              <button key={code} type="button" className={v.locale === code ? "" : "secondary"} aria-pressed={v.locale === code} disabled={busy || v.locale === code} onClick={() => void changeLocale(code)}>
+                {label}
+              </button>
+            ))}
+          </span>
         )}
       </section>
 

@@ -217,6 +217,27 @@ async def control(
     return await control_session(db, redis, sess, body.action)
 
 
+class LocaleBody(BaseModel):
+    locale: str = Field(max_length=16)
+
+
+@router.post("/{session_id}/locale")
+async def change_locale(
+    session_id: uuid.UUID, body: LocaleBody, principal: StudentP, db: Db, redis: Rds
+) -> service.LocaleResult:
+    """The on-screen language toggle: an explicit request (LANG-04), same as saying it."""
+    sess = await load_lesson_session(db, principal, session_id)
+    r = await service.switch_locale(db, redis, sess, body.locale)
+    if r.switched and sess.mode == "voice":
+        await redis.publish(
+            f"voice:{sess.id}:cmd",
+            json.dumps(
+                {"action": "locale", "view": r.view.model_dump(mode="json")}, ensure_ascii=False
+            ),
+        )
+    return r
+
+
 class DoubtBody(BaseModel):
     text: str = Field(min_length=1, max_length=300)
 
