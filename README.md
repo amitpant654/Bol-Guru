@@ -1,11 +1,16 @@
 # BoloGuru
 
+[![ci](https://github.com/amitpant654/Bol-Guru/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/amitpant654/Bol-Guru/actions/workflows/ci.yml)
+
 A voice-first, NCERT-aligned AI tutor for Indian students in Classes 4–10. It covers Maths, English and Science in English and Hindi, including Hinglish. The requirements are in [docs/SPEC.md](docs/SPEC.md).
 
-> **Status: Phase 6 (parent dashboard and voice assistant), keyless exit gate passed locally.**
+> **Status: Phase 7 (hardening and release readiness), keyless exit gate passed locally.**
 > - Text-mode lessons, deterministic grading, mastery, revision, doubts, language switching and recovery work without a key (Phases 1–5).
 > - Guardians get a progress dashboard built only from saved records, and a voice assistant that can change the schedule only after an explicit confirmation (Phase 6).
-> - Everything that needs the provider (voice, rubric grading, embeddings) has been built and tested against fakes, but **not run live yet**: there is no key. Phase status lives in [docs/PHASES.md](docs/PHASES.md).
+> - Production hardening, a threat model, a DPDP compliance checklist, supply-chain scans and a load test are in place (Phase 7).
+> - Everything that needs the provider (voice, rubric grading, embeddings) has been built and tested against fakes, but **not run live yet**: there is no key.
+> - **Synthetic data only:** no real child data until a compliance sign-off ([docs/compliance.md](docs/compliance.md)).
+> - Phase status: [docs/PHASES.md](docs/PHASES.md). Spec coverage: [docs/spec-coverage.md](docs/spec-coverage.md).
 
 ## Quickstart
 
@@ -48,20 +53,25 @@ You can also create your own guardian account at `/signup`. All child profiles m
 
 ```mermaid
 flowchart LR
-  B[Browser / PWA] -- "HTTP :3000 (same origin)" --> W[web<br/>Next.js]
+  B[Browser / PWA] -- "HTTP :3000 (same origin, nonce CSP)" --> W[web<br/>Next.js + proxy.ts headers]
   W -- "/api/* rewrite + server fetch" --> A[api<br/>FastAPI]
-  A --> DB[(db<br/>Postgres 18 + pgvector)]
+  A --> DB[(db<br/>Postgres 18 + pgvector<br/>db/Dockerfile)]
   A --> R[(redis)]
-  WK[worker<br/>asyncio, api image] -- "heartbeat, attach queue, UI events" --> R
+  WK[worker<br/>asyncio, api image<br/>sideband, revision, retention] -- "heartbeat, attach queue, UI events" --> R
   WK --> DB
   M[migrate<br/>one-shot: alembic + seed] --> DB
   A -- "POST /v1/realtime/calls (SDP relay)" --> OAI[(OpenAI Realtime)]
   B -. "WebRTC audio + oai-events data channel" .-> OAI
   WK -- "sideband WebSocket (tools, transcripts)" --> OAI
-  A -- "SSE /api/lessons/{id}/events" --> W
+  A -- "SSE lesson and parent events" --> W
 ```
 
-Voice flow (VOICE-01..08): the browser sends its SDP offer to `/api/voice/session`; the API relays it with the server key, keeps the `call_id` and queues it; the worker attaches the sideband, runs every tool call through the same engine as text mode, grades the provider's transcript of the child's words, and publishes UI events that reach the browser over SSE.
+Voice flow (VOICE-01..08), for a lesson (`student_lesson`) or the parent assistant (`parent_assistant`, parent tools only):
+1. The browser sends its SDP offer to `/api/voice/session`.
+2. The API relays it with the server key, keeps the `call_id` and queues it.
+3. The worker attaches the sideband and runs every tool call through the same backend services as text mode and the dashboard.
+4. It grades, or confirms with, the provider's transcript of the speaker's own words.
+5. It publishes UI events that reach the browser over SSE.
 
 Services start in this order:
 1. `db` and `redis` become healthy.
@@ -82,11 +92,39 @@ Every long-running service has a healthcheck. The `OPENAI_API_KEY` stays on the 
 | `make test-e2e-live` | The `@live` voice tests (SCN-MATH-01, SCN-TEST-01, SCN-ENG-01, SCN-SCI-01, SCN-PARENT-01/02) against the real provider. Needs the key and `make audio-fixtures`. |
 | `make audio-mix` | Phase 5 audio suite: the fixtures mixed with noise, echo and background speech at several SNRs (after `audio-fixtures`) |
 | `make audio-fixtures` | OBS-04: generates synthetic TTS clips plus a provenance manifest into `tests/e2e/fixtures/audio` (needs the key; writes only `silence.wav` without it) |
-| `make check` | Everything: the no-fakes scan, a gitleaks secret scan, `content-check`, ruff and mypy (API, including the worker), ESLint and `tsc --noEmit` (web), and all tests |
+| `make check` | Everything: the no-fakes scan, a gitleaks secret scan, `content-check`, ruff and mypy (API, including the worker), ESLint and `tsc --noEmit` (web), and all tests (unit, integration, eval, fault, keyless audio) |
+| `make audit` | Supply chain: pip-audit (from `uv.lock`), npm audit (web and e2e), Trivy over every deployed image (fails on fixable HIGH/CRITICAL), and gitleaks over the full git history. CI runs it on every push. |
+| `make load-test` | A small load test through the web proxy (50 synthetic families, 50 concurrent users, 60 s) with per-endpoint RPS and p50/p95/p99 |
 | `make content-check` | Content linter: JSON Schema, the prerequisite DAG and CUR-06 completeness for every objective in every supported locale |
 | `make down` | Stop everything and delete volumes |
 
 Every `make` target runs its tools inside containers.
+
+## Metrics summary
+
+Full numbers, with how they were measured: [docs/metrics/](docs/metrics/) (phase-7.md has the final run).
+
+| What | Result |
+|---|---|
+| Tests (keyless) | 573 API, 25 web, 25 E2E pass. 12 live API and 7 live E2E tests are **not run** (no key) |
+| Evals | parser 91/91; misconception tagger 78/78; Hinglish code-switch 47/48; English grader (deterministic tier) correct P/R 1.00/1.00, incorrect recall 0.68; Science retrieval hit 81%, false match 0% |
+| Load (50 concurrent users, through the proxy) | 258 req/s, 0 errors. Report p50 69 ms, p95 207 ms. Lesson turn p50 50 ms, p95 188 ms |
+| Clean clone → healthy | Build 34 s (`--no-cache`) plus start 20 s, no `.env` |
+| Supply chain | No known vulnerable Python or npm dependencies; no fixable HIGH/CRITICAL in any deployed image; no secrets in 69 commits |
+| Voice latency and cost | **Not measured: no key** |
+
+## Security and compliance
+
+- Threat model: [docs/security/threat-model.md](docs/security/threat-model.md)
+- Hardening decisions: [ADR-0011](docs/decisions/0011-production-hardening.md)
+- How to report an issue: [SECURITY.md](SECURITY.md)
+- DPDP checklist, with what is required before real child data: [docs/compliance.md](docs/compliance.md). It is not a legal claim.
+
+## Licence
+
+- **Code:** [MIT](LICENSE).
+- **Authored learning material in `content/`:** [CC BY 4.0](content/LICENSE).
+- No NCERT textbook text or images are included; NCERT titles and chapter metadata are factual references only.
 
 ## Environment variables
 
@@ -132,30 +170,34 @@ Every variable has a default in `compose.yaml`, so `.env` is optional. [.env.exa
 | `api/app/worker.py`, `api/app/voice/` | The worker process (heartbeat, sideband per call) and the Realtime client. The `worker` service runs the api image (ADR-0006). |
 | `api/app/tutor/`, `api/app/grading/` | Engine (pure state machine), lesson service, mastery rule, spaced revision, voice tools, number parser and graders |
 | `api/app/report.py`, `api/app/schedule.py`, `api/app/parent_tools.py` | Parent reports (one service for dashboard and voice), schedule previews and confirmation, parent voice tools (ADR-0010) |
-| `web/` | Next.js App Router (TypeScript strict) with a PWA manifest. The status page is at `/`. |
+| `api/app/ratelimit.py`, `api/app/retention.py`, `api/app/config.py` | Per-account rate limits, the SAFE-02 retention purge, DEP-04 production refusals (ADR-0011) |
+| `db/` | Postgres image: the pinned pgvector build plus security updates, runs as `postgres` |
+| `web/` | Next.js App Router (TypeScript strict), installable PWA (manifest plus a static-only service worker), `proxy.ts` security headers. The status page is at `/`. |
 | `content/` | Authored content (YAML), JSON Schemas, language packs. See [content/README.md](content/README.md). |
-| `evals/` | Eval sets: number parser, misconception tagger, English grader and Science retrieval (see `evals/README.md`). |
+| `evals/` | Eval sets: number parser, misconception tagger, English grader, Science retrieval and Hinglish code-switch (see `evals/README.md`). |
 | `config/pricing.yaml` | Provider prices with source URL and retrieval date (OBS-02) |
-| `docs/` | Spec, phase status, research (`research/`), decisions (`decisions/`), metrics (`metrics/`) |
+| `docs/` | Spec, phase status, spec coverage, compliance checklist, threat model (`security/`), research, decisions (ADRs) and metrics |
+| `scripts/` | Audio fixtures and mixing, `load_test.py`, `scan-images.sh` (Trivy), `check-no-fakes.sh` |
 | `tests/e2e/` | Playwright end-to-end tests |
 
-## Known limitations (Phase 6)
+## Known limitations (Phase 7)
 
-- Voice has **not been run live yet** (no key during the build). Research items H1–H4 and H10 are open; see `docs/PHASES.md`.
-- Without a key, reasoning answers ("Kaise nikala?") are stored **ungraded**, so no objective can be *mastered* keyless; progress says so plainly (ADR-0007).
-- Only o3 has an authored gap mapping (to o1); the 3 illustrations and the mapping are AI drafts awaiting teacher review.
-- The parent assistant is tested against the fake sideband only. Confirming by voice relies on input transcription over WebRTC (research H1); the tap on *Confirm change* always works.
-- The spoken-figure check flags a wrong number after it was spoken; it doesn't stop the audio. English number words above 99 are read only as digits.
-- Consistency counts a slot as attended when any lesson of that subject ran that local day (owner decision). Schedules are versioned from Phase 6 on; earlier edits weren't kept.
-- The dashboard lists every evidence record (large JSON for long histories), and there's no "cancel preview" button: previews expire after 15 minutes or are superseded.
-- Without a key, open-ended answers (English "tell me what you did yesterday", Science predictions) are saved but **not checked**, and English answers with an unlisted wrong form are asked again.
-- Voice recovery (sideband re-attach, provider 429 handling, low-confidence thresholds) is proven against fakes only; re-attach by `call_id` is undocumented by the provider (research H3).
-- Doubts are matched by full-text search keyless; Hinglish questions in Latin script are not matched until embeddings exist. Unmatched questions are stored with the child's words (synthetic profiles only; no purge job yet).
-- Transcripts in `attempts.answer_text` are not purged yet (SAFE-02 job is later). All data is synthetic.
-- All content is an **AI-drafted, unreviewed** set for one chapter (Class 6 *Ganita Prakash* Ch 7, three objectives). The Hindi text needs a native-speaker review.
-- The UI is in English. The Hindi UI strings exist in the language pack but aren't wired in yet.
-- Logout clears cookies but doesn't revoke a copied token before it expires (ADR-0005).
-- The PWA has a manifest and icons but no service worker yet, so there is no offline support.
+- **Voice has not been run live** (no key during the build). Everything voice-related is proven against a test-only fake of the provider. Research items H1–H4 and H10 are open; see `docs/PHASES.md`.
+  - H1: whether input transcription works over WebRTC, which voice grading and the spoken "yes" depend on. Tapping *Confirm change* always works.
+  - H3: re-attach by `call_id`, which the provider doesn't document.
+- Without a key, explanations ("Kaise nikala?") and open-ended answers are saved **unchecked**, so no objective can be *mastered* keyless. Progress says so plainly (ADR-0007).
+- **Content:** all content is an **AI-drafted, unreviewed** set: one chapter each of Maths (Class 6 *Ganita Prakash* Ch 7), English (*Poorvi* Unit 2) and Science (*Curiosity* Ch 8), three objectives each. Hindi text and the Hindi phrase lists need a native-speaker review.
+- **Keyless retrieval and transcripts:**
+  - Doubts are matched by full-text search when there is no key. Hinglish questions in Latin script aren't matched until embeddings exist.
+  - The child's words are purged after 30 days (SAFE-02). That may conflict with DPDP's 1-year log minimum (lawyer question, `docs/compliance.md`).
+- **The parent assistant's spoken-figure check** flags a wrong number after it was spoken; it doesn't stop the audio. English number words above 99 are read only as digits.
+- **Consistency** counts a slot as attended when any lesson of that subject ran that local day. Schedule history starts at Phase 6.
+- **Rate limits** are per account. There is no trustworthy client IP behind the Next.js proxy, so a known email can be locked out of sign-in for 15 minutes by someone guessing (an accepted risk, see the threat model).
+- **Deployment gaps:**
+  - The stack doesn't terminate TLS. Deploy behind TLS and publish only the web port.
+  - Encryption at rest, backups, monitoring and the incident runbook are deployment work (`docs/compliance.md`).
+- **The service worker** caches only static assets, by design, so there is no offline mode.
+- The UI is in English; the Hindi UI strings exist in the language pack but aren't wired in.
 - Changing `API_INTERNAL_URL` requires rebuilding the web image, because Next.js resolves rewrites at build time.
 
 ## Blockers and open questions

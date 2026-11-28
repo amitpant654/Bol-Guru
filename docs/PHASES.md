@@ -11,10 +11,10 @@ Claude Code updates this file at the end of every phase. A phase is "done" only 
 | 4 English and Science | **keyless exit gate passed locally (2026-11-28)**; rubric-tier, accent-audio and voice checks wait on the key | | Phase 4 report (in session) |
 | 5 Bilingual robustness and recovery | **keyless exit gate passed locally (2026-11-28)**; live audio/recovery checks wait on the key | | Phase 5 report (in session) |
 | 6 Parent dashboard and voice assistant | **keyless exit gate passed locally (2026-11-28)**; the `@live` SCN-PARENT-01/02 voice checks wait on the key | | Phase 6 report (in session) |
-| 7 Security, testing and deployment | not started | | |
+| 7 Security, testing and deployment | **keyless exit gate passed locally (2026-11-28)**; final proof from a clean clone without a key; the voice half waits on the key | | Phase 7 report (in session); `docs/spec-coverage.md`, `docs/metrics/phase-7.md` |
 
 ## Current phase
-Phase 6: parent dashboard and voice assistant (ADR-0010). Everything that runs without a key passes locally. Phases 2–6 each have `@live` checks waiting on the key (blocker 4). Phase 1 is signed off and tagged `phase-1`.
+Phase 7: production hardening, the full test suite and release readiness (ADR-0011). Everything that runs without a key passes locally, including the final proof from a clean clone (`docs/metrics/phase-7.md`). Phases 2–7 each have `@live` voice checks waiting on the key (blocker 4). Phase 1 is signed off and tagged `phase-1`. The repo stays **private** (owner decision 2026-11-28); everything is prepared for public release.
 
 ## What works (with demo steps)
 From a clean clone, run `docker compose up --build` and open http://localhost:3000. The demo credentials are in the README; the password is `bologuru-demo`. Demo child Asha (Class 6) has all three subjects.
@@ -52,7 +52,18 @@ From a clean clone, run `docker compose up --build` and open http://localhost:30
    - A separate `parent_assistant` purpose for guardians, with only the four §6.2 tools.
    - Spoken numbers are checked against the tool output, and mismatches are flagged on the dashboard and audit-logged (RPT-03).
    - "Move Wednesday Science to 7 PM" gives a preview card (15-minute expiry). The change is saved only after a tap on *Confirm change* or the guardian's own "yes" in the provider transcript. Other-family requests, model-authored queries and unconfirmed changes are denied and audit-logged (SCN-SEC-01).
-10. Everything from Phases 1–5 still works and is still tested.
+10. **Hardening (Phase 7, ADR-0011, `docs/security/threat-model.md`):**
+    - Production refuses unsafe config (DEP-04): the default secret, drafts and the demo seed.
+    - The child's words are purged after 30 days (SAFE-02).
+    - Logout revokes the token.
+    - Rate limits are per account, and request bodies are capped at 64 KB.
+    - Logs are PII-free.
+    - Pages carry a nonce CSP and security headers; API responses are no-store.
+    - The service worker caches static assets only.
+    - Every family-owned route is tested against another family (AUTH-04).
+    - Images are digest-pinned and scanned; dependencies are audited (`make audit`).
+    - Load test: `make load-test`.
+11. Everything from Phases 1–6 still works and is still tested.
 
 ## What doesn't work yet
 - **No live provider run yet** (no key):
@@ -65,7 +76,7 @@ From a clean clone, run `docker compose up --build` and open http://localhost:30
 - Keyless, no objective can be *mastered* (explanations aren't graded; ADR-0007). English open answers and Science predictions are saved unchecked.
 - English tier 1 abstains on wrong forms that aren't authored error forms (21% of eval rows); keyless, those answers are asked again.
 - Doubt retrieval misses Hinglish questions in Latin script without embeddings, and misses questions no block covers (logged as gaps).
-- The gap log keeps the child's question text; there is no purge job yet (SAFE-02). Data is synthetic.
+- The child's words (answers, grader quotes, gap-log questions) are purged after 30 days (SAFE-02). That may conflict with DPDP's 1-year log minimum (lawyer question, blocker 6).
 - Content is entirely AI-drafted and unreviewed.
 - Phase 6 limits (ADR-0010):
   - the spoken-figure check flags after the fact and does not stop audio;
@@ -73,7 +84,13 @@ From a clean clone, run `docker compose up --build` and open http://localhost:30
   - schedules have history only from migration 0007 on;
   - the dashboard lists every evidence record;
   - there is no "cancel preview" button.
-- Not in this phase: offline mode, token revocation, transcript purge job (Phase 7).
+- Phase 7 limits (ADR-0011):
+  - rate limits are per account, because no trustworthy client IP exists behind the Next proxy (login lockout per email is an accepted risk);
+  - the stack doesn't terminate TLS;
+  - encryption at rest, backups, monitoring and the incident runbook are deployment work (`docs/compliance.md`);
+  - the e2e image isn't image-scanned (test-only);
+  - there is no offline mode (the service worker caches static assets only);
+  - the Hindi UI strings aren't wired in.
 
 ## Blockers (numbered: what's needed and from whom)
 1. **Phase 2–5 sign-off (owner), after blocker 4.** Phase 1 was signed off on 2026-11-28: `phase-1` tags `abef1b6`. `main` and the tags are pushed, and CI runs on GitHub.
@@ -96,6 +113,18 @@ From a clean clone, run `docker compose up --build` and open http://localhost:30
 
    See `docs/research/dpdp.md`. The consent text in `api/app/consent.py` is a placeholder for a synthetic-data build, not a legal consent.
 7. **Unrelated parent CLAUDE.md (owner, optional).** `~/Desktop/projects/CLAUDE.md` (Nagarniti) loads automatically here.
+8. **Push and public release (owner).**
+   - Phase 6 is pushed. The Phase 7 commits are local only until you approve a push.
+   - The repo stays private by your decision. To publish:
+     - flip the visibility in GitHub settings;
+     - enable private vulnerability reporting (for `SECURITY.md`);
+     - the CI badge then renders.
+9. **Real-child-data readiness (owner, lawyer, ops).** Everything marked ❌ in `docs/compliance.md`:
+   - Rule 10 parent verification;
+   - the notice and per-purpose consent;
+   - data-processing contracts;
+   - retention policy;
+   - TLS, backups and the incident runbook.
 
 ## Skipped tests (and why)
 All of these are **not run**, because `OPENAI_API_KEY` is not set:
