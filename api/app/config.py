@@ -3,6 +3,8 @@ from typing import Literal
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEFAULT_DEMO_PASSWORD = "bologuru-demo"  # noqa: S105  # public demo password, README (AUTH-07)
+
 
 class Settings(BaseSettings):
     """Environment-driven settings. Defaults mirror compose.yaml; see README env table."""
@@ -30,7 +32,7 @@ class Settings(BaseSettings):
     content_serve_mode: Literal["allow_drafts", "approved_only"] = "allow_drafts"
     content_dir: str = "/content"
     seed_demo_data: bool = True
-    demo_password: SecretStr = SecretStr("bologuru-demo")
+    demo_password: SecretStr = SecretStr(DEFAULT_DEMO_PASSWORD)
     session_hours: int = 12
     student_session_hours: int = 2
     transcript_retention_days: int = 30  # SAFE-02 (app/retention.py)

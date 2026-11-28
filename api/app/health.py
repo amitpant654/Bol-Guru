@@ -9,7 +9,7 @@ from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.config import settings
+from app.config import DEFAULT_DEMO_PASSWORD, Settings, settings
 from app.deps import get_engine, get_redis
 
 # Written by the worker (worker/worker/main.py); keep the key name in sync.
@@ -36,6 +36,16 @@ class VoiceStatus(BaseModel):
     reason: str | None = None
 
 
+class DemoAccount(BaseModel):
+    role: Literal["guardian", "reviewer", "admin"]
+    email: str
+
+
+class DemoAccounts(BaseModel):
+    accounts: list[DemoAccount]
+    password: str | None  # only the documented default; an override is never echoed
+
+
 class Health(BaseModel):
     status: Literal["ok", "degraded"]
     phase: int
@@ -43,6 +53,25 @@ class Health(BaseModel):
     redis: ComponentStatus
     worker: WorkerStatus
     voice: VoiceStatus
+    demo: DemoAccounts | None = None  # AUTH-07: only when demo accounts are seeded
+
+
+DEMO_DOMAIN = "demo.bologuru.test"  # the seeded demo accounts (app/seed.py); .test is never real
+
+
+def demo_accounts(cfg: Settings) -> DemoAccounts | None:
+    """The seeded synthetic demo logins, shown on the sign-in page in development only.
+    Never in production (where the demo seed is refused, DEP-04)."""
+    if cfg.is_production or not cfg.seed_demo_data:
+        return None
+    default = cfg.demo_password.get_secret_value() == DEFAULT_DEMO_PASSWORD
+    return DemoAccounts(
+        accounts=[
+            DemoAccount(role=role, email=f"{role}@{DEMO_DOMAIN}")
+            for role in ("guardian", "reviewer", "admin")
+        ],
+        password=DEFAULT_DEMO_PASSWORD if default else None,
+    )
 
 
 def voice_status(api_key: str, realtime_model: str) -> VoiceStatus:
@@ -110,6 +139,7 @@ async def health(
         voice=voice_status(
             settings.openai_api_key.get_secret_value(), settings.openai_realtime_model
         ),
+        demo=demo_accounts(settings),
     )
     # 503 only when a hard dependency is down; a missing worker or key is reported, not fatal.
     code = 200 if db.ok and rds.ok else 503

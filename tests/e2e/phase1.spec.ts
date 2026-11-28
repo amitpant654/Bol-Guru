@@ -89,3 +89,15 @@ test("demo guardian signs in straight to the children list", async ({ page }) =>
   await expect(page.getByRole("link", { name: "Asha (synthetic)" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Kabir (synthetic)" })).toBeVisible();
 });
+
+test("the sign-in page lists the synthetic demo logins and one click fills them in", async ({ page }) => {
+  await page.goto("/login");
+  const demo = page.getByRole("region", { name: "Demo accounts" });
+  await expect(demo).toContainText("guardian@demo.bologuru.test");
+  await expect(demo).toContainText("reviewer@demo.bologuru.test");
+  await expect(demo).toContainText("admin@demo.bologuru.test");
+  await expect(demo).toContainText(DEMO_PASSWORD);
+  await demo.getByRole("button", { name: "Use guardian" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/parent$/);
+});

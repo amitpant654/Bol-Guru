@@ -33,7 +33,7 @@ These are seeded when `SEED_DEMO_DATA=true` (the default). The seed refuses to c
 | Reviewer | `reviewer@demo.bologuru.test` | Review content at `/review` |
 | Admin | `admin@demo.bologuru.test` | Read the audit log at `/admin`, and review content |
 
-You can also create your own guardian account at `/signup`. All child profiles must be synthetic (SAFE-01).
+In development the sign-in page (`/login`) lists these accounts with a one-click *Use* button. It never shows them in production, and it never shows a password you overrode with `DEMO_PASSWORD`. You can also create your own guardian account at `/signup`. All child profiles must be synthetic (SAFE-01).
 
 **Demo path:**
 1. Sign in as the guardian and open *Asha (synthetic)*. Choose *Start session* to enter kid mode.

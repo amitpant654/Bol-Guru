@@ -60,3 +60,25 @@ async def test_migration_enabled_pgvector() -> None:
     async with get_engine().connect() as conn:
         found = await conn.scalar(text("SELECT 1 FROM pg_extension WHERE extname = 'vector'"))
     assert found == 1
+
+
+def test_demo_logins_are_offered_only_where_they_are_seeded() -> None:
+    """AUTH-07: the sign-in page lists the synthetic demo logins in development; never in
+    production, never without the demo seed, and an overridden DEMO_PASSWORD is never echoed."""
+    from pydantic import SecretStr
+
+    from app.config import settings
+    from app.health import demo_accounts
+
+    dev = settings.model_copy(update={"app_env": "development", "seed_demo_data": True})
+    demo = demo_accounts(dev)
+    assert demo is not None and demo.password == "bologuru-demo"
+    assert [a.email for a in demo.accounts] == [
+        "guardian@demo.bologuru.test",
+        "reviewer@demo.bologuru.test",
+        "admin@demo.bologuru.test",
+    ]
+    custom = demo_accounts(dev.model_copy(update={"demo_password": SecretStr("my-own-secret-1")}))
+    assert custom is not None and custom.password is None
+    assert demo_accounts(dev.model_copy(update={"seed_demo_data": False})) is None
+    assert demo_accounts(dev.model_copy(update={"app_env": "production"})) is None

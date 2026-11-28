@@ -28,6 +28,7 @@ from app.config import Settings, refuse_unsafe, settings
 from app.consent import CONSENT_VERSION
 from app.content.lint import lint_tree
 from app.content.loader import CONTAINER_OF, ContentTree, load_tree
+from app.health import DEMO_DOMAIN  # .test is reserved (RFC 2606): never a real mailbox
 from app.logs import configure_logging
 from app.models import (
     Assessment,
@@ -54,7 +55,6 @@ from app.security import hash_password
 log = logging.getLogger("app.seed")
 
 DEMO_NS = uuid.UUID("6f0b2f4e-0d8f-4e55-9b7c-1c5d3e0a9b10")
-DEMO_DOMAIN = "demo.bologuru.test"  # .test is reserved (RFC 2606): never a real mailbox
 
 
 class SeedError(Exception):
