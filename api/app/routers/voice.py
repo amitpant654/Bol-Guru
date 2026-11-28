@@ -32,9 +32,11 @@ Db = Annotated[AsyncSession, Depends(get_db)]
 Rds = Annotated[Redis, Depends(get_redis)]
 
 ATTACH_QUEUE = "voice:attach"  # read by app/worker.py
-SESSIONS_PER_HOUR = 10
+SESSIONS_PER_HOUR = 10  # ponytail: fixed per-student limit; make it configurable if it bites
 VOICE_BUSY = "Voice is busy right now. Please try again in a minute, or use text mode."
-VOICE_ACCOUNT_LIMIT = "Voice is unavailable right now (provider account limit). Please use text mode."  # ponytail: fixed per-student limit; make it configurable if it bites
+VOICE_ACCOUNT_LIMIT = (
+    "Voice is unavailable right now (provider account limit). Please use text mode."
+)
 
 
 class VoiceSessionBody(BaseModel):

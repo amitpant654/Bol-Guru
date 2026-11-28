@@ -1,0 +1,6 @@
+{"send": {"type": "input_audio_buffer.speech_started", "event_id": "ev_3", "audio_start_ms": 1000, "item_id": "item_u1"}}
+{"send": {"type": "conversation.item.input_audio_transcription.completed", "event_id": "ev_5", "item_id": "item_u1", "content_index": 0, "transcript": "two sixths", "usage": {"type": "duration", "seconds": 1}}}
+{"send": {"type": "response.function_call_arguments.done", "event_id": "ev_6", "response_id": "resp_2", "item_id": "fc_2", "output_index": 0, "call_id": "call_2", "name": "evaluate_answer", "arguments": "{\"question_id\": \"{Q}\", \"attempt_key\": \"k\", \"answer_text\": \"2/6\"}"}}
+{"send": {"type": "response.function_call_arguments.done", "event_id": "ev_9", "response_id": "resp_3", "item_id": "fc_3", "output_index": 0, "call_id": "call_3", "name": "get_next_question", "arguments": "{\"purpose\": \"diagnostic\"}"}}
+{"expect": "response.create", "count": 1}
+{"sleep_ms": 200}

@@ -2,7 +2,10 @@
 
 It replays a recorded event sequence (tests/fixtures/realtime/*.jsonl) built from the documented
 GA event shapes (docs/research/openai-realtime.md §C, §I), and records what the client sends.
-Script steps: {"send": event} | {"expect": type, "count": n} | {"sleep_ms": n}.
+Script steps: {"send": event} | {"expect": type, "count": n} | {"sleep_ms": n} |
+{"drop": true} (fault injection: abort the TCP connection with no close frame).
+Pass several scripts to accept that many connections (re-attach after a drop); further
+connection attempts are refused at the handshake (HTTP 404).
 """
 
 import asyncio
@@ -22,8 +25,10 @@ def load(name: str) -> list[dict[str, Any]]:
 
 
 class FakeRealtime:
-    def __init__(self, script: list[dict[str, Any]]) -> None:
-        self.script = script
+    def __init__(self, script: list[dict[str, Any]] | list[list[dict[str, Any]]]) -> None:
+        scripts = script if script and isinstance(script[0], list) else [script]
+        self.scripts: list[list[dict[str, Any]]] = scripts  # type: ignore[assignment]
+        self.connections = 0
         self.received: list[dict[str, Any]] = []
         self.request_path = ""
         self.auth = ""
@@ -36,7 +41,7 @@ class FakeRealtime:
         return int(next(iter(self.server.sockets)).getsockname()[1])
 
     async def __aenter__(self) -> FakeRealtime:
-        self.server = await serve(self.handler, "127.0.0.1", 0)
+        self.server = await serve(self.handler, "127.0.0.1", 0, process_request=self.gate)
         return self
 
     async def __aexit__(self, *_: object) -> None:
@@ -54,8 +59,15 @@ class FakeRealtime:
             if m["item"]["type"] == "function_call_output"
         ]
 
+    def gate(self, connection: ServerConnection, request: Any) -> Any:
+        if self.connections >= len(self.scripts):
+            return connection.respond(404, "no such call\n")  # re-attach refused
+        return None
+
     async def handler(self, ws: ServerConnection) -> None:
         assert ws.request is not None
+        script = self.scripts[self.connections]
+        self.connections += 1
         self.request_path = ws.request.path
         self.auth = ws.request.headers.get("Authorization", "")
 
@@ -66,7 +78,10 @@ class FakeRealtime:
 
         reading = asyncio.create_task(reader())
         try:
-            for step in self.script:
+            for step in script:
+                if step.get("drop"):
+                    ws.transport.abort()  # abnormal close (1006) as seen by the client
+                    return
                 if "send" in step:
                     await ws.send(json.dumps(step["send"]))
                 elif "expect" in step:

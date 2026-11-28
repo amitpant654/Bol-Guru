@@ -10,6 +10,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import random
 import time
 import uuid
 from collections.abc import Callable
@@ -63,6 +64,8 @@ class CallRunner:
         self.usage: dict[str, Any] = {}
         self.tool_rtt_ms: list[float] = []
         self.ws: Any = None
+        self.opened = False
+        self.reconnects = 0
         self.send_lock = asyncio.Lock()
         self.tool_lock = asyncio.Lock()  # tools for one session run one at a time
         self.tasks: set[asyncio.Task[None]] = set()
@@ -73,6 +76,7 @@ class CallRunner:
         if not await self.redis.set(self.lease_key, self.token, nx=True, px=LEASE_MS):
             return "lease_held"  # another worker owns this call (VOICE-05)
         outcome = "closed"
+        background: list[asyncio.Task[None]] = []
         try:
             async with self.sessions() as db:
                 sess = await db.get(LessonSession, self.session_id)
@@ -85,26 +89,17 @@ class CallRunner:
                 "OpenAI-Safety-Identifier": await self._safety_id(),
             }
             url = realtime.sideband_url(self.cfg, self.call_id)
-            async with connect(url, additional_headers=headers, open_timeout=10) as ws:
-                self.ws = ws
-                jobs = [
-                    asyncio.create_task(self._reader()),
-                    asyncio.create_task(self._commands()),
-                    asyncio.create_task(self._renew_lease()),
-                    asyncio.create_task(self._session_cap(started.timestamp())),
-                ]
-                await self._open()
-                done, pending = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
-                for job in pending:
-                    job.cancel()
-                for job in done:
-                    if (exc := job.exception()) is not None:
-                        outcome = f"error:{type(exc).__name__}"
-                if self.tasks:
-                    await asyncio.wait(self.tasks, timeout=TRANSCRIPT_WAIT_S + 5)
-        except (OSError, websockets.WebSocketException) as exc:
-            outcome = f"connect_failed:{type(exc).__name__}"
+            background = [
+                asyncio.create_task(self._commands()),
+                asyncio.create_task(self._renew_lease()),
+                asyncio.create_task(self._session_cap(started.timestamp())),
+            ]
+            outcome = await self._connect_loop(connect, url, headers, background)
+            if self.tasks:
+                await asyncio.wait(self.tasks, timeout=TRANSCRIPT_WAIT_S + 5)
         finally:
+            for job in background:
+                job.cancel()
             await self._save_metrics()
             if await self.redis.get(self.lease_key) == self.token.encode():
                 await self.redis.delete(self.lease_key)
@@ -112,6 +107,69 @@ class CallRunner:
             "sideband finished", extra={"session_id": str(self.session_id), "outcome": outcome}
         )
         return outcome
+
+    async def _connect_loop(
+        self, connect: Any, url: str, headers: dict[str, str], background: list[asyncio.Task[None]]
+    ) -> str:
+        """REL-06: a normal close means the call is over; an abnormal drop is re-attached by
+        call_id with backoff for up to VOICE_SIDEBAND_RECOVERY_SECONDS, then ended gracefully
+        with a checkpoint (re-attach is undocumented: research H3)."""
+        lost_since: float | None = None
+        attempt = 0
+        while True:
+            try:
+                async with connect(url, additional_headers=headers, open_timeout=10) as ws:
+                    self.ws = ws
+                    if lost_since is not None:
+                        self.reconnects += 1
+                        lost_since, attempt = None, 0
+                        await self._status("restored")
+                    elif not self.opened:
+                        self.opened = True
+                        await self._open()
+                    reader = asyncio.create_task(self._reader())
+                    done, _ = await asyncio.wait(
+                        [reader, *background], return_when=asyncio.FIRST_COMPLETED
+                    )
+                    if reader not in done:  # session cap, stop or lost lease ended the call
+                        reader.cancel()
+                        job = next(iter(done))
+                        exc = job.exception()
+                        return f"error:{type(exc).__name__}" if exc else "ended"
+                    exc = reader.exception()
+                    if exc is None:
+                        return "closed"  # the provider closed normally: the call is over
+                    if not isinstance(exc, websockets.ConnectionClosedError):
+                        return f"error:{type(exc).__name__}"
+            except (OSError, websockets.WebSocketException) as exc:
+                if not self.opened:
+                    return f"connect_failed:{type(exc).__name__}"
+            self.ws = None
+            now = self.clock()
+            if lost_since is None:
+                lost_since = now
+                await self._status("reconnecting")
+            if now - lost_since >= self.cfg.voice_sideband_recovery_seconds:
+                await self._give_up()
+                return "lost"
+            await asyncio.sleep(min(4.0, 0.5 * 2**attempt) + random.uniform(0, 0.25))  # noqa: S311
+            attempt += 1
+
+    async def _give_up(self) -> None:
+        """REL-06: could not re-attach in time: checkpoint, hang up, and say so honestly."""
+        await self._dispatch("end_lesson", json.dumps({"reason": "error"}), None)
+        with contextlib.suppress(httpx.HTTPError):
+            await realtime.hangup(self.cfg, self.call_id, self.http_transport)
+        await self._status("lost")
+
+    async def _status(self, status: str) -> None:
+        """Honest voice state for the browser (ADR-0009); never changes the lesson."""
+        await self.redis.publish(
+            f"lesson:{self.session_id}:events",
+            json.dumps(
+                {"type": "voice_status", "session_id": str(self.session_id), "status": status}
+            ),
+        )
 
     async def _safety_id(self) -> str:
         async with self.sessions() as db:
@@ -143,7 +201,13 @@ class CallRunner:
 
     async def _send(self, event: dict[str, Any]) -> None:
         async with self.send_lock:
-            await self.ws.send(json.dumps(event, ensure_ascii=False))
+            if self.ws is None:
+                log.warning("send while disconnected", extra={"session_id": str(self.session_id)})
+                return
+            try:
+                await self.ws.send(json.dumps(event, ensure_ascii=False))
+            except websockets.ConnectionClosed:
+                log.warning("send on a closed sideband", extra={"session_id": str(self.session_id)})
 
     # ---------------------------------------------------------------- provider events
 
@@ -370,6 +434,7 @@ class CallRunner:
                 self.usage,
             )
         patch = {
+            "reconnects": self.reconnects,
             "usage": self.usage,
             "cost_usd": price,
             "tool_rtt_ms": self.tool_rtt_ms,
