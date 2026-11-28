@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
     Attempt,
+    BlockView,
     ContentItem,
     Lesson,
     LessonSession,
@@ -200,6 +201,17 @@ async def update_completion(db: AsyncSession, student_id: uuid.UUID, lesson_id: 
         )
     ):
         shown.update(b for b in state.get("shown_blocks", []) if b in blocks)
+    if shown:  # ADR-0010: when each block was first shown, for windowed completion
+        await db.execute(
+            insert(BlockView)
+            .values(
+                [
+                    {"student_id": student_id, "block_id": b, "objective_id": objective_id}
+                    for b in shown
+                ]
+            )
+            .on_conflict_do_nothing()
+        )
     await db.execute(
         insert(ObjectiveCompletion)
         .values(
