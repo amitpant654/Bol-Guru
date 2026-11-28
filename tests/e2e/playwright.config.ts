@@ -19,7 +19,7 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      grepInvert: /@live|@fault/,
+      grepInvert: /@live|@fault|@secure/,
       use: {
         ...devices["Desktop Chrome"],
         // CLAUDE.md §4: Chromium with a fake media device.
@@ -38,6 +38,19 @@ export default defineConfig({
         baseURL: SECURE_URL,
         permissions: [],
         launchOptions: { args: ["--use-fake-device-for-media-stream", ...MAP_LOCALHOST] },
+      },
+    },
+    {
+      // @secure (Phase 7): a secure context (http://localhost mapped to the web container), for
+      // the service worker and the CSP checks on the voice path.
+      name: "secure",
+      grep: /@secure/,
+      use: {
+        ...devices["Desktop Chrome"],
+        baseURL: SECURE_URL,
+        launchOptions: {
+          args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", ...MAP_LOCALHOST],
+        },
       },
     },
     {

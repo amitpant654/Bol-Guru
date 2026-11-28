@@ -529,16 +529,14 @@ button.danger {
 }
 .meter {
   display: block;
+  width: 100%;
   height: 8px;
-  border-radius: 4px;
-  background: var(--meter-track);
-  overflow: hidden;
+}
+.meter-track {
+  fill: var(--meter-track);
 }
 .meter-fill {
-  display: block;
-  height: 100%;
-  border-radius: 4px;
-  background: var(--meter-fill);
+  fill: var(--meter-fill);
 }
 .meter-figure {
   font-variant-numeric: tabular-nums;

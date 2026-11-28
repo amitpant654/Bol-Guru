@@ -105,6 +105,11 @@ async def request_log(
     start = time.perf_counter()
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
+    # API responses carry child data: never cached, sniffed or framed (ADR-0011).
+    response.headers.setdefault("Cache-Control", "no-store")
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "same-origin")
     log.info(
         "request",
         extra={

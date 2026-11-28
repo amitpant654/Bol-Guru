@@ -12,14 +12,17 @@ function Meter({ f }: { f: Figure }) {
       {f.value === null ? (
         <span className="meter-empty">{NO_DATA}</span>
       ) : (
-        <span
+        <svg
           className="meter"
           role="img"
           aria-label={`${f.label}: ${text}, ${windowText(f.window)}`}
-          title={`${text}, ${windowText(f.window)}`}
+          preserveAspectRatio="none"
         >
-          <span className="meter-fill" style={{ width: `${Math.max(0, Math.min(100, f.value * 100))}%` }} />
-        </span>
+          <title>{`${text}, ${windowText(f.window)}`}</title>
+          {/* SVG attributes, not an inline style: the CSP keeps style-src strict */}
+          <rect className="meter-track" width="100%" height="100%" rx="4" />
+          <rect className="meter-fill" width={`${Math.max(0, Math.min(100, f.value * 100))}%`} height="100%" rx="4" />
+        </svg>
       )}
       <span className="meter-figure">{f.value === null ? "" : text}</span>
     </li>
