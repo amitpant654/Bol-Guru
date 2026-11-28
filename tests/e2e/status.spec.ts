@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("status page renders real health from the API", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "BoloGuru" })).toBeVisible();
-  await expect(page.getByText(/Phase 5/)).toBeVisible();
+  await expect(page.getByText(/Phase 7/)).toBeVisible();
   const status = page.getByRole("list", { name: "Service status" });
   await expect(status.getByText("Database")).toBeVisible();
   await expect(status.locator("li", { hasText: "Database" })).toContainText("OK");

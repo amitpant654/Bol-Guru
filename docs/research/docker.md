@@ -199,3 +199,9 @@ Rule kept: latest stable, not yanked, first uploaded before 2026-11-13.
 | websockets | 17.4 | 2026-10-30 | — | api and worker sideband client; the test-only fake Realtime server |
 | httpx | 0.28.1 (moved from dev to runtime) | 2024-12-06 | 0.29.0 (2026-11-26, too new) | `/v1/realtime/calls` relay, rubric grader, hangup |
 | hypothesis | 6.170.15 | 2026-11-06 | 6.170.21 (2026-11-27, too new) | engine property tests (dev only) |
+
+## Phase 7 update (2026-11-28): digests and scanners
+
+- Every image above is now pinned by `tag@sha256` digest. The digests were resolved with `docker buildx imagetools inspect` on 2026-11-28 and are listed in `docs/research/security.md` §F.
+- The scanner and audit versions (Trivy 0.76.2, pip-audit 2.10.1, @axe-core/playwright 4.14.0, axe-core 4.14.0) are recorded in the same file, §D.
+- Postgres now builds from `db/Dockerfile`, a thin layer on the pinned pgvector image with Debian security updates. It runs as `postgres` without gosu (ADR-0011).

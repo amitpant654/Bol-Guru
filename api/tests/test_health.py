@@ -25,7 +25,7 @@ async def test_health_ok_against_real_services(client: AsyncClient) -> None:
     body = r.json()
     assert body["db"] == {"ok": True, "error": None}
     assert body["redis"] == {"ok": True, "error": None}
-    assert body["phase"] == 5
+    assert body["phase"] == 7
     assert "configured" in body["voice"]
     assert r.headers["X-Request-ID"]
 

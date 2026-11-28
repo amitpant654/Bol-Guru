@@ -38,7 +38,7 @@ x-openai-env: &openai-env
 
 services:
   db:
-    image: pgvector/pgvector:0.8.7-pg18-trixie
+    build: ./db  # pinned pgvector image plus security fixes, runs as postgres (db/Dockerfile)
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-bologuru}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bologuru}
@@ -54,7 +54,7 @@ services:
       start_period: 10s
 
   redis:
-    image: redis:8.10.3-alpine3.23
+    image: redis:8.10.3-alpine3.23@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
