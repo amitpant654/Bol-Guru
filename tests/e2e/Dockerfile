@@ -1,5 +1,5 @@
 # Tag verified 2026-11-27 (docs/research/docker.md); must match @playwright/test in package.json.
-FROM mcr.microsoft.com/playwright:v1.65.0-noble@sha256:9beb546099e11f52d62e505537914870e01a67e0e6b00ae41da4775324e73dbe
+FROM mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
 WORKDIR /e2e
 COPY package.json package-lock.json ./
 RUN npm ci
