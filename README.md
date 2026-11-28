@@ -2,12 +2,10 @@
 
 A voice-first, NCERT-aligned AI tutor for Indian students in Classes 4–10. It covers Maths, English and Science in English and Hindi, including Hinglish. The requirements are in [docs/SPEC.md](docs/SPEC.md).
 
-> **Status: Phase 1 (auth, curriculum and bilingual material).**
-> - Guardians can sign up, give consent, and manage synthetic child profiles and weekly schedules.
-> - Reviewers approve or reject authored Maths content in English and Hindi.
-> - Children get a read-only material preview in kid mode.
->
-> There is **no voice, tutoring engine or grading yet**. Phase status lives in [docs/PHASES.md](docs/PHASES.md).
+> **Status: Phase 6 (parent dashboard and voice assistant), keyless exit gate passed locally.**
+> - Text-mode lessons, deterministic grading, mastery, revision, doubts, language switching and recovery work without a key (Phases 1–5).
+> - Guardians get a progress dashboard built only from saved records, and a voice assistant that can change the schedule only after an explicit confirmation (Phase 6).
+> - Everything that needs the provider (voice, rubric grading, embeddings) has been built and tested against fakes, but **not run live yet**: there is no key. Phase status lives in [docs/PHASES.md](docs/PHASES.md).
 
 ## Quickstart
 
@@ -42,7 +40,9 @@ You can also create your own guardian account at `/signup`. All child profiles m
    - **Language (SCN-LANG-01/02):** type "Hindi mein samjhao" (or use the *English / हिन्दी* buttons): the same question comes back in Hindi and the lesson continues. "Marathi mein padhao" gets an honest "not yet" and an offer of Hindi or English.
 3. **Chapter test (SCN-TEST-01):** back on *My lessons*, choose *Chapter test*. Answer one question at a time; try `nau gyarah` (you are asked to confirm 9/11), type `bas karo` mid-test, reload, and choose *Continue where I stopped*.
 4. **Voice:** without a key the lesson page shows "Voice unavailable: OPENAI_API_KEY is not set on the server". With a key in `.env`, choose *Talk instead (voice)* on a secure origin (`http://localhost:3000` counts) and allow the microphone.
-5. Choose *Return to parent*, then sign in as the reviewer. Open an item and compare `en-IN` with `hi-IN`, then approve or reject.
+5. **Parent dashboard (Phase 6, RPT-01/02):** choose *Return to parent*, sign in as the guardian, and choose *Progress report* next to a child. Pick a subject and a window (*This month*, *Last 30 days* or custom dates). Each figure shows "n of d (p%)" with its window; *Table view with evidence* lists the records behind it. Figures with nothing to divide by say "No data yet". After the lesson in step 2 the scores count the answers that were checked, and *Misconceptions* shows the one `two sixths` was tagged with.
+   - **Voice assistant (SCN-PARENT-01/02, needs a key):** *Start voice assistant*, then ask "How did my child's Maths improve this month?" or "Move Wednesday Science to 7 PM". A preview card shows before and after. The schedule changes only when you tap *Confirm change* or say "yes" (15-minute expiry). If the assistant says a number that isn't in the report, the page flags it. Without a key the panel says "Voice unavailable: OPENAI_API_KEY is not set on the server".
+6. Sign in as the reviewer. Open an item and compare `en-IN` with `hi-IN`, then approve or reject.
 
 ## Architecture
 
@@ -79,7 +79,7 @@ Every long-running service has a healthcheck. The `OPENAI_API_KEY` stays on the 
 | `make test` | API pytest, which also covers the worker (unit, contract tests against a test-only fake Realtime sideband, integration against real Postgres and Redis), and web Vitest. No key needed. |
 | `make test-e2e` | Brings the stack up, then runs Playwright (Chromium, fake media device) against it. `@live` tests are skipped without a key. |
 | `make test-live` | Live provider probes (models, rubric grader, transcription H1/H2). They need `OPENAI_API_KEY` and are skipped with a reason without it. |
-| `make test-e2e-live` | The `@live` voice lessons (SCN-MATH-01, SCN-TEST-01) by voice against the real provider. Needs the key and `make audio-fixtures`. |
+| `make test-e2e-live` | The `@live` voice tests (SCN-MATH-01, SCN-TEST-01, SCN-ENG-01, SCN-SCI-01, SCN-PARENT-01/02) against the real provider. Needs the key and `make audio-fixtures`. |
 | `make audio-mix` | Phase 5 audio suite: the fixtures mixed with noise, echo and background speech at several SNRs (after `audio-fixtures`) |
 | `make audio-fixtures` | OBS-04: generates synthetic TTS clips plus a provenance manifest into `tests/e2e/fixtures/audio` (needs the key; writes only `silence.wav` without it) |
 | `make check` | Everything: the no-fakes scan, a gitleaks secret scan, `content-check`, ruff and mypy (API, including the worker), ESLint and `tsc --noEmit` (web), and all tests |
@@ -128,6 +128,7 @@ Every variable has a default in `compose.yaml`, so `.env` is optional. [.env.exa
 | `api/` | FastAPI app (`app/`), Alembic migrations (`migrations/`), pytest suite |
 | `api/app/worker.py`, `api/app/voice/` | The worker process (heartbeat, sideband per call) and the Realtime client. The `worker` service runs the api image (ADR-0006). |
 | `api/app/tutor/`, `api/app/grading/` | Engine (pure state machine), lesson service, mastery rule, spaced revision, voice tools, number parser and graders |
+| `api/app/report.py`, `api/app/schedule.py`, `api/app/parent_tools.py` | Parent reports (one service for dashboard and voice), schedule previews and confirmation, parent voice tools (ADR-0010) |
 | `web/` | Next.js App Router (TypeScript strict) with a PWA manifest. The status page is at `/`. |
 | `content/` | Authored content (YAML), JSON Schemas, language packs. See [content/README.md](content/README.md). |
 | `evals/` | Eval sets: number parser, misconception tagger, English grader and Science retrieval (see `evals/README.md`). |
@@ -135,12 +136,15 @@ Every variable has a default in `compose.yaml`, so `.env` is optional. [.env.exa
 | `docs/` | Spec, phase status, research (`research/`), decisions (`decisions/`), metrics (`metrics/`) |
 | `tests/e2e/` | Playwright end-to-end tests |
 
-## Known limitations (Phase 5)
+## Known limitations (Phase 6)
 
 - Voice has **not been run live yet** (no key during the build). Research items H1–H4 and H10 are open; see `docs/PHASES.md`.
 - Without a key, reasoning answers ("Kaise nikala?") are stored **ungraded**, so no objective can be *mastered* keyless; progress says so plainly (ADR-0007).
 - Only o3 has an authored gap mapping (to o1); the 3 illustrations and the mapping are AI drafts awaiting teacher review.
-- No parent dashboard yet (Phase 6).
+- The parent assistant is tested against the fake sideband only. Confirming by voice relies on input transcription over WebRTC (research H1); the tap on *Confirm change* always works.
+- The spoken-figure check flags a wrong number after it was spoken; it doesn't stop the audio. English number words above 99 are read only as digits.
+- Consistency counts a slot as attended when any lesson of that subject ran that local day (owner decision). Schedules are versioned from Phase 6 on; earlier edits weren't kept.
+- The dashboard lists every evidence record (large JSON for long histories), and there's no "cancel preview" button: previews expire after 15 minutes or are superseded.
 - Without a key, open-ended answers (English "tell me what you did yesterday", Science predictions) are saved but **not checked**, and English answers with an unlisted wrong form are asked again.
 - Voice recovery (sideband re-attach, provider 429 handling, low-confidence thresholds) is proven against fakes only; re-attach by `call_id` is undocumented by the provider (research H3).
 - Doubts are matched by full-text search keyless; Hinglish questions in Latin script are not matched until embeddings exist. Unmatched questions are stored with the child's words (synthetic profiles only; no purge job yet).

@@ -10,11 +10,11 @@ Claude Code updates this file at the end of every phase. A phase is "done" only 
 | 3 Remediation and material viewer | **keyless exit gate passed locally (2026-11-28)**; the `@live` mastered/voice checks wait on the key | | Phase 3 report (in session) |
 | 4 English and Science | **keyless exit gate passed locally (2026-11-28)**; rubric-tier, accent-audio and voice checks wait on the key | | Phase 4 report (in session) |
 | 5 Bilingual robustness and recovery | **keyless exit gate passed locally (2026-11-28)**; live audio/recovery checks wait on the key | | Phase 5 report (in session) |
-| 6 Parent dashboard and voice assistant | not started | | |
+| 6 Parent dashboard and voice assistant | **keyless exit gate passed locally (2026-11-28)**; the `@live` SCN-PARENT-01/02 voice checks wait on the key | | Phase 6 report (in session) |
 | 7 Security, testing and deployment | not started | | |
 
 ## Current phase
-Phase 5: bilingual robustness and recovery. Everything that runs without a key passes locally. Phases 2–5 each have `@live` checks waiting on the key (blocker 4). Phase 1 is signed off and tagged `phase-1`.
+Phase 6: parent dashboard and voice assistant (ADR-0010). Everything that runs without a key passes locally. Phases 2–6 each have `@live` checks waiting on the key (blocker 4). Phase 1 is signed off and tagged `phase-1`.
 
 ## What works (with demo steps)
 From a clean clone, run `docker compose up --build` and open http://localhost:3000. The demo credentials are in the README; the password is `bologuru-demo`. Demo child Asha (Class 6) has all three subjects.
@@ -44,7 +44,15 @@ From a clean clone, run `docker compose up --build` and open http://localhost:30
    - push-to-talk
    - The full table is in `docs/metrics/phase-5.md`.
 7. **Mic denied or insecure page:** honest messages, and text mode always remains (REL-01, E2E).
-8. Everything from Phases 1–4 still works and is still tested.
+8. **Parent dashboard (Phase 6, RPT-01/02, no key):** sign in as a guardian and choose *Progress report* next to a child.
+   - Completion, verified mastery, scores (with partial and "saved, not checked" counted separately), misconception frequency, consistency and revision due, per child, subject and window (Asia/Kolkata local days).
+   - Every figure shows n of d, the window and its evidence records (*Table view with evidence*). A figure with nothing to divide by says "No data yet".
+   - Another family's child is "Not found" (404).
+9. **Parent voice assistant (Phase 6, PARENT-01, needs a key; tested against the fake sideband):**
+   - A separate `parent_assistant` purpose for guardians, with only the four §6.2 tools.
+   - Spoken numbers are checked against the tool output, and mismatches are flagged on the dashboard and audit-logged (RPT-03).
+   - "Move Wednesday Science to 7 PM" gives a preview card (15-minute expiry). The change is saved only after a tap on *Confirm change* or the guardian's own "yes" in the provider transcript. Other-family requests, model-authored queries and unconfirmed changes are denied and audit-logged (SCN-SEC-01).
+10. Everything from Phases 1–5 still works and is still tested.
 
 ## What doesn't work yet
 - **No live provider run yet** (no key):
@@ -52,13 +60,20 @@ From a clean clone, run `docker compose up --build` and open http://localhost:30
   - the Phase 3 `@live` mastered/voice-viewer checks
   - the Phase 4 rubric tier, accent-by-audio test, hybrid retrieval and voice SCN-ENG-01/SCN-SCI-01
   - the Phase 5 audio suite (task success per noise condition), real re-attach by `call_id`, real 429s, and logprob-threshold calibration
+  - the Phase 6 parent assistant by voice (SCN-PARENT-01/02) and the live rate of spoken-figure mismatches
   - research items H1–H4 and H10 are unverified.
 - Keyless, no objective can be *mastered* (explanations aren't graded; ADR-0007). English open answers and Science predictions are saved unchecked.
 - English tier 1 abstains on wrong forms that aren't authored error forms (21% of eval rows); keyless, those answers are asked again.
 - Doubt retrieval misses Hinglish questions in Latin script without embeddings, and misses questions no block covers (logged as gaps).
 - The gap log keeps the child's question text; there is no purge job yet (SAFE-02). Data is synthetic.
 - Content is entirely AI-drafted and unreviewed.
-- Not in this phase: recovery hardening (Phase 5), parent dashboard (Phase 6), offline mode, token revocation.
+- Phase 6 limits (ADR-0010):
+  - the spoken-figure check flags after the fact and does not stop audio;
+  - English number words above 99 are read only as digits;
+  - schedules have history only from migration 0007 on;
+  - the dashboard lists every evidence record;
+  - there is no "cancel preview" button.
+- Not in this phase: offline mode, token revocation, transcript purge job (Phase 7).
 
 ## Blockers (numbered: what's needed and from whom)
 1. **Phase 2–5 sign-off (owner), after blocker 4.** Phase 1 was signed off on 2026-11-28: `phase-1` tags `abef1b6`. `main` and the tags are pushed, and CI runs on GitHub.
@@ -84,6 +99,7 @@ From a clean clone, run `docker compose up --build` and open http://localhost:30
 
 ## Skipped tests (and why)
 All of these are **not run**, because `OPENAI_API_KEY` is not set:
+- `tests/e2e/phase6.live.spec.ts`: "@live SCN-PARENT-01 by voice…" and "@live SCN-PARENT-02 by voice…"
 - `api/tests/test_live_audio_suite.py::test_task_success_rate_per_condition`
 - `api/tests/test_live_phase4.py`: the English rubric tier on undecided rows, and the LANG-05 three-accent tests (2 parameters)
 - `tests/e2e/phase4.live.spec.ts`: "@live SCN-ENG-01 by voice" and "@live SCN-SCI-01 by voice"

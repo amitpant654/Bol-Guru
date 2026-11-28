@@ -58,6 +58,8 @@ class Window(BaseModel):
     end_utc: datetime  # exclusive; clipped to now
 
 
+# ponytail: every figure lists all its evidence (~0.5 MB JSON at 1,020 attempts, phase-6
+# metrics); paginate evidence behind an endpoint if real histories get that big.
 class Evidence(BaseModel):
     type: Literal["attempt", "block", "objective", "session", "slot"]
     id: str
