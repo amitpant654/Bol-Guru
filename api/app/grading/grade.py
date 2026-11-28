@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any, Literal
 
-from app.grading.numbers import Lexicon, Parsed, normalize, parse_answer, yes_no
+from app.grading.numbers import Lexicon, Parsed, normalize, option_number, parse_answer, yes_no
 
 Outcome = Literal[
     "correct", "incorrect", "needs_confirmation", "ask_again", "unsupported", "undecided"
@@ -59,6 +59,9 @@ def _grade_mcq(text: str, structure: dict[str, Any], body: dict[str, Any], lex: 
                 names.add(" ".join(normalize(labels[i])))
             if said in names:
                 chosen = key
+        n = option_number(text, lex) if chosen is None else None
+        if n is not None and 1 <= n <= len(keys):
+            chosen = keys[n - 1]  # "pehla wala", "the second one" (LANG-01)
     if chosen is None:
         return Grade("ask_again")
     parsed = {"option": chosen}

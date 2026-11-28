@@ -78,7 +78,9 @@
         "test": {"$ref": "#/$defs/phraseList"},
         "hint": {"$ref": "#/$defs/phraseList"},
         "repeat": {"$ref": "#/$defs/phraseList"},
-        "stopwords": {"$ref": "#/$defs/phraseList", "description": "Words ignored when matching a child's question to lesson content (retrieval)"}
+        "stopwords": {"$ref": "#/$defs/phraseList", "description": "Words ignored when matching a child's question to lesson content (retrieval)"},
+        "language_requests": {"type": "object", "description": "LANG-03/04: explicit requests to switch the lesson language, keyed by target locale (supported or planned)", "additionalProperties": {"$ref": "#/$defs/phraseList"}},
+        "option_ordinals": {"type": "object", "description": "LANG-01: words that pick a multiple-choice option by position, keyed by option number", "propertyNames": {"pattern": "^[1-9]$"}, "additionalProperties": {"$ref": "#/$defs/phraseList"}}
       }
     },
     "speech": {

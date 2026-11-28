@@ -1,0 +1,5 @@
+{"send": {"type": "session.created", "event_id": "ev_1", "session": {"type": "realtime", "id": "sess_1"}}}
+{"send": {"type": "input_audio_buffer.speech_started", "event_id": "ev_3", "audio_start_ms": 1000, "item_id": "item_u1"}}
+{"send": {"type": "conversation.item.input_audio_transcription.completed", "event_id": "ev_5", "item_id": "item_u1", "content_index": 0, "transcript": "Hindi mein samjhao", "languages": ["hi"], "usage": {"type": "duration", "seconds": 1}}}
+{"expect": "session.update", "count": 1}
+{"expect": "response.create", "count": 2}

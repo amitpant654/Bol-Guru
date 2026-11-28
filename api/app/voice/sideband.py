@@ -22,7 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings
-from app.grading.numbers import Lexicon, intent
+from app.grading.numbers import Lexicon, intent, language_request
 from app.models import LessonSession
 from app.tutor import service, tools
 from app.tutor.engine import State
@@ -258,6 +258,15 @@ class CallRunner:
             }
         )
 
+    async def _sync_language(self) -> None:
+        """After a switch, the tutor speaks the new language (voice can't change mid-call)."""
+        await self._send(
+            {
+                "type": "session.update",
+                "session": {"type": "realtime", "instructions": await self._instructions()},
+            }
+        )
+
     async def _instructions(self, extra: str = "") -> str:
         async with self.sessions() as db:
             sess = await db.get(LessonSession, self.session_id)
@@ -270,10 +279,31 @@ class CallRunner:
         return f"{base}\n\n{extra}" if extra else base
 
     async def _maybe_stop(self, said: str) -> None:
-        """ENG-06: "bas karo" checkpoints deterministically, even if the model doesn't call
-        end_lesson."""
+        """Deterministic checks on the child's own words, even if the model doesn't act:
+        "bas karo" checkpoints (ENG-06); "Hindi mein samjhao" switches language (SCN-LANG-01).
+        The transcription's detected language is never used (LANG-04)."""
         async with self.sessions() as db:
             lex = Lexicon.from_packs((await service.packs(db)).values())
+            target = language_request(said, lex)
+            if target is not None:
+                sess = await db.get(LessonSession, self.session_id)
+                assert sess is not None
+                async with self.tool_lock:
+                    r = await service.switch_locale(db, self.redis, sess, target)
+                lines = " ".join(tools.say_lines(r.view))
+                if r.switched:
+                    await self._sync_language()
+                await self._send(
+                    {
+                        "type": "response.create",
+                        "response": {
+                            "instructions": await self._instructions(
+                                f"The child asked for another language. Say only: {lines}"
+                            )
+                        },
+                    }
+                )
+                return
         if intent(said, lex) != "stop":
             return
         result = await self._dispatch("end_lesson", json.dumps({"reason": "child_requested"}), None)
@@ -309,6 +339,8 @@ class CallRunner:
                     continue  # the browser mutes the mic and cancels playback itself
                 v = service.View.model_validate(cmd["view"])
                 await self._sync_mode({"mode": v.tutor_mode})
+                if action == "locale":
+                    await self._sync_language()
                 lines = " ".join(tools.say_lines(v))
                 await self._send(
                     {

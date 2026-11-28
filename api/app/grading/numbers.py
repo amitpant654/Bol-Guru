@@ -48,6 +48,8 @@ class Lexicon:
     cardinals: dict[str, int] = field(default_factory=dict)
     denominators: dict[str, int] = field(default_factory=dict)
     phrases: dict[str, set[str]] = field(default_factory=dict)
+    language_requests: dict[str, set[str]] = field(default_factory=dict)  # target locale -> phrases
+    option_ordinals: dict[int, set[str]] = field(default_factory=dict)  # option number -> phrases
     max_len: int = 1
 
     @classmethod
@@ -67,9 +69,18 @@ class Lexicon:
                 lex.cardinals[" ".join(normalize(w))] = int(n)
             for w, n in pack.get("denominators", {}).items():
                 lex.denominators[" ".join(normalize(w))] = int(n)
-            for kind, forms in pack.get("phrases", {}).items():
-                if kind == "stopwords":  # retrieval only (app/tutor/retrieval.py)
-                    continue
+            phrases = pack.get("phrases", {})
+            for target, forms in (phrases.get("language_requests") or {}).items():
+                lex.language_requests.setdefault(target, set()).update(
+                    " ".join(normalize(f)) for f in forms
+                )
+            for number, forms in (phrases.get("option_ordinals") or {}).items():
+                lex.option_ordinals.setdefault(int(number), set()).update(
+                    " ".join(normalize(f)) for f in forms
+                )
+            for kind, forms in phrases.items():
+                if kind in ("stopwords", "language_requests", "option_ordinals"):
+                    continue  # not parser vocabulary
                 bucket = lex.phrases.setdefault(kind, set())
                 bucket.update(" ".join(normalize(f)) for f in forms)
         every = [*lex.values, *lex.modifiers, *lex.cardinals, *lex.denominators]
@@ -312,6 +323,25 @@ def intent(text: str, lex: Lexicon) -> Intent | None:
         if _contains(tokens, lex.phrases.get(kind, set())):
             return kind
     return None
+
+
+def language_request(text: str, lex: Lexicon) -> str | None:
+    """LANG-03/04: the locale a child explicitly asks for ("Hindi mein samjhao"), or None.
+    Language is never inferred from accent or from what language the child happens to speak."""
+    tokens = f" {' '.join(normalize(text))} "
+    best: tuple[int, str] | None = None
+    for target, forms in lex.language_requests.items():
+        for form in forms:
+            if f" {form} " in tokens and (best is None or len(form) > best[0]):
+                best = (len(form), target)
+    return best[1] if best else None
+
+
+def option_number(text: str, lex: Lexicon) -> int | None:
+    """LANG-01: "pehla wala" / "the second one" -> the option's position (1-based)."""
+    tokens = f" {' '.join(normalize(text))} "
+    hits = {n for n, forms in lex.option_ordinals.items() if any(f" {f} " in tokens for f in forms)}
+    return hits.pop() if len(hits) == 1 else None
 
 
 def fmt(value: Fraction) -> str:

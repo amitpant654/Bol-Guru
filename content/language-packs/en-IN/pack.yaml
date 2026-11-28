@@ -41,6 +41,15 @@ phrases:
   test: [take the test, chapter test, test me, give me a test, start the test, take my test]
   hint: [hint, give me a hint, help me]
   repeat: [repeat, say again, say that again, once more, one more time, repeat that]
+  language_requests:
+    hi-IN: [in hindi, explain in hindi, hindi please]
+    en-IN: [in english, explain in english, english please]
+    mr-IN: [in marathi, explain in marathi]
+    es: [in spanish, explain in spanish, en espanol, en español]
+  option_ordinals:
+    "1": [first, first one, the first one, option one, option 1, number one]
+    "2": [second, second one, the second one, option two, option 2, number two]
+    "3": [third, third one, the third one, option three, option 3, number three]
 speech:
   voice: marin
   transcription_language: en

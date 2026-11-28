@@ -47,6 +47,15 @@ phrases:
   stopwords: [है, हैं, था, थी, थे, क्यों, क्या, कैसे, कब, कहाँ, का, की, के, में, से, को, और, यह, वह, ये, वो,
     तो, भी, ही, पर, एक, होता, होती, होते, जाता, जाती, जाते, मुझे, हम, तुम, आप, kyun, kya, kaise, hai,
     hota, hoti, jata, jati, mein, se, ka, ki, ke, aur, ko, par]
+  language_requests:
+    hi-IN: [hindi mein, hindi me, hindi main, hindi mein samjhao, hindi mein batao, हिंदी में, हिन्दी में]
+    en-IN: [english mein, english me, angrezi mein, angrezi me, इंग्लिश में, अंग्रेज़ी में, अंग्रेजी में]
+    mr-IN: [marathi mein, marathi me, मराठी में]
+    es: [spanish mein, spanish me, स्पैनिश में]
+  option_ordinals:
+    "1": [pehla, pehla wala, pehli, pehli wali, pahla, पहला, पहली, पहला वाला]
+    "2": [doosra, dusra, doosra wala, doosri, दूसरा, दूसरी, दूसरा वाला]
+    "3": [teesra, tisra, teesra wala, teesri, तीसरा, तीसरी, तीसरा वाला]
 speech:
   voice: marin
   transcription_language: hi

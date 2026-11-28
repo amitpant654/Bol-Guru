@@ -49,6 +49,7 @@ from app.tutor.engine import (
     Graded,
     Plan,
     Repeat,
+    SetLocale,
     Start,
     State,
     Stop,
@@ -853,6 +854,37 @@ async def _gap(
             if not await mastery.mastered(db, sess.student_id, str(m["gap"])):
                 return str(m["gap"])
     return None
+
+
+class LocaleResult(BaseModel):
+    switched: bool
+    locale: str
+    view: View
+
+
+async def switch_locale(
+    db: AsyncSession, redis: Redis, sess: LessonSession, target: str
+) -> LocaleResult:
+    """SCN-LANG-01/02, LANG-03/04: an explicit request only. A supported target keeps the same
+    block, question and state in the new locale; a planned one (mr-IN, es) gets its authored
+    limitation message and an offer, and nothing changes."""
+    state = State.model_validate(sess.state)
+    all_packs = await packs(db)
+    pack = all_packs.get(target)
+    if pack is not None and pack.get("status") == "supported":
+        v = await apply(db, redis, sess, SetLocale(locale=target))
+        if v.messages:
+            return LocaleResult(switched=True, locale=target, view=v)
+        return LocaleResult(switched=False, locale=state.locale, view=view(sess, []))
+    if pack is not None and pack.get("status") == "planned":
+        text = (pack.get("limitation_message") or {}).get(state.locale) or ui_text(
+            all_packs, state.locale, "unsupported_locale"
+        )
+    else:
+        text = ui_text(all_packs, state.locale, "unsupported_locale")
+    return LocaleResult(
+        switched=False, locale=state.locale, view=view(sess, [Message(kind="say", text=text)])
+    )
 
 
 class DoubtResult(BaseModel):

@@ -27,7 +27,6 @@ from app.tutor.engine import (
     Hint,
     Next,
     Repeat,
-    SetLocale,
     StartTest,
     State,
     Stop,
@@ -155,16 +154,14 @@ async def _apply(c: Ctx, event: Any) -> dict[str, Any]:
 async def get_lesson_context(c: Ctx, a: LessonContextArgs) -> dict[str, Any]:
     state = State.model_validate(c.sess.state)
     if a.locale and a.locale != state.locale:
-        supported = await supported_locales(c.db)
-        if a.locale not in supported:
+        r = await service.switch_locale(c.db, c.redis, c.sess, a.locale)
+        if not r.switched:
             return {
                 "error": "unsupported_locale",
-                "supported": supported,
-                "say": [
-                    service.ui_text(await service.packs(c.db), state.locale, "unsupported_locale")
-                ],
+                "supported": await supported_locales(c.db),
+                "say": say_lines(r.view),
             }
-        return await _apply(c, SetLocale(locale=a.locale))
+        return _result(r.view)
     out = await _snapshot(c)
     lesson = await c.db.get(Lesson, c.sess.lesson_id)
     out["objective_id"] = lesson.objective_id if lesson else None

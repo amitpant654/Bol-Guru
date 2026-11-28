@@ -18,7 +18,7 @@ from app.authz import Principal, load_lesson_session, load_student, require
 from app.config import settings
 from app.content.serve import supported_locales
 from app.deps import get_db, get_redis
-from app.grading.numbers import Lexicon, intent
+from app.grading.numbers import Lexicon, intent, language_request
 from app.models import LessonSession
 from app.tutor import service
 from app.tutor.engine import (
@@ -170,6 +170,18 @@ async def turn(
     sess = await load_lesson_session(db, principal, session_id)
     state = State.model_validate(sess.state)
     lex = Lexicon.from_packs((await service.packs(db)).values())
+    target = language_request(body.text, lex)
+    if target is not None:  # "Hindi mein samjhao" (SCN-LANG-01/02)
+        switched = await service.switch_locale(db, redis, sess, target)
+        if switched.switched and sess.mode == "voice":
+            await redis.publish(
+                f"voice:{sess.id}:cmd",
+                json.dumps(
+                    {"action": "locale", "view": switched.view.model_dump(mode="json")},
+                    ensure_ascii=False,
+                ),
+            )
+        return TurnResult(view=switched.view)
     said = intent(body.text, lex)
     if said is not None:
         return TurnResult(view=await control_session(db, redis, sess, said))
