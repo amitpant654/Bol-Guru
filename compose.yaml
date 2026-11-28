@@ -150,6 +150,7 @@ services:
       - ./content:/content:ro
       - ./evals:/evals:ro
       - ./tests/e2e/fixtures:/fixtures:ro
+      - ./scripts:/scripts:ro
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
