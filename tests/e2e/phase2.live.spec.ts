@@ -11,7 +11,7 @@ const AUDIO = "/e2e/fixtures/audio";
 const TURN = 90_000;
 
 test.beforeEach(async ({ page, request }) => {
-  const health = await (await request.get("/api/health")).json();
+  const health = await (await request.get(`${process.env.BASE_URL ?? ""}/api/health`)).json();
   test.skip(!health.voice.configured, `live voice test not run: ${health.voice.reason}`);
   await page.route("**/__fixtures/*.wav", (route) =>
     route.fulfill({ contentType: "audio/wav", body: readFileSync(`${AUDIO}/${route.request().url().split("/").pop()}`) }),

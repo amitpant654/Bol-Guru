@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 // (OPENAI_GRADER_MODEL) -> the progress page records Mastered (ENG-04).
 
 test.beforeEach(async ({ request }) => {
-  const health = await (await request.get("/api/health")).json();
+  const health = await (await request.get(`${process.env.BASE_URL ?? ""}/api/health`)).json();
   test.skip(!health.voice.configured, `live test not run: ${health.voice.reason}`);
 });
 
