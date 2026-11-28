@@ -37,7 +37,7 @@ describe("REL-01: no voice without a secure context", () => {
   it("refuses before touching the microphone, with a text-mode message", async () => {
     Object.defineProperty(window, "isSecureContext", { value: false, configurable: true });
     const { VoiceCall, VoiceError } = await import("@/lib/voice");
-    const err = await new VoiceCall(() => {}).start({ lesson_id: "l", locale: "en-IN", resume: false }).catch((e: unknown) => e);
+    const err = await new VoiceCall(() => {}).start({ purpose: "student_lesson", lesson_id: "l", locale: "en-IN", resume: false }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(VoiceError);
     expect((err as InstanceType<typeof VoiceError>).kind).toBe("insecure");
     expect((err as Error).message).toContain("text mode");

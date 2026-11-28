@@ -33,7 +33,8 @@ export default function ParentHome() {
               <li key={c.id}>
                 <Link href={`/parent/children/${c.id}`}>{c.display_name}</Link>
                 <span>
-                  Class {c.grade} · {c.subjects.join(", ")} · {c.schedule.length} weekly session(s)
+                  Class {c.grade} · {c.subjects.join(", ")} · {c.schedule.length} weekly session(s) ·{" "}
+                  <Link href={`/parent/children/${c.id}/report`}>Progress report</Link>
                 </span>
               </li>
             ))}

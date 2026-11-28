@@ -173,7 +173,8 @@ function LessonPage() {
     setBusy(true);
     try {
       // Switching from text keeps the place: the text session is checkpointed and resumed.
-      const view = await c.start({ lesson_id: lessonId, locale: v?.locale ?? locale ?? "en-IN", resume: !!v || !!resume?.resumable });
+      const reply = await c.start({ purpose: "student_lesson", lesson_id: lessonId, locale: v?.locale ?? locale ?? "en-IN", resume: !!v || !!resume?.resumable });
+      const view = reply.view as View; // always present for student_lesson
       setLesson((s) => acceptView(s, view));
       setVoiceOn(true);
       if (wantsTest && !v && !resume?.resumable) await control("test", view.session_id);

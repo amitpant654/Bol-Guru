@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ChildForm } from "@/components/child-form";
@@ -49,6 +50,9 @@ export default function ChildPage() {
       <Header title="Parent" links={[{ href: "/parent", label: "Children" }]} />
       <main>
         <h1>{child.display_name}</h1>
+        <p>
+          <Link href={`/parent/children/${child.id}/report`}>Progress report and voice assistant</Link>
+        </p>
         <p aria-live="polite" className="ok-text">
           {status}
         </p>

@@ -1,4 +1,4 @@
-// Browser side of a voice lesson (VOICE-01, VOICE-04, REL-01): mic, RTCPeerConnection, the
+// Browser side of a voice call, a lesson or the parent assistant (VOICE-01, VOICE-04, REL-01): mic, RTCPeerConnection, the
 // "oai-events" data channel, SDP offer -> POST /api/voice/session -> apply the answer.
 // Audio flows browser <-> provider directly; tools never run here (VOICE-06). The data channel
 // is only read for speaking/listening state and timing, plus cancel/clear on pause.
@@ -88,7 +88,10 @@ export const FAILURE_TEXT: Record<Exclude<VoiceFailure, "server">, string> = {
   no_device: "No microphone was found. You can keep learning in text mode.",
 };
 
-type SessionReply = { sdp_answer: string; voice_session_id: string; view: View };
+export type SessionBody =
+  | { purpose: "student_lesson"; lesson_id: string; locale: string; resume: boolean }
+  | { purpose: "parent_assistant"; locale: string };
+export type SessionReply = { sdp_answer: string; voice_session_id: string; view: View | null };
 
 export class VoiceCall {
   private pc: RTCPeerConnection | null = null;
@@ -104,7 +107,7 @@ export class VoiceCall {
     private onConnection: (state: RTCPeerConnectionState) => void = () => {},
   ) {}
 
-  async start(body: { lesson_id: string; locale: string; resume: boolean }): Promise<View> {
+  async start(body: SessionBody): Promise<SessionReply> {
     if (!window.isSecureContext) throw new VoiceError("insecure", FAILURE_TEXT.insecure);
     if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === "undefined")
       throw new VoiceError("unsupported", FAILURE_TEXT.unsupported);
@@ -145,10 +148,10 @@ export class VoiceCall {
     this.timings = new Timings(performance.now());
     const reply = await api<SessionReply>("/api/voice/session", {
       method: "POST",
-      body: { sdp: offer.sdp, purpose: "student_lesson", ...body },
+      body: { sdp: offer.sdp, ...body },
     });
     await pc.setRemoteDescription({ type: "answer", sdp: reply.sdp_answer });
-    return reply.view;
+    return reply;
   }
 
   private send(event: object): void {

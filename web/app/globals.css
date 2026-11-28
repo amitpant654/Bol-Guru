@@ -492,3 +492,88 @@ button.danger {
   color: var(--ok-fg);
   font-weight: 700;
 }
+
+/* ---- Phase 6: parent report meters (dataviz: one blue ramp, same-ramp track, validated
+   #257de0 on light / #338ced on dark surfaces), preview card, warnings. ---- */
+:root {
+  --meter-fill: #257de0;
+  --meter-track: #cce3fd;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --meter-fill: #338ced;
+    --meter-track: color-mix(in srgb, #338ced 22%, transparent); /* recedes: 0% must not look full */
+  }
+}
+.meter-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+.meter-row {
+  display: grid;
+  grid-template-columns: minmax(10rem, 2fr) minmax(6rem, 3fr) minmax(7rem, auto);
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.35rem 0;
+}
+@media (max-width: 40rem) {
+  .meter-row {
+    grid-template-columns: 1fr auto;
+  }
+  .meter-row .meter,
+  .meter-row .meter-empty {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+.meter {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--meter-track);
+  overflow: hidden;
+}
+.meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--meter-fill);
+}
+.meter-figure {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.meter-empty {
+  color: var(--muted);
+  font-style: italic;
+}
+.report-table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.evidence {
+  margin: 0.25rem 0 0;
+  padding-left: 1rem;
+  font-size: 0.85rem;
+}
+.warn {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+}
+.preview-card ins {
+  text-decoration: none;
+  font-weight: 600;
+}
+.diff {
+  list-style: none;
+  padding: 0;
+}
+.report-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+}
