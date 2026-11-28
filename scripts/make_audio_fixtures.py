@@ -52,6 +52,14 @@ CLIPS = {
     "prediction_clothes": "Yes, they will dry. The water goes into the air as water vapour.",
 }
 
+# Phase 6: an adult guardian speaking to the parent assistant (SCN-PARENT-01/02).
+PARENT_INSTRUCTIONS = "Speak clearly and calmly, like an Indian parent talking to an assistant."
+PARENT_CLIPS = {
+    "parent_maths_month": "How did my child's Maths improve this month?",
+    "parent_move_science": "Move Wednesday Science to 7 PM.",
+    "parent_yes": "Yes, confirm.",
+}
+
 # LANG-05 accent-neutrality set: one sentence, several accents (docs/research/openai-realtime.md
 # §J: gpt-4o-mini-tts lets prompts control accent). Same words must get the same grade.
 ACCENTS = {
@@ -95,6 +103,11 @@ def main(out: Path) -> int:
         for clip_id, text in CLIPS.items():
             (out / f"{clip_id}.wav").write_bytes(speak(text, key, base))
             entries.append({"id": clip_id, "file": f"{clip_id}.wav", "text": text})
+            print(f"wrote {clip_id}.wav")
+        for clip_id, text in PARENT_CLIPS.items():
+            (out / f"{clip_id}.wav").write_bytes(speak(text, key, base, PARENT_INSTRUCTIONS))
+            entries.append({"id": clip_id, "file": f"{clip_id}.wav", "text": text,
+                            "instructions": PARENT_INSTRUCTIONS})
             print(f"wrote {clip_id}.wav")
         for sentence_id, text in ACCENT_SENTENCES.items():
             for accent, instructions in ACCENTS.items():
