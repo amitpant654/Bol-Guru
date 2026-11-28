@@ -12,11 +12,11 @@ from pydantic import SecretStr
 
 from app.config import settings
 from app.deps import SessionLocal, redis_client
-from app.models import LessonSession
+from app.models import LessonSession, ParentSession
 from app.routers.voice import ATTACH_QUEUE
 from app.voice import realtime
 from tests.conftest import NewClient, csrf
-from tests.roles import as_student
+from tests.roles import as_guardian, as_staff, as_student
 
 LESSON = "math.c6.fractions.o3-add-unlike.lesson"
 OFFER = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\n"
@@ -136,12 +136,49 @@ async def test_provider_error_is_reported_and_session_ended(
     assert "HTTP 400" in r.json()["detail"]["message"]
 
 
-async def test_parent_purpose_is_not_available_yet(new_client: NewClient, keyed: None) -> None:
-    c, _ = await as_student(new_client)
-    r = await c.post(
-        "/api/voice/session", json={**BODY, "purpose": "parent_assistant"}, headers=csrf(c)
-    )
-    assert r.status_code == 422
+PARENT = {"sdp": OFFER, "purpose": "parent_assistant", "locale": "en-IN"}
+PARENT_TOOLS = {
+    "get_child_report",
+    "get_schedule",
+    "preview_schedule_change",
+    "confirm_schedule_change",
+}
+
+
+async def test_each_purpose_has_its_own_caller(new_client: NewClient, keyed: None) -> None:
+    """PARENT-01: a student can't open a parent session, a guardian can't open a lesson."""
+    student, _ = await as_student(new_client)
+    r = await student.post("/api/voice/session", json=PARENT, headers=csrf(student))
+    assert r.status_code == 403
+    guardian, _ = await as_guardian(new_client)
+    r = await guardian.post("/api/voice/session", json=BODY, headers=csrf(guardian))
+    assert r.status_code == 403
+    reviewer = await as_staff(new_client, "reviewer")
+    r = await reviewer.post("/api/voice/session", json=PARENT, headers=csrf(reviewer))
+    assert r.status_code == 403
+
+
+async def test_parent_session_gets_parent_tools_only(
+    new_client: NewClient, monkeypatch: pytest.MonkeyPatch, keyed: None
+) -> None:
+    seen = provider(monkeypatch)
+    c, child = await as_guardian(new_client)
+    await redis_client.delete(ATTACH_QUEUE)
+    r = await c.post("/api/voice/session", json=PARENT, headers=csrf(c))
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["view"] is None and "call_id" not in json.dumps(body)
+    session = json.loads(parts(seen[0])["session"][1])
+    assert {t["name"] for t in session["tools"]} == PARENT_TOOLS  # SAFE-04 allow-list
+    assert f"child_id {child}" in session["instructions"]
+    assert "evaluate_answer" not in json.dumps(session)
+    async with SessionLocal() as db:
+        row = await db.get(ParentSession, uuid.UUID(body["voice_session_id"]))
+        assert row is not None and row.call_id == "rtc_test123" and row.status == "active"
+    raw = await redis_client.lpop(ATTACH_QUEUE)
+    assert isinstance(raw, bytes)
+    job = json.loads(raw)
+    assert job["purpose"] == "parent_assistant" and job["call_id"] == "rtc_test123"
 
 
 async def test_rate_limited(

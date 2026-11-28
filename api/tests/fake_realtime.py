@@ -3,7 +3,8 @@
 It replays a recorded event sequence (tests/fixtures/realtime/*.jsonl) built from the documented
 GA event shapes (docs/research/openai-realtime.md §C, §I), and records what the client sends.
 Script steps: {"send": event} | {"expect": type, "count": n} | {"sleep_ms": n} |
-{"drop": true} (fault injection: abort the TCP connection with no close frame).
+{"drop": true} (fault injection: abort the TCP connection with no close frame) |
+{"make": fn} (send fn(fake): an event built from what the client sent so far, e.g. an id).
 Pass several scripts to accept that many connections (re-attach after a drop); further
 connection attempts are refused at the handshake (HTTP 404).
 """
@@ -84,6 +85,8 @@ class FakeRealtime:
                     return
                 if "send" in step:
                     await ws.send(json.dumps(step["send"]))
+                elif "make" in step:
+                    await ws.send(json.dumps(step["make"](self)))
                 elif "expect" in step:
                     await asyncio.wait_for(self._until(step["expect"], step.get("count", 1)), 10)
                 elif "sleep_ms" in step:

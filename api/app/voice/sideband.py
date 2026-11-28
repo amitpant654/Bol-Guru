@@ -14,6 +14,7 @@ import random
 import time
 import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -22,9 +23,11 @@ from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app import parent_tools
+from app.audit import audit
 from app.config import Settings
-from app.grading.numbers import Lexicon, intent, language_request
-from app.models import LessonSession
+from app.grading.numbers import Lexicon, figures, intent, language_request
+from app.models import LessonSession, ParentSession
 from app.tutor import service, tools
 from app.tutor.engine import Pause, State
 from app.voice import cost, realtime
@@ -42,6 +45,11 @@ OPENING = (
 
 
 class CallRunner:
+    """A `student_lesson` call. ParentCallRunner (below) handles `parent_assistant` calls."""
+
+    table = "lesson_sessions"
+    events_prefix = "lesson"
+
     def __init__(
         self,
         cfg: Settings,
@@ -61,6 +69,7 @@ class CallRunner:
         self.transcripts: dict[str, str | None] = {}  # item_id -> text, None when it failed
         self.arrived: dict[str, asyncio.Event] = {}
         self.user_items: list[str] = []
+        self.heard_at: dict[str, datetime] = {}  # item_id -> when the speaker started
         self.mode = "TEACHING"
         self.usage: dict[str, Any] = {}
         self.tool_rtt_ms: list[float] = []
@@ -86,12 +95,9 @@ class CallRunner:
         outcome = "closed"
         background: list[asyncio.Task[None]] = []
         try:
-            async with self.sessions() as db:
-                sess = await db.get(LessonSession, self.session_id)
-                if sess is None or sess.call_id != self.call_id:
-                    return "unknown_session"
-                self.mode = State.model_validate(sess.state).mode
-                started = sess.started_at
+            started = await self._load()
+            if started is None:
+                return "unknown_session"
             headers = {
                 "Authorization": f"Bearer {self.cfg.openai_key}",
                 "OpenAI-Safety-Identifier": await self._safety_id(),
@@ -110,12 +116,25 @@ class CallRunner:
             for job in background:
                 job.cancel()
             await self._save_metrics()
+            await self._finish()
             if await self.redis.get(self.lease_key) == self.token.encode():
                 await self.redis.delete(self.lease_key)
         log.info(
             "sideband finished", extra={"session_id": str(self.session_id), "outcome": outcome}
         )
         return outcome
+
+    async def _load(self) -> datetime | None:
+        """The session row's start time, or None if it isn't this call's session."""
+        async with self.sessions() as db:
+            sess = await db.get(LessonSession, self.session_id)
+            if sess is None or sess.call_id != self.call_id:
+                return None
+            self.mode = State.model_validate(sess.state).mode
+            return sess.started_at
+
+    async def _finish(self) -> None:
+        """Lesson sessions are ended by the engine (end_lesson / Stop), not here."""
 
     async def _connect_loop(
         self, connect: Any, url: str, headers: dict[str, str], background: list[asyncio.Task[None]]
@@ -208,7 +227,7 @@ class CallRunner:
     async def _status(self, status: str) -> None:
         """Honest voice state for the browser (ADR-0009); never changes the lesson."""
         await self.redis.publish(
-            f"lesson:{self.session_id}:events",
+            f"{self.events_prefix}:{self.session_id}:events",
             json.dumps(
                 {"type": "voice_status", "session_id": str(self.session_id), "status": status}
             ),
@@ -269,6 +288,7 @@ class CallRunner:
                 item = str(event.get("item_id", ""))
                 if item and item not in self.user_items:
                     self.user_items.append(item)
+                    self.heard_at[item] = datetime.now(UTC)
                     self.arrived.setdefault(item, asyncio.Event())
             elif kind == "conversation.item.input_audio_transcription.completed":
                 item = str(event.get("item_id", ""))
@@ -287,6 +307,8 @@ class CallRunner:
                 self.arrived.setdefault(item, asyncio.Event()).set()
             elif kind == "response.function_call_arguments.done":
                 self._spawn(self._tool_call(event, self.clock()))
+            elif kind == "response.output_audio_transcript.done":
+                self._spawn(self._on_spoken(event))
             elif kind == "response.done":
                 response = event.get("response") or {}
                 self.responding, self.last_activity = False, self.clock()
@@ -330,8 +352,15 @@ class CallRunner:
         if not text_:
             return None
         return tools.Transcript(
-            item, text_, self.logprob.get(item), question_interrupted=bool(self.interrupted)
+            item,
+            text_,
+            self.logprob.get(item),
+            question_interrupted=bool(self.interrupted),
+            heard_at=self.heard_at.get(item),
         )
+
+    async def _on_spoken(self, event: dict[str, Any]) -> None:
+        """What the assistant said (output transcript); checked only for parent calls (RPT-03)."""
 
     async def _tool_call(self, event: dict[str, Any], received: float) -> None:
         call_id = str(event.get("call_id", ""))
@@ -341,7 +370,8 @@ class CallRunner:
         ):
             return
         name = str(event.get("name", ""))
-        needs_words = name in ("evaluate_answer", "find_reviewed_answer")  # VOICE-08
+        # VOICE-08 / §6.2: tools that act on the speaker's own words get the latest transcript.
+        needs_words = name in ("evaluate_answer", "find_reviewed_answer", "confirm_schedule_change")
         transcript = await self._latest_transcript() if needs_words else None
         result = await self._dispatch(name, str(event.get("arguments") or "{}"), transcript)
         await self._send(
@@ -534,12 +564,133 @@ class CallRunner:
         async with self.sessions() as db:
             await db.execute(
                 text(
-                    "UPDATE lesson_sessions SET metrics = metrics || CAST(:p AS jsonb) "
+                    f"UPDATE {self.table} SET metrics = metrics || CAST(:p AS jsonb) "  # noqa: S608  # class constant, not input
                     "WHERE id = :id"
                 ),
                 {"p": json.dumps(patch), "id": self.session_id},
             )
             await db.commit()
+
+
+class ParentCallRunner(CallRunner):
+    """A `parent_assistant` call (PARENT-01): parent tools only, no lesson engine. Silence does
+    nothing (the guardian may be reading the screen); the session cap and End hang up.
+    Every assistant utterance is checked against the figures the tools returned (RPT-03)."""
+
+    table = "parent_sessions"
+    events_prefix = "parent"
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.outputs: list[dict[str, Any]] = []
+        self.lex: Lexicon | None = None
+        self.figure_checks = {"checked": 0, "mismatched": 0}
+
+    async def _load(self) -> datetime | None:
+        async with self.sessions() as db:
+            sess = await db.get(ParentSession, self.session_id)
+            if sess is None or sess.call_id != self.call_id or sess.status != "active":
+                return None
+            self.lex = Lexicon.from_packs((await service.packs(db)).values())
+            return sess.started_at
+
+    async def _finish(self) -> None:
+        async with self.sessions() as db:
+            sess = await db.get(ParentSession, self.session_id)
+            if sess is not None and sess.status == "active":
+                sess.status, sess.ended_at = "ended", datetime.now(UTC)
+                sess.metrics = {**(sess.metrics or {}), "figure_checks": self.figure_checks}
+                await db.commit()
+
+    async def _safety_id(self) -> str:
+        async with self.sessions() as db:
+            sess = await db.get(ParentSession, self.session_id)
+            return realtime.safety_identifier(self.cfg, str(sess.guardian_user_id if sess else ""))
+
+    async def _instructions(self, extra: str = "") -> str:
+        async with self.sessions() as db:
+            sess = await db.get(ParentSession, self.session_id)
+            assert sess is not None
+            base = await parent_tools.instructions(db, sess)
+        return f"{base}\n\n{extra}" if extra else base
+
+    async def _open(self) -> None:
+        await self._send(
+            {
+                "type": "response.create",
+                "response": {"instructions": await self._instructions(parent_tools.OPENING)},
+            }
+        )
+
+    async def _silence_watch(self) -> None:
+        await asyncio.Event().wait()
+
+    async def _session_cap(self, started_epoch: float) -> None:
+        remaining = started_epoch + self.cfg.voice_max_session_minutes * 60 - time.time()
+        await asyncio.sleep(max(0.0, remaining))
+        await realtime.hangup(self.cfg, self.call_id, self.http_transport)
+
+    async def _give_up(self) -> None:
+        with contextlib.suppress(httpx.HTTPError):
+            await realtime.hangup(self.cfg, self.call_id, self.http_transport)
+        await self._status("lost")
+
+    async def _maybe_stop(self, said: str) -> None:
+        """No lesson to stop or switch: the guardian ends the call with the End button."""
+
+    async def _dispatch(
+        self, name: str, args: str, transcript: tools.Transcript | None
+    ) -> dict[str, Any]:
+        async with self.tool_lock, self.sessions() as db:
+            try:
+                result = await parent_tools.dispatch(
+                    db, self.redis, self.session_id, name, args, transcript
+                )
+            except Exception as exc:  # the model must always get an output, never an invented one
+                log.exception(
+                    "tool failed",
+                    extra={"session_id": str(self.session_id), "error": type(exc).__name__},
+                )
+                await db.rollback()
+                return {"error": "internal_error"}
+        if "error" not in result:
+            self.outputs.append(result)
+        return result
+
+    async def _on_spoken(self, event: dict[str, Any]) -> None:
+        """RPT-03: numbers the assistant spoke must be figures a parent tool returned.
+        A mismatch is flagged on the dashboard and audit-logged (numbers and ids only)."""
+        assert self.lex is not None
+        spoken = figures(str(event.get("transcript") or ""), self.lex)
+        if not spoken:
+            return
+        self.figure_checks["checked"] += 1
+        allowed = parent_tools.allowed_figures(self.outputs)
+        unmatched = sorted({str(f) for f in spoken if f not in allowed})
+        if not unmatched:
+            return
+        self.figure_checks["mismatched"] += 1
+        response_id = str(event.get("response_id", ""))[:64]
+        async with self.sessions() as db:
+            sess = await db.get(ParentSession, self.session_id)
+            assert sess is not None
+            audit(
+                db,
+                parent_tools.principal_of(sess),
+                "report.spoken_figure_mismatch",
+                "parent_session",
+                str(self.session_id),
+                {"response_id": response_id, "unmatched": unmatched},
+            )
+            await db.commit()
+        log.warning(
+            "spoken figure not in tool output",
+            extra={"session_id": str(self.session_id), "unmatched": unmatched},
+        )
+        await self.redis.publish(
+            f"parent:{self.session_id}:events",
+            json.dumps({"type": "figure_mismatch", "unmatched": unmatched}),
+        )
 
 
 async def attach_loop(
@@ -552,7 +703,8 @@ async def attach_loop(
         if item is None:
             continue
         job = json.loads(item[1])
-        runner = CallRunner(cfg, redis, sessions, uuid.UUID(job["session_id"]), job["call_id"])
+        kind = ParentCallRunner if job.get("purpose") == "parent_assistant" else CallRunner
+        runner = kind(cfg, redis, sessions, uuid.UUID(job["session_id"]), job["call_id"])
         task = asyncio.create_task(runner.run())
         running.add(task)
         task.add_done_callback(running.discard)

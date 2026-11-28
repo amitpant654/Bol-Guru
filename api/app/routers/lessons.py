@@ -300,7 +300,11 @@ async def events(
 ) -> StreamingResponse:
     """VOICE-07: Server-Sent Events from Redis pub/sub `lesson:{id}:events` (ENG-08 envelope)."""
     sess = await load_lesson_session(db, principal, session_id)
-    channel = f"lesson:{sess.id}:events"
+    return sse(redis, f"lesson:{sess.id}:events")
+
+
+def sse(redis: Redis, channel: str) -> StreamingResponse:
+    """Relay one Redis pub/sub channel as Server-Sent Events (also app/routers/parent.py)."""
 
     async def stream() -> AsyncIterator[str]:
         pubsub = redis.pubsub()

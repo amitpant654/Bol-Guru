@@ -14,7 +14,6 @@ import httpx
 
 from app.config import Settings
 from app.providers import needs_action, with_retries
-from app.tutor.tools import tool_definitions
 
 CALL_TIMEOUT_S = 20.0
 Mode = Literal["TEACHING", "ASSESSMENT"]
@@ -48,13 +47,16 @@ def instructions(locale: str, mode: Mode, deflection: str) -> str:
     return f"{common}\n\n{ASSESSMENT if mode == 'ASSESSMENT' else TEACHING}"
 
 
-def session_config(cfg: Settings, locale: str, mode: Mode, deflection: str) -> dict[str, Any]:
-    """RealtimeSessionCreateRequest (research §D). Transcription language hints are not sent:
-    whether gpt-transcribe accepts `hi` is unverified (H2)."""
+def session_config(
+    cfg: Settings, instructions_text: str, tools: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """RealtimeSessionCreateRequest (research §D) with one purpose's instructions and only that
+    purpose's tools (SAFE-04). Transcription language hints are not sent: whether
+    gpt-transcribe accepts `hi` is unverified (H2)."""
     return {
         "type": "realtime",
         "model": cfg.openai_realtime_model,
-        "instructions": instructions(locale, mode, deflection),
+        "instructions": instructions_text,
         "output_modalities": ["audio"],
         "audio": {
             "input": {
@@ -65,7 +67,7 @@ def session_config(cfg: Settings, locale: str, mode: Mode, deflection: str) -> d
             "output": {"voice": cfg.openai_realtime_voice},
         },
         "include": ["item.input_audio_transcription.logprobs"],  # REL-02 (research §K)
-        "tools": tool_definitions("student_lesson"),
+        "tools": tools,
         "tool_choice": "auto",
     }
 
@@ -78,10 +80,11 @@ def turn_detection(push_to_talk: bool) -> dict[str, Any] | None:
     return None if push_to_talk else dict(VAD)
 
 
-def safety_identifier(cfg: Settings, student_id: str) -> str:
-    """A stable, non-reversible id for OpenAI-Safety-Identifier (research §A): HMAC, not the id."""
+def safety_identifier(cfg: Settings, user_id: str) -> str:
+    """A stable, non-reversible id for OpenAI-Safety-Identifier (research §A): HMAC, not the id.
+    The student id for lessons, the guardian's user id for the parent assistant."""
     key = cfg.secret_key.get_secret_value().encode()
-    return hmac.new(key, student_id.encode(), hashlib.sha256).hexdigest()
+    return hmac.new(key, user_id.encode(), hashlib.sha256).hexdigest()
 
 
 @dataclass(frozen=True)

@@ -10,6 +10,7 @@ import logging
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError
@@ -45,6 +46,7 @@ class Transcript:
     text: str
     mean_logprob: float | None = None  # REL-02: from the transcription's logprobs, if sent
     question_interrupted: bool = False  # REL-04: the question's reading was cut short
+    heard_at: datetime | None = None  # when the speaker started (schedule confirmation, §6.2)
 
 
 # ponytail: one global threshold, calibrated on the @live audio suite; per-locale if it drifts.
@@ -381,7 +383,8 @@ TOOLS: dict[str, tuple[type[BaseModel], Handler, str]] = {
         "End the lesson (completed, or the child asked to stop). Returns the verified summary.",
     ),
 }
-# SAFE-04: tool allow-list per session purpose. Parent tools arrive in Phase 6.
+# SAFE-04: tool allow-list for student_lesson sessions. parent_assistant sessions use only
+# app/parent_tools.py (its own registry and dispatch), so neither purpose can reach the other's.
 TOOLS_BY_PURPOSE: dict[str, list[str]] = {"student_lesson": list(TOOLS)}
 
 
