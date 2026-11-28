@@ -90,36 +90,39 @@ Every `make` target runs its tools inside containers.
 
 ## Environment variables
 
-Every variable has a default in `compose.yaml`, so `.env` is optional. [.env.example](.env.example) lists them all. "Read now" says whether the current code actually reads the variable. Variables marked "later" are passed through now so the table stays complete.
+Every variable has a default in `compose.yaml`, so `.env` is optional. [.env.example](.env.example) lists them all. The api, worker and migrate services all receive the same app settings, and each refuses unsafe production values at start (DEP-04, see the notes column). `api/tests/test_env_docs.py` fails if this table, `.env.example`, `compose.yaml` and the code disagree.
 
-| Variable | Service(s) | Required | Default | Purpose | Read now |
-|---|---|---|---|---|---|
-| `OPENAI_API_KEY` | api, worker | Only for voice, rubric grading and embeddings | *(empty)* | Server-side provider key. Never sent to the browser. | yes (voice calls, sideband, rubric grader) |
-| `OPENAI_BASE_URL` | api, worker | No | `https://api.openai.com/v1` | Provider base URL (the sideband URL is derived from it) | yes |
-| `OPENAI_REALTIME_MODEL` | api, worker | No | `gpt-realtime-2.1` | Realtime speech model ([research](docs/research/openai-realtime.md#e-model-ids-and-recommended-defaults)) | yes |
-| `OPENAI_REALTIME_VOICE` | api, worker | No | `marin` | Output voice (recommended by OpenAI; Hindi quality not yet tested) | yes |
-| `OPENAI_TRANSCRIBE_MODEL` | api, worker | No | `gpt-transcribe` | Input transcription used for grading (VOICE-08; WebRTC support is research item H1) | yes |
-| `OPENAI_GRADER_MODEL` | api, worker | No | `gpt-6-luna` | Rubric grader (structured output) for reasoning answers | yes |
-| `OPENAI_EMBEDDING_MODEL` | api, worker | No | `text-embedding-3-small` | Embeddings for doubt retrieval (pgvector `vector(1536)`); the worker embeds served content when a key is set | yes |
-| `APP_ENV` | api, worker, migrate | No | `development` | `development` or `production`: sets the `Secure` cookie flag and refuses demo seeding | yes (the full DEP-04 guard is later) |
-| `SECRET_KEY` | api, migrate | In production | `dev-only-insecure-secret-key-change-me` | JWT and CSRF signing | yes |
-| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | db (and the default `DATABASE_URL`) | No | `bologuru` / `bologuru` / `bologuru` | Database credentials | yes |
-| `DATABASE_URL` | api, worker, migrate | No | Built from the `POSTGRES_*` values | SQLAlchemy URL (`postgresql+asyncpg://…`) | read by api and migrate |
-| `REDIS_URL` | api, worker | No | `redis://redis:6379/0` | Redis | yes |
-| `APP_TIMEZONE` | api, migrate, worker | No | `Asia/Kolkata` | Default profile timezone for new child profiles | yes |
-| `CONTENT_SERVE_MODE` | api | No | `allow_drafts` | `allow_drafts` serves drafts with a "Draft – not yet teacher-reviewed" badge; `approved_only` serves approved variants only | yes |
-| `SEED_DEMO_DATA` | migrate | No | `true` | Seed the synthetic demo accounts. Refused when `APP_ENV=production`. | yes |
-| `DEMO_PASSWORD` | migrate | No | `bologuru-demo` | Password for the seeded demo accounts, set only when an account is first created | yes |
-| `STORE_RAW_AUDIO` | api, worker | No | `false` | Raw audio retention (off; no audio is stored) | later |
-| `TRANSCRIPT_RETENTION_DAYS` | worker | No | `30` | Transcript purge window | later |
-| `VOICE_MAX_SESSION_MINUTES` | api, worker | No | `20` | Voice session cap: the worker checkpoints and hangs up (SAFE-04) | yes |
-| `VOICE_SILENCE_PROMPT_SECONDS` | worker | No | `15` | REL-03: seconds of silence before one gentle authored prompt | yes |
-| `VOICE_SILENCE_PAUSE_SECONDS` | worker | No | `45` | REL-03: seconds of silence before auto-pause with a checkpoint | yes |
-| `VOICE_SIDEBAND_RECOVERY_SECONDS` | worker | No | `20` | REL-06: how long to try re-attaching a dropped sideband before ending gracefully (resume offered) | yes |
-| `PRICING_FILE` | api, worker | No | `/config/pricing.yaml` | Price table for per-session cost (OBS-02), baked into the image from `config/` | yes |
-| `WEB_PORT` / `API_PORT` | web / api (host ports) | No | `3000` / `8000` | Host ports | yes |
-| `LOG_LEVEL` | api, worker, migrate | No | `info` | Logging level | yes |
-| `API_INTERNAL_URL` | web | No | `http://api:8000` | API address used by the web server. It is also baked into the `/api/*` rewrite **at build time**. | yes |
+| Variable | Service(s) | Required | Default | Purpose |
+|---|---|---|---|---|
+| `OPENAI_API_KEY` | api, worker | Only for voice, rubric grading and embeddings | *(empty)* | Server-side provider key. Never sent to the browser. Empty = those features are disabled with a stated reason. |
+| `OPENAI_BASE_URL` | api, worker | No | `https://api.openai.com/v1` | Provider base URL (the sideband URL is derived from it) |
+| `OPENAI_REALTIME_MODEL` | api, worker | No | `gpt-realtime-2.1` | Realtime speech model ([research](docs/research/openai-realtime.md#e-model-ids-and-recommended-defaults)) |
+| `OPENAI_REALTIME_VOICE` | api, worker | No | `marin` | Output voice (Hindi quality not yet tested) |
+| `OPENAI_TRANSCRIBE_MODEL` | api, worker | No | `gpt-transcribe` | Input transcription used for grading and confirmations (VOICE-08; WebRTC support is research item H1) |
+| `OPENAI_GRADER_MODEL` | api, worker | No | `gpt-6-luna` | Rubric grader (structured output) |
+| `OPENAI_EMBEDDING_MODEL` | api, worker | No | `text-embedding-3-small` | Embeddings for doubt retrieval (pgvector `vector(1536)`) |
+| `APP_ENV` | api, worker, migrate | No | `development` | `production` sets the `Secure` cookie flag, hides `/api/docs`, and refuses the unsafe values marked below |
+| `SECRET_KEY` | api, worker, migrate | **Yes in production** | `dev-only-insecure-secret-key-change-me` | JWT and CSRF signing. Production refuses the default or anything under 32 characters. |
+| `SESSION_HOURS` | api | No | `12` | Guardian, reviewer and admin session lifetime |
+| `STUDENT_SESSION_HOURS` | api | No | `2` | Kid-mode (student) session lifetime |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | db (and the default `DATABASE_URL`) | No | `bologuru` / `bologuru` / `bologuru` | Database credentials |
+| `DATABASE_URL` | api, worker, migrate | No | Built from the `POSTGRES_*` values | SQLAlchemy URL (`postgresql+asyncpg://…`) |
+| `REDIS_URL` | api, worker | No | `redis://redis:6379/0` | Redis (rate limits, token revocation, voice queue and leases, pub/sub) |
+| `APP_TIMEZONE` | api, worker, migrate | No | `Asia/Kolkata` | Default profile timezone for new child profiles |
+| `CONTENT_SERVE_MODE` | api, worker, migrate | No | `allow_drafts` | `allow_drafts` serves drafts with a "Draft – not yet teacher-reviewed" badge; `approved_only` serves approved variants only. Production refuses `allow_drafts`. |
+| `CONTENT_DIR` | api, migrate | No | `/content` | Where authored content is read from (baked into the image) |
+| `SEED_DEMO_DATA` | migrate | No | `true` | Seed the synthetic demo accounts. Production refuses `true`. |
+| `DEMO_PASSWORD` | migrate | No | `bologuru-demo` | Password for the seeded demo accounts, set only when an account is first created |
+| `STORE_RAW_AUDIO` | api, worker, migrate | No | `false` | Raw audio is never stored; `true` is refused at start in every environment (SAFE-02) |
+| `TRANSCRIPT_RETENTION_DAYS` | worker | No | `30` | The worker purges the child's words (answers, grader quotes, unanswered questions) after this many days; verdicts are kept (SAFE-02) |
+| `VOICE_MAX_SESSION_MINUTES` | worker | No | `20` | Voice session cap: the worker checkpoints and hangs up (SAFE-04) |
+| `VOICE_SILENCE_PROMPT_SECONDS` | worker | No | `15` | REL-03: seconds of silence before one gentle authored prompt |
+| `VOICE_SILENCE_PAUSE_SECONDS` | worker | No | `45` | REL-03: seconds of silence before auto-pause with a checkpoint |
+| `VOICE_SIDEBAND_RECOVERY_SECONDS` | worker | No | `20` | REL-06: how long to try re-attaching a dropped sideband before ending gracefully |
+| `PRICING_FILE` | worker | No | `/config/pricing.yaml` | Price table for per-session cost (OBS-02), baked into the image from `config/` |
+| `LOG_LEVEL` | api, worker, migrate | No | `info` | Logging level |
+| `WEB_PORT` / `API_PORT` | web / api (host ports) | No | `3000` / `8000` | Host ports. In a real deployment, publish only the web port behind TLS. |
+| `API_INTERNAL_URL` | web | No | `http://api:8000` | API address used by the web server. It is also baked into the `/api/*` rewrite **at build time**. |
 
 ## Repository layout
 
