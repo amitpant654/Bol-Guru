@@ -67,6 +67,7 @@ services:
       <<: [*app-env, *openai-env]
       OPENAI_REALTIME_VOICE: ${OPENAI_REALTIME_VOICE:-marin}
       OPENAI_TRANSCRIBE_MODEL: ${OPENAI_TRANSCRIBE_MODEL:-gpt-transcribe}
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
       SECRET_KEY: ${SECRET_KEY:-dev-only-insecure-secret-key-change-me}
       CONTENT_SERVE_MODE: ${CONTENT_SERVE_MODE:-allow_drafts}
       VOICE_MAX_SESSION_MINUTES: ${VOICE_MAX_SESSION_MINUTES:-20}

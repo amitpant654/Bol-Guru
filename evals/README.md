@@ -1,13 +1,13 @@
 # evals/
 
-Quality evaluation sets per SPEC OBS-03.
+Quality evaluation sets per SPEC OBS-03. Each set is run by a pytest file that prints the figures recorded in `docs/metrics/phase-N.md`.
 
 | Set | File | Run by | Since |
 |---|---|---|---|
-| Fraction/number parser (en, hi, Hinglish, Devanagari, ambiguous) | `parser/fractions.yaml` | `api/tests/test_numbers.py` (every row is a test case) | Phase 2 |
+| Fraction/number parser (en, hi, Hinglish, Devanagari, ambiguous) | `parser/fractions.yaml` | `api/tests/test_numbers.py` | Phase 2 |
+| Misconception tagger (Maths, Science) | `misconceptions/tagger.yaml` | `api/tests/test_tagger_eval.py` | Phase 3 |
+| English grader (precision/recall; deterministic tier keyless, rubric tier `@live`) | `english/grader.yaml` | `api/tests/test_english_eval.py`, `test_live_phase4.py` | Phase 4 |
+| Science doubt retrieval (hit / false-match rate) | `retrieval/science.yaml` | `api/tests/test_retrieval_eval.py` | Phase 4 |
 | Hinglish code-switch utterances | — | — | later (Phase 5) |
-| English grammar grader | — | — | later (Phase 4) |
-| Science retrieval | — | — | later (Phase 4) |
 
-The parser table was authored by the same author as the parser (AI draft), so its accuracy is an
-upper bound until a native reviewer adds independent rows (blocker 3 in `docs/PHASES.md`).
+The same author (Claude, AI draft) wrote these tables and the code they test, so the figures are upper bounds until a teacher and a native Hindi speaker add independent rows (blocker 3).

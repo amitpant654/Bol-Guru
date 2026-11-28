@@ -8,56 +8,46 @@ Claude Code updates this file at the end of every phase. A phase is "done" only 
 | 1 Auth, curriculum and bilingual material | **done**: owner signed off 2026-11-28 | `phase-1` | Phase 1 report (in session) |
 | 2 Live Maths voice and grading | **partial**: keyless exit-gate items pass locally (2026-11-28); live voice not run (no key yet) | | Phase 2 report (in session) |
 | 3 Remediation and material viewer | **keyless exit gate passed locally (2026-11-28)**; the `@live` mastered/voice checks wait on the key | | Phase 3 report (in session) |
-| 4 English and Science | not started | | |
+| 4 English and Science | **keyless exit gate passed locally (2026-11-28)**; rubric-tier, accent-audio and voice checks wait on the key | | Phase 4 report (in session) |
 | 5 Bilingual robustness and recovery | not started | | |
 | 6 Parent dashboard and voice assistant | not started | | |
 | 7 Security, testing and deployment | not started | | |
 
 ## Current phase
-Phase 3: remediation, mastery, spaced revision and the material viewer. Everything that runs without a key passes locally. The `@live` checks (mastered with the real rubric grader, step highlights driven by the voice tutor) wait on the key, like Phase 2's live gate (blocker 4).
-
-Phase 2 itself is still **partial**: its live voice check also waits on the key. Phase 1 was signed off and tagged `phase-1` on 2026-11-28.
+Phase 4: English and Science at the Maths bar. Everything that runs without a key passes locally. Phases 2–4 each have `@live` checks waiting on the key (blocker 4). Phase 1 is signed off and tagged `phase-1`.
 
 ## What works (with demo steps)
-From a clean clone, run `docker compose up --build` and open http://localhost:3000. The demo credentials are in the README; the password is `bologuru-demo`.
+From a clean clone, run `docker compose up --build` and open http://localhost:3000. The demo credentials are in the README; the password is `bologuru-demo`. Demo child Asha (Class 6) has all three subjects.
 
-1. **SCN-MATH-01, complete (text mode, no key):**
-   - Steps: guardian, then an `en-IN` child, then *Start session*, then *Learn: Adding fractions with different denominators*, *Start the lesson* and *Continue*.
-   - "two sixths": tagged `added_denominators`, with the authored misconception remediation and the worked example.
-   - The **viewer** shows the worked example with its static SVG illustration (alt text, draft badge). *Next step* moves the highlighted step and its caption.
-   - *Continue*, then "three fourths": the recheck. It never counts toward mastery (ADR-0007).
-   - "How did you get that?": the answer is stored, ungraded without a key.
-   - Two **new** practice items (5/6, 7/8): each counts if answered with no hints.
-   - The transfer problem (11/12), then a summary with completion and mastery shown separately.
-2. **My progress (CUR-05):**
-   - "Covered 2 of 8 lesson blocks"
-   - "Not mastered yet: practice 2/2 ✓, explanation not checked (no grader), new problem solved without hints ✓"
-   - Revision status
-3. **Mastery (ENG-04):** recorded only after the practice threshold, a rubric-checked explanation and a transfer answer with no hints. The evidence (attempt ids, thresholds, rule version) is stored. Proven with a test-double grader in pytest; live: not run.
-4. **Gap routing:**
-   - Answering "2/4" to the first question (`numerators_not_scaled`) checkpoints the lesson and offers *Practise the earlier skill first* (Equivalent fractions).
-   - *Continue where I stopped* re-asks the same question.
-5. **Hints (UX-02):** progressive levels 1..n on practice items, recorded per attempt (`hints_used`). A hinted answer is not independent.
-6. **Spaced revision (ENG-07):**
-   - The worker schedules review 0 when an objective is mastered.
-   - Due items show on the student home page as *Revise: …*.
-   - A revision session moves the schedule: all correct goes to the next interval; any wrong goes back to the first.
-7. **Viewer events (ENG-08 client):** the client drops unknown, duplicate, stale and unknown-block events. Voice uses the same `ContentStep` event through the `set_authored_content_step` tool.
-8. **UX-04:** an offline banner, plus the listening/hearing/thinking/speaking/paused states from Phase 2.
-9. Everything from Phases 1 and 2 still works and is still tested, including the text-mode chapter test with confirm, "bas karo" and resume.
+1. **English, SCN-ENG-01 (text, no key):** *Learn: Past-time words with the simple past*.
+   - "Yesterday I go to school." gets the authored correction "For yesterday, say 'went'. Try again." and the remediation block (`present_for_past`).
+   - After *Continue*, "Yesterday I went to school." is correct.
+   - Three objectives: regular `-ed`, irregular verbs and time words, from Class 6 *Poorvi* Unit 2. Grading is deterministic form matching (ENG-03 tier 1): it never sees audio, so accent can't matter (LANG-05).
+2. **Science, SCN-SCI-01 (text, no key):** *Learn: What evaporation is*, then *Ask a question*.
+   - "Why does water evaporate?" is answered **only** from a served lesson block, followed by a real-life prediction question, then the lesson continues where it was.
+   - "Why is the sky blue?" gets the authored "I don't have a reviewed lesson on that yet" reply, and a gap-log row is written.
+   - Three objectives from Class 6 *Curiosity* Ch 8.
+3. **Without a key:** open-ended questions show "Answer checker unavailable (OPENAI_API_KEY not set)". The answer is saved, never counted as wrong and never remediated.
+4. **With a key** (not run yet): the rubric grader (ENG-03 tier 2, subject-aware) checks open answers and undecided English forms. The worker embeds served content, and doubts also match by embeddings. The voice tutor gets the new `find_reviewed_answer` tool (ADR-0008).
+5. Everything from Phases 1–3 still works and is still tested: Maths lessons with remediation, viewer, mastery, revision, chapter test, controls and voice plumbing.
 
 ## What doesn't work yet
-- **No live provider run yet** (no key). Phase 2's voice gate and Phase 3's `@live` checks have not run. H1–H4 and H10 are unverified.
-- Keyless, no objective can reach *mastered*, because explanations aren't graded (owner decision; ADR-0007).
-- Only o3 has an authored gap mapping. The 3 illustrations and the mapping are AI drafts awaiting teacher review.
-- A wrong answer equal in value to an authored misconception but in another form ("one third" for "2/6") is graded wrong but not tagged (see `docs/metrics/phase-3.md`).
-- Mastery is never revoked, and a failed revision only resets the schedule.
-- Not in this phase: transcript purge (SAFE-02), sideband/WebRTC recovery (REL-02..07, Phase 5), English and Science (Phase 4), parent dashboard (Phase 6), offline mode / service worker, token revocation (ADR-0005).
+- **No live provider run yet** (no key):
+  - the Phase 2 voice gate
+  - the Phase 3 `@live` mastered/voice-viewer checks
+  - the Phase 4 rubric tier, accent-by-audio test, hybrid retrieval and voice SCN-ENG-01/SCN-SCI-01
+  - research items H1–H4 and H10 are unverified.
+- Keyless, no objective can be *mastered* (explanations aren't graded; ADR-0007). English open answers and Science predictions are saved unchecked.
+- English tier 1 abstains on wrong forms that aren't authored error forms (21% of eval rows); keyless, those answers are asked again.
+- Doubt retrieval misses Hinglish questions in Latin script without embeddings, and misses questions no block covers (logged as gaps).
+- The gap log keeps the child's question text; there is no purge job yet (SAFE-02). Data is synthetic.
+- Content is entirely AI-drafted and unreviewed.
+- Not in this phase: recovery hardening (Phase 5), parent dashboard (Phase 6), offline mode, token revocation.
 
 ## Blockers (numbered: what's needed and from whom)
-1. **Phase 2 and Phase 3 sign-off (owner), after blocker 4.** Phase 1 was signed off on 2026-11-28: `phase-1` tags `abef1b6`. `main` and the tags are pushed, and CI runs on GitHub.
-2. **English seed chapter (owner, before Phase 4).** Class 4 *Santoor* Ch 9, or Class 6 *Poorvi* Unit 2? See `docs/research/ncert.md`.
-3. **Content review (teacher and native Hindi speaker).** All 98 Maths variants are drafts. Hindi wording, terminology (हर/अंश, ल.स.) and the lexicon entries need a native review. Leave approval to a human reviewer.
+1. **Phase 2, 3 and 4 sign-off (owner), after blocker 4.** Phase 1 was signed off on 2026-11-28: `phase-1` tags `abef1b6`. `main` and the tags are pushed, and CI runs on GitHub.
+2. ~~English seed chapter~~: resolved 2026-11-28 (Class 6 *Poorvi* Unit 2; ADR-0008).
+3. **Content review (teacher and native Hindi speaker).** All 262 variants (Maths, English, Science) are drafts, along with the eval tables. Hindi wording, terminology (हर/अंश, ल.स.) and the lexicon entries need a native review. Leave approval to a human reviewer.
 4. **Live voice (owner adds `OPENAI_API_KEY` to the local, gitignored `.env`).** Needed to close Phase 2. Then I run:
    - `make audio-fixtures`
    - `make test-live`: models, rubric grader, H1 over WebSocket, H2 Hindi hints
@@ -78,6 +68,8 @@ From a clean clone, run `docker compose up --build` and open http://localhost:30
 
 ## Skipped tests (and why)
 All of these are **not run**, because `OPENAI_API_KEY` is not set:
+- `api/tests/test_live_phase4.py`: the English rubric tier on undecided rows, and the LANG-05 three-accent tests (2 parameters)
+- `tests/e2e/phase4.live.spec.ts`: "@live SCN-ENG-01 by voice" and "@live SCN-SCI-01 by voice"
 - `tests/e2e/phase3.live.spec.ts`: "@live SCN-MATH-01 with the real rubric grader is mastered"
 - The Phase 3 voice-viewer assertions inside "@live SCN-MATH-01 by voice"
 - `api/tests/test_live_models.py::test_configured_model_exists` (4 parameters)

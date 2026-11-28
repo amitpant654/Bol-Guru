@@ -37,6 +37,8 @@ You can also create your own guardian account at `/signup`. All child profiles m
 2. **Text-mode lesson (no key needed, SCN-MATH-01):** choose *Learn: …different denominators* (Asha's language is Hindi; add an `en-IN` child for English) → *Start the lesson* → *Continue*. Answer `two sixths` (the tutor tags the mistake and shows the worked example) → *Continue* → `three fourths` → explain how you got it (stored ungraded without a key) → answer the water-tank problem with `11/12` → summary.
    - Phase 3: after the worked example appears, the **viewer** shows its illustration and steps; *Next step* moves the highlight. After the recheck and the explanation come two new practice items, then the transfer problem. *My progress* shows "Covered 2 of 8 lesson blocks" and "Not mastered yet: … explanation not checked (no grader)" (mastery needs a checked explanation, ADR-0007).
    - **Gap routing:** answer `2/4` to the first question: you are sent to *Equivalent fractions* first, and *Continue where I stopped* brings you back to the same question.
+   - **English (SCN-ENG-01):** *Learn: Past-time words with the simple past*: answer "Yesterday I go to school." and you hear "For yesterday, say 'went'. Try again."; "Yesterday I went to school." is accepted.
+   - **Science doubts (SCN-SCI-01):** in *Learn: What evaporation is*, type "Why does water evaporate?" in *Ask a question*: the answer comes only from the lesson, then a prediction question (marked "answer checker unavailable" without a key). "Why is the sky blue?" gets "I don't have a reviewed lesson on that yet" and is logged for authors.
 3. **Chapter test (SCN-TEST-01):** back on *My lessons*, choose *Chapter test*. Answer one question at a time; try `nau gyarah` (you are asked to confirm 9/11), type `bas karo` mid-test, reload, and choose *Continue where I stopped*.
 4. **Voice:** without a key the lesson page shows "Voice unavailable: OPENAI_API_KEY is not set on the server". With a key in `.env`, choose *Talk instead (voice)* on a secure origin (`http://localhost:3000` counts) and allow the microphone.
 5. Choose *Return to parent*, then sign in as the reviewer. Open an item and compare `en-IN` with `hi-IN`, then approve or reject.
@@ -96,7 +98,7 @@ Every variable has a default in `compose.yaml`, so `.env` is optional. [.env.exa
 | `OPENAI_REALTIME_VOICE` | api, worker | No | `marin` | Output voice (recommended by OpenAI; Hindi quality not yet tested) | yes |
 | `OPENAI_TRANSCRIBE_MODEL` | api, worker | No | `gpt-transcribe` | Input transcription used for grading (VOICE-08; WebRTC support is research item H1) | yes |
 | `OPENAI_GRADER_MODEL` | api, worker | No | `gpt-6-luna` | Rubric grader (structured output) for reasoning answers | yes |
-| `OPENAI_EMBEDDING_MODEL` | worker | No | `text-embedding-3-small` | Content embeddings for pgvector | live tests only |
+| `OPENAI_EMBEDDING_MODEL` | api, worker | No | `text-embedding-3-small` | Embeddings for doubt retrieval (pgvector `vector(1536)`); the worker embeds served content when a key is set | yes |
 | `APP_ENV` | api, worker, migrate | No | `development` | `development` or `production`: sets the `Secure` cookie flag and refuses demo seeding | yes (the full DEP-04 guard is later) |
 | `SECRET_KEY` | api, migrate | In production | `dev-only-insecure-secret-key-change-me` | JWT and CSRF signing | yes |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | db (and the default `DATABASE_URL`) | No | `bologuru` / `bologuru` / `bologuru` | Database credentials | yes |
@@ -123,17 +125,19 @@ Every variable has a default in `compose.yaml`, so `.env` is optional. [.env.exa
 | `api/app/tutor/`, `api/app/grading/` | Engine (pure state machine), lesson service, mastery rule, spaced revision, voice tools, number parser and graders |
 | `web/` | Next.js App Router (TypeScript strict) with a PWA manifest. The status page is at `/`. |
 | `content/` | Authored content (YAML), JSON Schemas, language packs. See [content/README.md](content/README.md). |
-| `evals/` | Eval sets: the fraction/number parser table (`evals/parser/fractions.yaml`) and the misconception tagger (`evals/misconceptions/tagger.yaml`). |
+| `evals/` | Eval sets: number parser, misconception tagger, English grader and Science retrieval (see `evals/README.md`). |
 | `config/pricing.yaml` | Provider prices with source URL and retrieval date (OBS-02) |
 | `docs/` | Spec, phase status, research (`research/`), decisions (`decisions/`), metrics (`metrics/`) |
 | `tests/e2e/` | Playwright end-to-end tests |
 
-## Known limitations (Phase 3)
+## Known limitations (Phase 4)
 
 - Voice has **not been run live yet** (no key during the build). Research items H1–H4 and H10 are open; see `docs/PHASES.md`.
 - Without a key, reasoning answers ("Kaise nikala?") are stored **ungraded**, so no objective can be *mastered* keyless; progress says so plainly (ADR-0007).
 - Only o3 has an authored gap mapping (to o1); the 3 illustrations and the mapping are AI drafts awaiting teacher review.
 - No parent dashboard yet (Phase 6).
+- Without a key, open-ended answers (English "tell me what you did yesterday", Science predictions) are saved but **not checked**, and English answers with an unlisted wrong form are asked again.
+- Doubts are matched by full-text search keyless; Hinglish questions in Latin script are not matched until embeddings exist. Unmatched questions are stored with the child's words (synthetic profiles only; no purge job yet).
 - Transcripts in `attempts.answer_text` are not purged yet (SAFE-02 job is later). All data is synthetic.
 - All content is an **AI-drafted, unreviewed** set for one chapter (Class 6 *Ganita Prakash* Ch 7, three objectives). The Hindi text needs a native-speaker review.
 - The UI is in English. The Hindi UI strings exist in the language pack but aren't wired in yet.

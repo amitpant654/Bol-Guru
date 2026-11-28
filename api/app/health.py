@@ -103,7 +103,7 @@ async def health(
     )
     body = Health(
         status="ok" if db.ok and rds.ok and worker.ok else "degraded",
-        phase=3,
+        phase=4,
         db=db,
         redis=rds,
         worker=worker,
