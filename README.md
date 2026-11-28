@@ -111,6 +111,9 @@ Every variable has a default in `compose.yaml`, so `.env` is optional. [.env.exa
 | `STORE_RAW_AUDIO` | api, worker | No | `false` | Raw audio retention (off; no audio is stored) | later |
 | `TRANSCRIPT_RETENTION_DAYS` | worker | No | `30` | Transcript purge window | later |
 | `VOICE_MAX_SESSION_MINUTES` | api, worker | No | `20` | Voice session cap: the worker checkpoints and hangs up (SAFE-04) | yes |
+| `VOICE_SILENCE_PROMPT_SECONDS` | worker | No | `15` | REL-03: seconds of silence before one gentle authored prompt | yes |
+| `VOICE_SILENCE_PAUSE_SECONDS` | worker | No | `45` | REL-03: seconds of silence before auto-pause with a checkpoint | yes |
+| `VOICE_SIDEBAND_RECOVERY_SECONDS` | worker | No | `20` | REL-06: how long to try re-attaching a dropped sideband before ending gracefully (resume offered) | yes |
 | `PRICING_FILE` | api, worker | No | `/config/pricing.yaml` | Price table for per-session cost (OBS-02), baked into the image from `config/` | yes |
 | `WEB_PORT` / `API_PORT` | web / api (host ports) | No | `3000` / `8000` | Host ports | yes |
 | `LOG_LEVEL` | api, worker, migrate | No | `info` | Logging level | yes |

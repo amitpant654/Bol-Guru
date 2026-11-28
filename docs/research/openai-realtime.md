@@ -386,3 +386,20 @@ Re-checked before Phase 2 coding, for every endpoint and event the Phase 2 code 
 **PostgreSQL, for the retrieval index** (not OpenAI; recorded here for one place to look):
 - The `jsonb_to_tsvector(regconfig, jsonb, jsonb)` signature and the `["string"]` filter are documented at https://www.postgresql.org/docs/18/functions-textsearch.html.
 - Its volatility comes from the server catalog: `pg_proc.provolatile = 'i'` (IMMUTABLE) on PostgreSQL 18.7, our `pgvector/pgvector:0.8.7-pg18-trixie` image. The one-argument-config-less form is `s` (STABLE). So the generated column must pass an explicit `regconfig`.
+
+## K. Phase 5 additions (accessed 2026-11-28)
+
+**Transcription log-probabilities** (REL-02 low-confidence gate):
+- Sources: https://developers.openai.com/api/reference/resources/realtime/server-events (schema read partly through the fetch summary) and https://developers.openai.com/api/reference/resources/realtime/subresources/calls/methods/create (verbatim).
+- The calls-create `session` object takes `include: optional array of "item.input_audio_transcription.logprobs"`, described as "Include logprobs for input audio transcription". So it can be set in the session config sent to `POST /v1/realtime/calls`.
+- **`...input_audio_transcription.completed` and `.delta`:** `logprobs` is an optional array of `{token: string, logprob: number, bytes: number[]}` or null. The delta event says: "These can be enabled by configuring the session with `"include": ["item.input_audio_transcription.logprobs"]`".
+- **What the gate does:** BoloGuru computes the mean `logprob` over the completed event's tokens. When `logprobs` is absent, no confidence gate is applied (the parser's own `needs_confirmation` still applies).
+
+**Retries** (REL-05):
+- Sources: https://developers.openai.com/api/docs/guides/rate-limits and https://developers.openai.com/api/docs/guides/error-codes.
+- **`Retry-After`:** "Treat this value as a minimum: wait at least that long and add a small random delay so multiple clients don't retry at the same time."
+- **Do not retry:** "Don't retry quota, billing, or other errors that require you to take action." The 429 codes that need action are `credit_balance_exhausted`, `organization_spend_limit_exceeded`, `project_spend_limit_exceeded` and `organization_usage_limit_exceeded`; the type can be `insufficient_quota`.
+- **Retryable:** 429 `slow_down` (`rate_limit_error`) and 503 `server_is_overloaded` (`service_unavailable_error`: "Follow the `Retry-After` header when it's present, then retry your request").
+
+**Sideband disconnects:** still **UNVERIFIED (H3)**. The Realtime section of https://developers.openai.com/api/docs/guides/voice-server-controls says nothing on reconnecting with the same `call_id`, or on what happens to the call when the sideband closes. The only GPT-Live text about reconnects concerns a different API.
+- BoloGuru attempts the reconnect within `VOICE_SIDEBAND_RECOVERY_SECONDS` and always keeps the graceful end-and-resume path.

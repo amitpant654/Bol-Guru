@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     openai_grader_model: str = "gpt-6-luna"
     openai_embedding_model: str = "text-embedding-3-small"
     voice_max_session_minutes: int = 20
+    voice_silence_prompt_seconds: int = 15  # REL-03 (ADR-0009)
+    voice_silence_pause_seconds: int = 45
+    voice_sideband_recovery_seconds: int = 20  # REL-06
     pricing_file: str = "/config/pricing.yaml"
     log_level: str = "info"
     app_timezone: str = "Asia/Kolkata"
