@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { fillChildLogin, signInAsChild } from "./helpers";
 
 // @live (make test-e2e-live): SCN-MATH-01 in text mode with the real rubric grader
 // (OPENAI_GRADER_MODEL) -> the progress page records Mastered (ENG-04).
@@ -23,8 +24,9 @@ test("@live SCN-MATH-01 with the real rubric grader is mastered", async ({ page 
   await page.getByLabel("Display name (synthetic)").fill("Live P3 (synthetic)");
   await page.getByLabel("Class").selectOption("6");
   await page.getByLabel("Preferred language").selectOption("en-IN");
+  await fillChildLogin(page);
   await page.getByRole("button", { name: "Create profile" }).click();
-  await page.getByRole("button", { name: /Start session as/ }).click();
+  await signInAsChild(page);
   await page.getByRole("link", { name: "Learn: Adding fractions with different denominators" }).click();
   await page.getByRole("button", { name: "Start the lesson" }).click();
   await page.getByRole("button", { name: "Continue" }).click();

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { fillChildLogin, signInAsChild } from "./helpers";
 
 // Phase 7 (ADR-0011): security headers, a CSP that the real pages never violate, a service
 // worker that caches no API or page response, and WCAG 2.1 AA checks (UX-04).
@@ -36,6 +37,7 @@ async function guardianWithChild(page: Page): Promise<string> {
   await page.getByLabel("Display name (synthetic)").fill("Sec Child (synthetic)");
   await page.getByLabel("Class").selectOption("6");
   await page.getByLabel("Preferred language").selectOption("en-IN");
+  await fillChildLogin(page);
   await page.getByRole("button", { name: "Create profile" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Sec Child (synthetic)" })).toBeVisible();
   return page.url().split("/").pop()!;
@@ -67,7 +69,7 @@ test("no CSP violations across the guardian, report, lesson and reviewer pages",
   await expect(page.locator(".meter").first()).toBeVisible();
   expect(await cspEvents(page)).toEqual([]);
   await page.goto(`/parent/children/${child}`);
-  await page.getByRole("button", { name: /Start session as/ }).click();
+  await signInAsChild(page);
   await page.getByRole("link", { name: "Learn: Adding fractions with different denominators" }).click();
   await page.getByRole("button", { name: "Start the lesson" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
@@ -131,7 +133,7 @@ test("UX-04: WCAG 2.1 AA checks pass on the main pages", async ({ page }) => {
   await expect(page.locator(".meter").first()).toBeVisible();
   await scan("report");
   await page.goto(`/parent/children/${child}`);
-  await page.getByRole("button", { name: /Start session as/ }).click();
+  await signInAsChild(page);
   await scan("student home");
   await page.getByRole("link", { name: "Learn: Adding fractions with different denominators" }).click();
   await page.getByRole("button", { name: "Start the lesson" }).click();

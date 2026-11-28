@@ -9,7 +9,7 @@ export type Health = {
   worker: { ok: boolean; last_heartbeat: string | null; error: string | null };
   voice: { configured: boolean; reason: string | null };
   // AUTH-07: seeded synthetic demo logins, present only in development with the demo seed.
-  demo?: { accounts: { role: "guardian" | "reviewer" | "admin"; email: string }[]; password: string | null } | null;
+  demo?: { accounts: { role: "guardian" | "child" | "reviewer" | "admin"; email: string }[]; password: string | null } | null;
 };
 
 export type HealthResult =

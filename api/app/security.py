@@ -13,7 +13,7 @@ from typing import Annotated, Any, Literal
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, BeforeValidator, StringConstraints
 
 from app.config import settings
 
@@ -25,6 +25,13 @@ Email = Annotated[
     StringConstraints(
         strip_whitespace=True, to_lower=True, max_length=320, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
     ),
+]
+
+# ADR-0012: a child's sign-in name, set by the guardian (also a DB CHECK, migration 0008).
+ChildUsername = Annotated[
+    str,
+    BeforeValidator(lambda v: v.strip().lower() if isinstance(v, str) else v),
+    StringConstraints(pattern=r"^[a-z0-9][a-z0-9._-]{2,31}$"),
 ]
 
 # argon2-cffi's PasswordHasher defaults to argon2id (RFC 9106 low-memory profile).
@@ -49,15 +56,19 @@ class TokenClaims(BaseModel):
     fid: str | None = None  # family id (guardian, student)
     jti: str
     exp: int
+    ver: int | None = None  # students only: Student.session_epoch at sign-in (ADR-0012)
 
 
-def issue_token(sub: uuid.UUID, role: Role, family_id: uuid.UUID | None, hours: int) -> TokenClaims:
+def issue_token(
+    sub: uuid.UUID, role: Role, family_id: uuid.UUID | None, hours: int, ver: int | None = None
+) -> TokenClaims:
     claims = TokenClaims(
         sub=str(sub),
         role=role,
         fid=str(family_id) if family_id else None,
         jti=secrets.token_hex(16),
         exp=int((datetime.now(UTC) + timedelta(hours=hours)).timestamp()),
+        ver=ver,
     )
     return claims
 

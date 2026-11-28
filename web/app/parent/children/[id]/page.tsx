@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChildForm } from "@/components/child-form";
+import { ChildForm, LoginFields } from "@/components/child-form";
 import { Header } from "@/components/header";
 import { ScheduleEditor } from "@/components/schedule-editor";
 import { useMe } from "@/components/use-me";
@@ -61,22 +61,35 @@ export default function ChildPage() {
             {error}
           </p>
         )}
-        <section aria-labelledby="session-h">
-          <h2 id="session-h">Start a lesson session</h2>
+        <section aria-labelledby="login-h">
+          <h2 id="login-h">Child sign-in</h2>
           <p className="note">
-            This switches this browser to kid mode. To come back, sign in again as the guardian.
+            {child.can_sign_in ? (
+              <>
+                {child.display_name} signs in on the Child tab with the username <code>{child.username}</code>. Saving a new
+                username or password signs them out everywhere.
+              </>
+            ) : (
+              <>Set a username and password so {child.display_name} can sign in.</>
+            )}
           </p>
-          <button
-            type="button"
-            onClick={() =>
+          <form
+            className="stack"
+            action={(form) =>
               run(async () => {
-                await api(`/api/students/${child.id}/session`, { method: "POST" });
-                router.push("/student");
-              }, "Starting…")
+                const username = String(form.get("username") ?? "").trim();
+                const password = String(form.get("password") ?? "");
+                const body = {
+                  ...(username && username !== child.username ? { username } : {}),
+                  ...(password ? { password } : {}),
+                };
+                setChild(await api<Student>(`/api/students/${child.id}/login`, { method: "PUT", body }));
+              }, "Sign-in saved.")
             }
           >
-            Start session as {child.display_name}
-          </button>
+            <LoginFields required={!child.can_sign_in} username={child.username} />
+            <button type="submit">Save sign-in</button>
+          </form>
         </section>
         <section aria-labelledby="profile-h">
           <h2 id="profile-h">Profile</h2>

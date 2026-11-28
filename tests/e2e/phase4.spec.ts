@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { fillChildLogin, signInAsChild } from "./helpers";
 
 // Phase 4, keyless: English SCN-ENG-01 and Science SCN-SCI-01 in text mode (ADR-0008).
 
@@ -19,8 +20,9 @@ async function kidSession(page: Page, name: string): Promise<void> {
   await page.getByRole("checkbox", { name: "English" }).check();
   await page.getByLabel("Science").check();
   await page.getByLabel("Preferred language").selectOption("en-IN");
+  await fillChildLogin(page);
   await page.getByRole("button", { name: "Create profile" }).click();
-  await page.getByRole("button", { name: /Start session as/ }).click();
+  await signInAsChild(page);
   await expect(page).toHaveURL(/\/student$/);
 }
 

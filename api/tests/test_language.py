@@ -18,7 +18,7 @@ from app.deps import SessionLocal, redis_client
 from app.grading.numbers import Lexicon, language_request, option_number
 from app.models import LessonSession
 from app.voice.sideband import CallRunner
-from tests.conftest import NewClient, add_child, csrf, signup_guardian
+from tests.conftest import NewClient, add_child, child_signs_in, csrf, signup_guardian
 from tests.fake_realtime import FakeRealtime, load
 from tests.roles import as_student
 
@@ -132,7 +132,7 @@ async def test_hinglish_choice_is_understood(new_client: NewClient) -> None:
     c = await new_client()
     await signup_guardian(c)
     child = await add_child(c, subjects=["mathematics", "english", "science"])
-    await c.post(f"/api/students/{child}/session", headers=csrf(c))
+    await child_signs_in(c, child)
     v = await at_diag(c, "science.c6.water.s2-faster-slower.lesson")
     assert v["question_id"].endswith("s2-faster-slower.diag-1")  # spread / folded / same
     assert (await say(c, v["session_id"], "pehla wala"))["verdict"] == "correct"

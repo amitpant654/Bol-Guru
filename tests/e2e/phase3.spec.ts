@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { fillChildLogin, signInAsChild } from "./helpers";
 
 // Phase 3, keyless: remediation with the authored viewer (illustration + step highlights),
 // recheck, reasoning, new practice, transfer, then an honest progress page; and gap routing.
@@ -18,8 +19,9 @@ async function kidSession(page: Page, name: string): Promise<void> {
   await page.getByLabel("Display name (synthetic)").fill(name);
   await page.getByLabel("Class").selectOption("6");
   await page.getByLabel("Preferred language").selectOption("en-IN");
+  await fillChildLogin(page);
   await page.getByRole("button", { name: "Create profile" }).click();
-  await page.getByRole("button", { name: /Start session as/ }).click();
+  await signInAsChild(page);
   await expect(page).toHaveURL(/\/student$/);
 }
 

@@ -19,6 +19,7 @@ export default function NewChild() {
       <main>
         <h1>Add a child</h1>
         <ChildForm
+          withLogin
           submitLabel="Create profile"
           onSubmit={async (value) => {
             try {

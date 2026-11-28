@@ -71,6 +71,8 @@ export type Student = {
   goals: string[];
   timezone: string;
   synthetic: boolean;
+  username: string | null; // the child's own sign-in (ADR-0012); never the password
+  can_sign_in: boolean;
   schedule: Slot[];
 };
 

@@ -15,7 +15,7 @@
 
 | ID | Obligation (short) | Status | What exists / what is still needed |
 |---|---|---|---|
-| DPDP-01/02 | A child is under 18; the guardian is the Data Principal | ✅ | Only guardians have accounts and rights. Children reach the app only through kid mode, which a guardian starts (AUTH-03). |
+| DPDP-01/02 | A child is under 18; the guardian is the Data Principal | ✅ | Guardians hold the rights and manage everything. Children have their own sign-in (a username and password), but only the guardian creates, resets or deletes it (ADR-0012); a child can only learn and see their own progress. The username is child data: the form asks for one that isn't the child's real name. |
 | DPDP-03 | Verifiable parental consent before any processing | ⚠️ | A versioned consent is required before creating a child or starting a session (AUTH-06; `test_students.py::test_create_requires_consent`). The consent text is a placeholder (`api/app/consent.py`), and nothing verifies the consent comes from a parent. |
 | DPDP-04/05 | Rule 10: due diligence that the parent is an identifiable adult (DigiLocker-style token) | ❌ | Signup checks email shape only. Needed: an adult and identity check (Rule 10(1)(a) or (b)), logging the method and the evidence reference. |
 | DPDP-06 | Nothing likely to harm the child's well-being | ⚠️ | All lesson content is pre-authored. The voice model speaks authored text and gives an authored deflection for off-topic requests (SAFE-05). There are no streaks, pressure or rewards. Needed: a teacher-reviewed content release (blocker 3) and a model-safety review. |

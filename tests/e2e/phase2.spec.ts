@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { fillChildLogin, signInAsChild } from "./helpers";
 
 // Phase 2, keyless: a text-mode lesson (SCN-MATH-01) and chapter test (SCN-TEST-01) through the
 // real UI, API, engine and database; voice shows its disabled reason (DEP-03).
@@ -20,8 +21,9 @@ async function kidSession(page: Page, name: string): Promise<void> {
   await page.getByLabel("Display name (synthetic)").fill(name);
   await page.getByLabel("Class").selectOption("6");
   await page.getByLabel("Preferred language").selectOption("en-IN");
+  await fillChildLogin(page);
   await page.getByRole("button", { name: "Create profile" }).click();
-  await page.getByRole("button", { name: /Start session as/ }).click();
+  await signInAsChild(page);
   await expect(page).toHaveURL(/\/student$/);
 }
 

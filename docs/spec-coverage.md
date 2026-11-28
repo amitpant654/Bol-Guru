@@ -18,7 +18,7 @@ Every ID in `docs/SPEC.md`, with its status, main code and tests.
 |---|---|---|---|
 | AUTH-01 | ✅ | `api/app/authz.py` `require` | `test_route_roles.py` (every route × every role) |
 | AUTH-02 | ✅ | `api/app/security.py`, `routers/auth.py` (argon2id, httpOnly JWT, CSRF; revocation added in Phase 7) | `test_auth.py`, `test_security.py`, `test_hardening.py::test_logout_revokes_a_copied_cookie` |
-| AUTH-03 | ✅ | `routers/students.py` kid mode | `test_students.py`, `phase1.spec.ts` |
+| AUTH-03 | ✅ (amended by ADR-0012: children sign in themselves; kid mode removed) | `routers/auth.py` `child_login`, `routers/students.py` `set_login` | `test_child_login.py`, `phase1.spec.ts` |
 | AUTH-04 | ✅ | `authz.py` (`students_query`, `load_student`, `load_lesson_session`, `load_parent_session`) | `test_cross_family.py` (every family-owned route, 404 like a missing row) and per-feature tests |
 | AUTH-05 | ✅ | `app/schedule.py`, `routers/students.py` | `test_students.py`, `test_schedule_preview.py`, `phase1.spec.ts` |
 | AUTH-06 | ✅ (placeholder consent text) | `app/consent.py`, `routers/consent.py` | `test_auth.py::test_consent_flow`, `test_students.py` |

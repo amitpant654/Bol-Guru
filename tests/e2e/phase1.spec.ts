@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { fillChildLogin, signInAsChild } from "./helpers";
 
 const PASSWORD = "e2e-password-123";
 const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? "bologuru-demo";
@@ -19,6 +20,7 @@ async function addChild(page: Page, name: string): Promise<void> {
   await page.getByLabel("Class").selectOption("6");
   await page.getByLabel("Science").check();
   await page.getByLabel("Preferred language").selectOption("hi-IN");
+  await fillChildLogin(page);
   await page.getByRole("button", { name: "Create profile" }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }
@@ -44,10 +46,10 @@ test("guardian signs up, consents, adds a child and sets a schedule", async ({ p
   await expect(page.getByText(/Class 6 · mathematics, science · 1 weekly session/)).toBeVisible();
 });
 
-test("kid mode replaces the guardian session", async ({ page }) => {
+test("a child signs in with their own login and sees only their lessons (ADR-0012)", async ({ page }) => {
   await signUp(page);
   await addChild(page, "Ishaan (synthetic)");
-  await page.getByRole("button", { name: /Start session as/ }).click();
+  await signInAsChild(page);
   await expect(page).toHaveURL(/\/student$/);
   await expect(page.getByRole("heading", { name: "Namaste, Ishaan (synthetic)!" })).toBeVisible();
   await page.getByRole("button", { name: /तुल्य भिन्न/ }).click();
@@ -100,4 +102,13 @@ test("the sign-in page lists the synthetic demo logins and one click fills them 
   await demo.getByRole("button", { name: "Use guardian" }).click();
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/parent$/);
+});
+
+test("the demo child signs in on the Child tab", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("region", { name: "Demo accounts" }).getByRole("button", { name: "Use asha-demo" }).click();
+  await expect(page.getByLabel("Username")).toHaveValue("asha-demo");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/student$/);
+  await expect(page.getByRole("heading", { name: "Namaste, Asha (synthetic)!" })).toBeVisible();
 });

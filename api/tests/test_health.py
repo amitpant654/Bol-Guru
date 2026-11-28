@@ -73,10 +73,12 @@ def test_demo_logins_are_offered_only_where_they_are_seeded() -> None:
     dev = settings.model_copy(update={"app_env": "development", "seed_demo_data": True})
     demo = demo_accounts(dev)
     assert demo is not None and demo.password == "bologuru-demo"
-    assert [a.email for a in demo.accounts] == [
-        "guardian@demo.bologuru.test",
-        "reviewer@demo.bologuru.test",
-        "admin@demo.bologuru.test",
+    assert [(a.role, a.email) for a in demo.accounts] == [
+        ("guardian", "guardian@demo.bologuru.test"),
+        ("child", "asha-demo"),  # children sign in with a username (ADR-0012)
+        ("child", "kabir-demo"),
+        ("reviewer", "reviewer@demo.bologuru.test"),
+        ("admin", "admin@demo.bologuru.test"),
     ]
     custom = demo_accounts(dev.model_copy(update={"demo_password": SecretStr("my-own-secret-1")}))
     assert custom is not None and custom.password is None

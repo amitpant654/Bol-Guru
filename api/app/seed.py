@@ -20,7 +20,7 @@ from datetime import date, time
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import case, delete, func, select
+from sqlalchemy import case, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
@@ -291,6 +291,7 @@ DEMO_CHILDREN = [
     # Clearly synthetic names; grade 6 matches the seeded Maths chapter.
     {
         "key": "child-asha",
+        "username": "asha-demo",
         "display_name": "Asha (synthetic)",
         "grade": 6,
         "subjects": ["mathematics", "english", "science"],
@@ -300,6 +301,7 @@ DEMO_CHILDREN = [
     },
     {
         "key": "child-kabir",
+        "username": "kabir-demo",
         "display_name": "Kabir (synthetic)",
         "grade": 4,
         "subjects": ["mathematics", "english"],
@@ -369,6 +371,12 @@ async def seed_demo(conn: AsyncConnection, cfg: Settings) -> dict[str, int]:
             )
             .on_conflict_do_nothing()
             .returning(Student.id)
+        )
+        # ADR-0012: the demo child's own sign-in, only if none is set (keeps a guardian's reset).
+        await conn.execute(
+            update(Student)
+            .where(Student.id == sid, Student.username.is_(None))
+            .values(username=child["username"], password_hash=password)
         )
         if created.first() is not None:  # schedule only for a freshly created demo child
             slots: list[tuple[int, time, int, str]] = child["schedule"]  # type: ignore[assignment]

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { fillChildLogin, signInAsChild } from "./helpers";
 
 // @live (make test-e2e-live): SCN-ENG-01 and SCN-SCI-01 by voice, with synthetic speech
 // (OBS-04) mixed into the fake microphone when the tutor is listening (see phase2.live.spec.ts).
@@ -45,8 +46,9 @@ async function kidSession(page: Page): Promise<void> {
   await page.getByRole("checkbox", { name: "English" }).check();
   await page.getByLabel("Science").check();
   await page.getByLabel("Preferred language").selectOption("en-IN");
+  await fillChildLogin(page);
   await page.getByRole("button", { name: "Create profile" }).click();
-  await page.getByRole("button", { name: /Start session as/ }).click();
+  await signInAsChild(page);
 }
 
 const log = (page: Page) => page.getByRole("list", { name: "Lesson" });

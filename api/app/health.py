@@ -37,8 +37,8 @@ class VoiceStatus(BaseModel):
 
 
 class DemoAccount(BaseModel):
-    role: Literal["guardian", "reviewer", "admin"]
-    email: str
+    role: Literal["guardian", "child", "reviewer", "admin"]
+    email: str  # for a child: the username (children sign in with a username, ADR-0012)
 
 
 class DemoAccounts(BaseModel):
@@ -67,8 +67,11 @@ def demo_accounts(cfg: Settings) -> DemoAccounts | None:
     default = cfg.demo_password.get_secret_value() == DEFAULT_DEMO_PASSWORD
     return DemoAccounts(
         accounts=[
-            DemoAccount(role=role, email=f"{role}@{DEMO_DOMAIN}")
-            for role in ("guardian", "reviewer", "admin")
+            DemoAccount(role="guardian", email=f"guardian@{DEMO_DOMAIN}"),
+            DemoAccount(role="child", email="asha-demo"),
+            DemoAccount(role="child", email="kabir-demo"),
+            DemoAccount(role="reviewer", email=f"reviewer@{DEMO_DOMAIN}"),
+            DemoAccount(role="admin", email=f"admin@{DEMO_DOMAIN}"),
         ],
         password=DEFAULT_DEMO_PASSWORD if default else None,
     )

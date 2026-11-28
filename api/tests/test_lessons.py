@@ -16,7 +16,7 @@ from app.grading.rubric import RubricResult
 from app.models import Attempt, LessonSession, ObjectiveMastery
 from app.tutor import service
 from app.tutor.engine import Next
-from tests.conftest import NewClient, csrf
+from tests.conftest import NewClient, child_signs_in, csrf
 from tests.roles import as_student
 
 O3 = "math.c6.fractions.o3-add-unlike"
@@ -336,7 +336,7 @@ async def test_lesson_of_another_grade_is_not_found(new_client: NewClient) -> No
     c = await new_client()
     await signup_guardian(c)
     child = await add_child(c, grade=4)
-    assert (await c.post(f"/api/students/{child}/session", headers=csrf(c))).status_code == 201
+    await child_signs_in(c, child)
     r = await c.post("/api/lessons", json={"lesson_id": LESSON, "locale": "en-IN"}, headers=csrf(c))
     assert r.status_code == 404
 

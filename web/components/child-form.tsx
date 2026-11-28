@@ -3,7 +3,35 @@
 import { useState } from "react";
 import { SUBJECTS, type Student, type Subject } from "@/lib/api";
 
-export type ChildInput = Pick<Student, "display_name" | "grade" | "subjects" | "preferred_locale" | "goals">;
+export type ChildInput = Pick<Student, "display_name" | "grade" | "subjects" | "preferred_locale" | "goals"> & {
+  username?: string | null;
+  password?: string;
+};
+
+/** ADR-0012: the child's own sign-in fields (create form and the reset section). */
+export function LoginFields({ required, username }: { required: boolean; username?: string | null }) {
+  return (
+    <>
+      <label>
+        Child&apos;s username
+        <small> (3–32 letters, numbers, dot, dash or underscore; not the child&apos;s real name)</small>
+        <input
+          name="username"
+          required={required}
+          minLength={3}
+          maxLength={32}
+          pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,31}"
+          autoComplete="off"
+          defaultValue={username ?? undefined}
+        />
+      </label>
+      <label>
+        {required ? "Child's password" : "New password"} <small>(at least 10 characters)</small>
+        <input name="password" type="password" required={required} minLength={10} maxLength={200} autoComplete="new-password" />
+      </label>
+    </>
+  );
+}
 
 const LOCALES = [
   { code: "en-IN", label: "English (India)" },
@@ -14,10 +42,12 @@ export function ChildForm({
   initial,
   submitLabel,
   onSubmit,
+  withLogin = false,
 }: {
   initial?: ChildInput;
   submitLabel: string;
   onSubmit: (value: ChildInput) => Promise<void>;
+  withLogin?: boolean;
 }) {
   const [subjects, setSubjects] = useState<Subject[]>(initial?.subjects ?? ["mathematics"]);
   const [busy, setBusy] = useState(false);
@@ -34,6 +64,7 @@ export function ChildForm({
       subjects,
       preferred_locale: String(form.get("preferred_locale")),
       goals,
+      ...(withLogin ? { username: String(form.get("username")), password: String(form.get("password")) } : {}),
     }).finally(() => setBusy(false));
   }
 
@@ -84,6 +115,13 @@ export function ChildForm({
         Goals (one per line, up to 5)
         <textarea name="goals" rows={3} defaultValue={initial?.goals.join("\n")} />
       </label>
+      {withLogin && (
+        <fieldset>
+          <legend>Your child&apos;s own sign-in</legend>
+          <p className="note">Your child signs in with these on the Child tab of the sign-in page. You can reset them any time.</p>
+          <LoginFields required />
+        </fieldset>
+      )}
       <button type="submit" disabled={busy || subjects.length === 0}>
         {submitLabel}
       </button>

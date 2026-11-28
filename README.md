@@ -29,14 +29,15 @@ These are seeded when `SEED_DEMO_DATA=true` (the default). The seed refuses to c
 
 | Role | Email | What you can do |
 |---|---|---|
-| Guardian | `guardian@demo.bologuru.test` | Manage the two synthetic children (Asha, Class 6; Kabir, Class 4), their schedules, kid mode and deletion |
+| Guardian | `guardian@demo.bologuru.test` | Manage the two synthetic children (Asha, Class 6; Kabir, Class 4), their schedules, their sign-ins and deletion |
+| Child | `asha-demo` (Asha, Class 6) or `kabir-demo` (Kabir, Class 4), on the *Child* tab | Learn: lessons, tests, revision and own progress (ADR-0012) |
 | Reviewer | `reviewer@demo.bologuru.test` | Review content at `/review` |
 | Admin | `admin@demo.bologuru.test` | Read the audit log at `/admin`, and review content |
 
 In development the sign-in page (`/login`) lists these accounts with a one-click *Use* button. It never shows them in production, and it never shows a password you overrode with `DEMO_PASSWORD`. You can also create your own guardian account at `/signup`. All child profiles must be synthetic (SAFE-01).
 
 **Demo path:**
-1. Sign in as the guardian and open *Asha (synthetic)*. Choose *Start session* to enter kid mode.
+1. On the sign-in page choose the *Child* tab and sign in as `asha-demo` (or use the demo box). Each child has their own username and password, set by the guardian on the child's page (ADR-0012).
 2. **Text-mode lesson (no key needed, SCN-MATH-01):** choose *Learn: …different denominators* (Asha's language is Hindi; add an `en-IN` child for English) → *Start the lesson* → *Continue*. Answer `two sixths` (the tutor tags the mistake and shows the worked example) → *Continue* → `three fourths` → explain how you got it (stored ungraded without a key) → answer the water-tank problem with `11/12` → summary.
    - Phase 3: after the worked example appears, the **viewer** shows its illustration and steps; *Next step* moves the highlight. After the recheck and the explanation come two new practice items, then the transfer problem. *My progress* shows "Covered 2 of 8 lesson blocks" and "Not mastered yet: … explanation not checked (no grader)" (mastery needs a checked explanation, ADR-0007).
    - **Gap routing:** answer `2/4` to the first question: you are sent to *Equivalent fractions* first, and *Continue where I stopped* brings you back to the same question.
@@ -45,7 +46,7 @@ In development the sign-in page (`/login`) lists these accounts with a one-click
    - **Language (SCN-LANG-01/02):** type "Hindi mein samjhao" (or use the *English / हिन्दी* buttons): the same question comes back in Hindi and the lesson continues. "Marathi mein padhao" gets an honest "not yet" and an offer of Hindi or English.
 3. **Chapter test (SCN-TEST-01):** back on *My lessons*, choose *Chapter test*. Answer one question at a time; try `nau gyarah` (you are asked to confirm 9/11), type `bas karo` mid-test, reload, and choose *Continue where I stopped*.
 4. **Voice:** without a key the lesson page shows "Voice unavailable: OPENAI_API_KEY is not set on the server". With a key in `.env`, choose *Talk instead (voice)* on a secure origin (`http://localhost:3000` counts) and allow the microphone.
-5. **Parent dashboard (Phase 6, RPT-01/02):** choose *Return to parent*, sign in as the guardian, and choose *Progress report* next to a child. Pick a subject and a window (*This month*, *Last 30 days* or custom dates). Each figure shows "n of d (p%)" with its window; *Table view with evidence* lists the records behind it. Figures with nothing to divide by say "No data yet". After the lesson in step 2 the scores count the answers that were checked, and *Misconceptions* shows the one `two sixths` was tagged with.
+5. **Parent dashboard (Phase 6, RPT-01/02):** choose *Sign out*, sign in as the guardian, and choose *Progress report* next to a child. Pick a subject and a window (*This month*, *Last 30 days* or custom dates). Each figure shows "n of d (p%)" with its window; *Table view with evidence* lists the records behind it. Figures with nothing to divide by say "No data yet". After the lesson in step 2 the scores count the answers that were checked, and *Misconceptions* shows the one `two sixths` was tagged with.
    - **Voice assistant (SCN-PARENT-01/02, needs a key):** *Start voice assistant*, then ask "How did my child's Maths improve this month?" or "Move Wednesday Science to 7 PM". A preview card shows before and after. The schedule changes only when you tap *Confirm change* or say "yes" (15-minute expiry). If the assistant says a number that isn't in the report, the page flags it. Without a key the panel says "Voice unavailable: OPENAI_API_KEY is not set on the server".
 6. Sign in as the reviewer. Open an item and compare `en-IN` with `hi-IN`, then approve or reject.
 
@@ -142,7 +143,7 @@ Every variable has a default in `compose.yaml`, so `.env` is optional. [.env.exa
 | `APP_ENV` | api, worker, migrate | No | `development` | `production` sets the `Secure` cookie flag, hides `/api/docs`, and refuses the unsafe values marked below |
 | `SECRET_KEY` | api, worker, migrate | **Yes in production** | `dev-only-insecure-secret-key-change-me` | JWT and CSRF signing. Production refuses the default or anything under 32 characters. |
 | `SESSION_HOURS` | api | No | `12` | Guardian, reviewer and admin session lifetime |
-| `STUDENT_SESSION_HOURS` | api | No | `2` | Kid-mode (student) session lifetime |
+| `STUDENT_SESSION_HOURS` | api | No | `2` | Child (student) session lifetime |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | db (and the default `DATABASE_URL`) | No | `bologuru` / `bologuru` / `bologuru` | Database credentials |
 | `DATABASE_URL` | api, worker, migrate | No | Built from the `POSTGRES_*` values | SQLAlchemy URL (`postgresql+asyncpg://…`) |
 | `REDIS_URL` | api, worker | No | `redis://redis:6379/0` | Redis (rate limits, token revocation, voice queue and leases, pub/sub) |

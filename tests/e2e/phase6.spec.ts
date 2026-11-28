@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { fillChildLogin, signInAsChild } from "./helpers";
 
 // Phase 6, keyless: the parent dashboard (RPT-01/02). Empty states say "No data yet", figures
 // after a real text lesson match the API exactly, and another family's child is not found.
@@ -21,6 +22,7 @@ async function guardianWithChild(page: Page, name: string): Promise<{ email: str
   await page.getByLabel("Display name (synthetic)").fill(name);
   await page.getByLabel("Class").selectOption("6");
   await page.getByLabel("Preferred language").selectOption("en-IN");
+  await fillChildLogin(page);
   await page.getByRole("button", { name: "Create profile" }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   const childId = page.url().split("/").pop()!;
@@ -51,7 +53,7 @@ test("a new child's dashboard says no data yet, never 0%, and voice states why i
 
 test("after a text lesson, every dashboard figure equals the report API (RPT-02)", async ({ page }) => {
   const { email, childId } = await guardianWithChild(page, "Isha P6 (synthetic)");
-  await page.getByRole("button", { name: /Start session as/ }).click();
+  await signInAsChild(page);
   await expect(page).toHaveURL(/\/student$/);
   await page.getByRole("link", { name: "Learn: Adding fractions with different denominators" }).click();
   await page.getByRole("button", { name: "Start the lesson" }).click();
@@ -60,7 +62,7 @@ test("after a text lesson, every dashboard figure equals the report API (RPT-02)
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByRole("region", { name: "Lesson material" })).toBeVisible(); // remediation shown: graded
   await page.goto("/student");
-  await page.getByRole("button", { name: "Return to parent" }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
   await signIn(page, email);
 
   await page.goto(`/parent/children/${childId}/report`);

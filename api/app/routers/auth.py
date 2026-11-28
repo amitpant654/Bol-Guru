@@ -8,13 +8,14 @@ from redis.asyncio import Redis
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.authz import CSRF_COOKIE, REVOKED, SESSION_COOKIE, Principal, require
+from app.authz import CSRF_COOKIE, REVOKED, SESSION_COOKIE, Principal, require, students_query
 from app.config import settings
 from app.consent import CONSENT_VERSION
 from app.deps import get_db, get_redis
 from app.models import Consent, Family, Student, User
 from app.ratelimit import throttle
 from app.security import (
+    ChildUsername,
     Email,
     Role,
     csrf_token,
@@ -37,6 +38,11 @@ class Credentials(BaseModel):
     password: str = Field(min_length=10, max_length=200)
 
 
+class ChildCredentials(BaseModel):
+    username: ChildUsername
+    password: str = Field(min_length=10, max_length=200)
+
+
 class Me(BaseModel):
     role: Role
     user_id: uuid.UUID | None
@@ -47,9 +53,14 @@ class Me(BaseModel):
 
 
 def set_session(
-    response: Response, sub: uuid.UUID, role: Role, family_id: uuid.UUID | None, hours: int
+    response: Response,
+    sub: uuid.UUID,
+    role: Role,
+    family_id: uuid.UUID | None,
+    hours: int,
+    ver: int | None = None,
 ) -> None:
-    claims = issue_token(sub, role, family_id, hours)
+    claims = issue_token(sub, role, family_id, hours, ver)
     max_age = hours * 3600
     secure = settings.is_production
     response.set_cookie(
@@ -151,6 +162,50 @@ async def login(
     )
 
 
+@router.post("/child-login")
+async def child_login(
+    body: ChildCredentials,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    redis: Annotated[Redis, Depends(get_redis)],
+) -> Me:
+    """ADR-0012 (amends AUTH-03): a child signs in with the username and password their guardian
+    set. Gives the same student-scoped session kid mode used to. Needs the family's current
+    consent (AUTH-06)."""
+    key = f"child_login_fail:{body.username}"
+    if int(await redis.get(key) or 0) >= LOGIN_MAX_FAILURES:
+        raise HTTPException(429, "Too many failed sign-in attempts. Try again in 15 minutes.")
+    student = await db.scalar(select(Student).where(Student.username == body.username))
+    if (
+        student is None
+        or student.password_hash is None
+        or not verify_password(student.password_hash, body.password)
+    ):
+        await redis.incr(key)
+        await redis.expire(key, LOGIN_WINDOW_S)
+        raise HTTPException(401, "Username or password is incorrect")
+    await redis.delete(key)
+    if not await consent_current(db, student.family_id):
+        raise HTTPException(
+            403, "Your parent or guardian needs to accept the consent before you can sign in."
+        )
+    set_session(
+        response,
+        student.id,
+        "student",
+        student.family_id,
+        settings.student_session_hours,
+        ver=student.session_epoch,
+    )
+    return Me(
+        role="student",
+        user_id=None,
+        family_id=student.family_id,
+        student_id=student.id,
+        student_display_name=student.display_name,
+    )
+
+
 @router.post("/logout", status_code=204)
 async def logout(
     request: Request, response: Response, redis: Annotated[Redis, Depends(get_redis)]
@@ -179,12 +234,8 @@ async def me(
     if principal.role == "guardian" and principal.family_id:
         out.consent_current = await consent_current(db, principal.family_id)
     if principal.role == "student":
-        student = await db.scalar(
-            select(Student).where(
-                Student.id == principal.student_id, Student.family_id == principal.family_id
-            )
-        )
-        if student is None:  # profile deleted while the session was open
+        student = await db.scalar(students_query(principal))
+        if student is None:  # profile deleted, or its password reset, while signed in
             raise HTTPException(401, "Session ended")
         out.student_display_name = student.display_name
     return out

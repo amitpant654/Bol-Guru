@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { fillChildLogin, signInAsChild } from "./helpers";
 
 // @live: SCN-PARENT-01 and SCN-PARENT-02 by voice against the real provider (make test-e2e-live).
 // The guardian's questions are synthetic TTS clips (OBS-04, scripts/make_audio_fixtures.py
@@ -47,6 +48,7 @@ async function guardianWithChild(page: Page, name: string): Promise<{ email: str
   await page.getByLabel("Class").selectOption("6");
   await page.getByLabel("Science").check();
   await page.getByLabel("Preferred language").selectOption("en-IN");
+  await fillChildLogin(page);
   await page.getByRole("button", { name: "Create profile" }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   return { email, childId: page.url().split("/").pop()! };
@@ -65,14 +67,14 @@ async function startAssistant(page: Page, childId: string): Promise<void> {
 
 test("@live SCN-PARENT-01 by voice: only report figures are spoken, same as the dashboard", async ({ page }) => {
   const { email, childId } = await guardianWithChild(page, "Live Parent Asha (synthetic)");
-  await page.getByRole("button", { name: /Start session as/ }).click();
+  await signInAsChild(page);
   await page.getByRole("link", { name: "Learn: Adding fractions with different denominators" }).click();
   await page.getByRole("button", { name: "Start the lesson" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel(/Your answer/).fill("two sixths");
   await page.getByRole("button", { name: "Send" }).click();
   await page.goto("/student");
-  await page.getByRole("button", { name: "Return to parent" }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);

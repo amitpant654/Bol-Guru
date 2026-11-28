@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { fillChildLogin, signInAsChild } from "./helpers";
 
 // Phase 5, keyless: REL-01 messages (mic denied, insecure page) with text mode always offered,
 // and a language switch that keeps the exact position (SCN-LANG-01).
@@ -13,8 +14,9 @@ async function kidSession(page: Page, name: string): Promise<void> {
   await page.getByLabel("Display name (synthetic)").fill(name);
   await page.getByLabel("Class").selectOption("6");
   await page.getByLabel("Preferred language").selectOption("en-IN");
+  await fillChildLogin(page);
   await page.getByRole("button", { name: "Create profile" }).click();
-  await page.getByRole("button", { name: /Start session as/ }).click();
+  await signInAsChild(page);
   await expect(page).toHaveURL(/\/student$/);
 }
 

@@ -25,7 +25,14 @@ from app.models import Attempt, AuditLog, DoubtGap, ParentSession
 from app.voice import realtime
 from app.voice.sideband import ParentCallRunner
 from app.worker import RETENTION_LOCK, retention_once
-from tests.conftest import PASSWORD, NewClient, csrf, signup_guardian
+from tests.conftest import (
+    CHILD_PASSWORD,
+    PASSWORD,
+    NewClient,
+    child_signs_in,
+    csrf,
+    signup_guardian,
+)
 from tests.fake_realtime import FakeRealtime, load
 from tests.roles import as_guardian
 from tests.test_parent_voice import parent_call
@@ -241,6 +248,7 @@ async def test_logs_never_contain_names_emails_or_words(
 ) -> None:
     name, words, doubt = "Zorawar Sentinel (synthetic)", "sentinel answer qq", "sentinel doubt zz"
     caplog.set_level(logging.DEBUG)
+    username = f"sentinel-kid-{uuid.uuid4().hex[:6]}"
     c = await new_client()
     email = await signup_guardian(c)
     r = await c.post(
@@ -250,12 +258,14 @@ async def test_logs_never_contain_names_emails_or_words(
             "grade": 6,
             "subjects": ["mathematics", "science"],
             "preferred_locale": "en-IN",
+            "username": username,
+            "password": CHILD_PASSWORD,
         },
         headers=csrf(c),
     )
     child = r.json()["id"]
     await c.get(f"/api/students/{child}/report")
-    await c.post(f"/api/students/{child}/session", headers=csrf(c))
+    await child_signs_in(c, child)
     v = (
         await c.post(
             "/api/lessons",
@@ -296,7 +306,7 @@ async def test_logs_never_contain_names_emails_or_words(
     )
     emitted = "\n".join(JsonFormatter().format(rec) for rec in caplog.records)
     assert caplog.records, "nothing was logged, so the check would be vacuous"
-    for secret in (name, "Zorawar", email, words, doubt):
+    for secret in (name, "Zorawar", email, username, words, doubt):
         assert secret not in emitted, secret
 
 

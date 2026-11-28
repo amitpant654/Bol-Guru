@@ -19,7 +19,7 @@ from app import schedule
 from app.authz import Principal
 from app.deps import SessionLocal
 from app.models import ParentSession, Student, User
-from tests.conftest import NewClient, add_child, csrf, login, signup_guardian
+from tests.conftest import NewClient, add_child, child_signs_in, csrf, login, signup_guardian
 from tests.test_route_roles import api_routes
 
 LESSON = "math.c6.fractions.o3-add-unlike.lesson"
@@ -32,7 +32,7 @@ BODIES: dict[tuple[str, str], Any] = {
     ("PATCH", "/api/students/{student_id}"): {},
     ("PUT", "/api/students/{student_id}/schedule"): [],
     ("DELETE", "/api/students/{student_id}"): None,
-    ("POST", "/api/students/{student_id}/session"): None,
+    ("PUT", "/api/students/{student_id}/login"): {"password": "another-password-1"},
     ("GET", "/api/students/{student_id}/report"): None,
     ("GET", "/api/students/{student_id}/schedule-preview"): None,
     ("POST", "/api/schedule-previews/{preview_id}/confirm"): None,
@@ -89,9 +89,9 @@ async def family(new_client: NewClient) -> dict[str, Any]:
         db.add(ps)
         await db.commit()
         ids = {"preview_id": str(preview.id), "parent_session_id": str(ps.id)}
-    kid = await new_client()  # a second browser: the guardian starts kid mode there
+    kid = await new_client()  # a second browser where the child signs in (ADR-0012)
     await login(kid, email)
-    assert (await kid.post(f"/api/students/{child}/session", headers=csrf(kid))).status_code == 201
+    await child_signs_in(kid, child)
     r = await kid.post(
         "/api/lessons", json={"lesson_id": LESSON, "locale": "en-IN"}, headers=csrf(kid)
     )

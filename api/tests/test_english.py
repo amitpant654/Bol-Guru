@@ -16,7 +16,7 @@ from app.grading.numbers import Lexicon
 from app.grading.rubric import RubricResult
 from app.models import Attempt
 from app.tutor import service
-from tests.conftest import NewClient, csrf
+from tests.conftest import NewClient, child_signs_in, csrf
 
 E3 = "english.c6.past.e3-time-words"
 WENT = {
@@ -102,7 +102,7 @@ async def english_student(new_client: NewClient) -> AsyncClient:
     c = await new_client()
     await signup_guardian(c)
     child = await add_child(c, subjects=["mathematics", "english", "science"])
-    assert (await c.post(f"/api/students/{child}/session", headers=csrf(c))).status_code == 201
+    await child_signs_in(c, child)
     return c
 
 

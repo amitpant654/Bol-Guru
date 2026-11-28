@@ -8,7 +8,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from redis.asyncio import Redis
 from sqlalchemy import func, select
@@ -22,8 +22,8 @@ from app.content.serve import supported_locales
 from app.deps import get_db, get_redis
 from app.models import Consent, LessonSession, Student
 from app.ratelimit import throttle
-from app.routers.auth import set_session
 from app.schedule import ScheduleError, SlotIn, SubjectId, current, replace
+from app.security import ChildUsername, hash_password
 
 router = APIRouter(
     prefix="/api/students", tags=["students"], dependencies=[Depends(throttle("students", 120))]
@@ -40,6 +40,8 @@ class SlotOut(SlotIn):
 
 class StudentIn(BaseModel):
     display_name: str = Field(min_length=1, max_length=60)
+    username: ChildUsername  # ADR-0012: the child's own sign-in
+    password: str = Field(min_length=10, max_length=200)
     grade: int = Field(ge=4, le=10)
     subjects: list[SubjectId] = Field(min_length=1, max_length=3)
     preferred_locale: str = Field(max_length=16)
@@ -57,6 +59,13 @@ class StudentIn(BaseModel):
     @classmethod
     def unique(cls, v: list[SubjectId]) -> list[SubjectId]:
         return sorted(set(v))
+
+
+class LoginIn(BaseModel):
+    """Set or reset the child's sign-in. A reset ends the child's open sessions."""
+
+    username: ChildUsername | None = None
+    password: str | None = Field(default=None, min_length=10, max_length=200)
 
 
 class StudentPatch(BaseModel):
@@ -77,6 +86,8 @@ class StudentOut(BaseModel):
     goals: list[str]
     timezone: str
     synthetic: bool
+    username: str | None  # never the password
+    can_sign_in: bool
     schedule: list[SlotOut]
 
 
@@ -91,6 +102,8 @@ async def _out(db: AsyncSession, s: Student) -> StudentOut:
         goals=s.goals,
         timezone=s.timezone,
         synthetic=s.synthetic,
+        username=s.username,
+        can_sign_in=bool(s.username and s.password_hash),
         schedule=[
             SlotOut(
                 id=x.id,
@@ -148,7 +161,10 @@ async def create_student(body: StudentIn, principal: Guardian, db: Db) -> Studen
         goals=body.goals,
         timezone=settings.app_timezone,
         synthetic=True,
+        username=body.username,
+        password_hash=hash_password(body.password),
     )
+    await _username_free(db, body.username)
     db.add(student)
     await db.flush()
     audit(db, principal, "student.created", "student", str(student.id))
@@ -226,15 +242,39 @@ async def delete_student(
             await redis.delete(key)
 
 
-@router.post("/{student_id}/session", status_code=201)
-async def start_student_session(
-    student_id: uuid.UUID, response: Response, principal: Guardian, db: Db
-) -> dict[str, str]:
-    """AUTH-03 kid mode: replaces the guardian session with a student-scoped one. The
-    guardian signs in again to leave kid mode (docs/decisions/0005-auth-and-sessions.md)."""
+async def _username_free(db: AsyncSession, username: str, keep: uuid.UUID | None = None) -> None:
+    taken = await db.scalar(select(Student.id).where(Student.username == username))
+    if taken is not None and taken != keep:
+        raise HTTPException(409, "That username is already taken. Choose another.")
+
+
+@router.put("/{student_id}/login")
+async def set_login(
+    student_id: uuid.UUID, body: LoginIn, principal: Guardian, db: Db
+) -> StudentOut:
+    """ADR-0012: the guardian sets or resets the child's own sign-in. Any change ends the
+    child's open sessions (session_epoch). The audit row never holds the username or password."""
     student = await load_student(db, principal, student_id)
-    await _require_consent(db, principal)
-    audit(db, principal, "student_session.started", "student", str(student.id))
+    if body.username is None and body.password is None:
+        raise HTTPException(422, "Give a new username, a new password, or both")
+    if body.username is not None:
+        await _username_free(db, body.username, keep=student.id)
+        student.username = body.username
+    if body.password is not None:
+        student.password_hash = hash_password(body.password)
+    if student.username is None or student.password_hash is None:
+        raise HTTPException(422, "Set both a username and a password so the child can sign in")
+    student.session_epoch += 1
+    audit(
+        db,
+        principal,
+        "student.login_set",
+        "student",
+        str(student.id),
+        {
+            "username_changed": body.username is not None,
+            "password_changed": body.password is not None,
+        },
+    )
     await db.commit()
-    set_session(response, student.id, "student", student.family_id, settings.student_session_hours)
-    return {"status": "student_session_started"}
+    return await _out(db, student)

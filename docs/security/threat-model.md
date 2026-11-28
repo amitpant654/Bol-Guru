@@ -20,7 +20,7 @@
 ## Actors
 
 - **Guardian:** trusted for their own family only.
-- **Child in kid mode:** a student token, scoped to their own lessons.
+- **Child:** signs in with their own username and password (set by the guardian, ADR-0012); a student token scoped to their own lessons.
 - **Another family:** authenticated, malicious or curious.
 - **Reviewer and admin:** staff with no family, who can't see child data.
 - **Anonymous network attacker.**
@@ -60,7 +60,7 @@ flowchart LR
 | S-1 | Forged session token | HS256 JWT signed with `SECRET_KEY`. Production refuses the default secret or one under 32 characters (DEP-04) | `app/security.py`, `app/config.py` `unsafe_config` | `test_security.py`, `test_hardening.py::test_production_refuses_unsafe_settings`, `::test_every_service_refuses_to_start` |
 | S-2 | Stolen cookie reused after logout | Logout revokes the token itself (Redis `revoked:{jti}` until expiry) | `app/routers/auth.py` logout, `app/authz.py` `require` | `test_hardening.py::test_logout_revokes_a_copied_cookie` |
 | S-3 | Password guessing | argon2id; 5 failures per email per 15 minutes. A spoofed `X-Forwarded-For` doesn't reset the count. **Accepted risk T-3:** anyone can lock a known email out for 15 minutes, because no trustworthy client IP exists behind the proxy | `app/routers/auth.py` | `test_auth.py`, `test_hardening.py::test_login_lockout_is_per_email_and_ignores_forwarded_for` |
-| S-4 | A child acting as a guardian | Kid mode replaces the guardian session, and student tokens only reach student routes | `app/authz.py`, ADR-0005 | `test_route_roles.py` (every route × every role) |
+| S-4 | A child acting as a guardian, or a guessed child login | Children sign in with guardian-set credentials (argon2id; 5 failures per username lock for 15 minutes; same 401 for unknown username). Student tokens only reach student routes, and a guardian reset ends every child session (`session_epoch`) | `app/routers/auth.py` `child_login`, `app/routers/students.py` `set_login`, `app/authz.py` | `test_child_login.py`, `test_route_roles.py` |
 | T-1 | Cross-site request forgery | Signed double-submit CSRF, JSON-only mutations, `SameSite=Lax` | `app/authz.py`, `app/main.py` | `test_security.py`, `test_route_roles.py` |
 | T-2 | The model writes grades, schedules or queries | Tools only, through strict Pydantic args (`extra="forbid"`, no query fields). The engine picks questions and the server grades the transcript. Schedule changes need a preview plus a tap or the guardian's own strict "yes" | `app/tutor/tools.py`, `app/parent_tools.py`, `app/schedule.py` | `test_parent_security.py` (prompt-injection suite), `test_schedule_preview.py`, `test_sideband.py` |
 | T-3 | SQL injection | SQLAlchemy with bound parameters only. No model text ever reaches SQL | all repositories | `test_parent_security.py` (SQL in `child_id` and in args) |

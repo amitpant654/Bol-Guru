@@ -6,16 +6,20 @@ import pytest
 from sqlalchemy import text
 
 from app.deps import engine, get_redis
-from tests.conftest import CHILD, NewClient, add_child, csrf, signup_guardian
+from tests.conftest import CHILD, NewClient, add_child, child_signs_in, csrf, signup_guardian
 from tests.roles import as_guardian, as_staff, as_student
 
 SLOT = {"weekday": 2, "start": "19:00:00", "duration_min": 30, "subject": "mathematics"}
 
 
+# A creatable child body (with the child's own sign-in, ADR-0012); none of these tests saves it.
+NEW_CHILD = {**CHILD, "username": "never-saved-kid", "password": "child-password-123"}
+
+
 async def test_create_requires_consent(new_client: NewClient) -> None:
     c = await new_client()
     await signup_guardian(c, consent=False)
-    r = await c.post("/api/students", json=CHILD, headers=csrf(c))
+    r = await c.post("/api/students", json=NEW_CHILD, headers=csrf(c))
     assert r.status_code == 409 and r.json()["detail"]["error"] == "consent_required"
 
 
@@ -56,7 +60,7 @@ async def test_schedule_validation(
 
 async def test_safe01_real_child_profiles_blocked(new_client: NewClient) -> None:
     c, child = await as_guardian(new_client)
-    r = await c.post("/api/students", json={**CHILD, "synthetic": False}, headers=csrf(c))
+    r = await c.post("/api/students", json={**NEW_CHILD, "synthetic": False}, headers=csrf(c))
     assert r.status_code == 403 and "SAFE-01" in r.json()["detail"]
     r = await c.patch(f"/api/students/{child}", json={"synthetic": False}, headers=csrf(c))
     assert r.status_code == 403
@@ -70,7 +74,9 @@ async def test_safe01_real_child_profiles_blocked(new_client: NewClient) -> None
 @pytest.mark.parametrize("locale", ["mr-IN", "es", "fr-FR"])
 async def test_planned_or_unknown_locale_rejected(new_client: NewClient, locale: str) -> None:
     c, _ = await as_guardian(new_client)
-    r = await c.post("/api/students", json={**CHILD, "preferred_locale": locale}, headers=csrf(c))
+    r = await c.post(
+        "/api/students", json={**NEW_CHILD, "preferred_locale": locale}, headers=csrf(c)
+    )
     assert r.status_code == 422
     assert r.json()["detail"]["supported"] == ["en-IN", "hi-IN"]
 
@@ -82,7 +88,7 @@ STUDENT_ROUTES = [
     ("PATCH", "/api/students/{id}", {"grade": 5}),
     ("PUT", "/api/students/{id}/schedule", [SLOT]),
     ("DELETE", "/api/students/{id}", None),
-    ("POST", "/api/students/{id}/session", None),
+    ("PUT", "/api/students/{id}/login", {"password": "another-password-1"}),
 ]
 
 
@@ -114,33 +120,7 @@ async def test_staff_see_no_child_data(new_client: NewClient) -> None:
         assert (await c.get("/api/students")).status_code == 403
 
 
-# ------------------------------------------------------------------ kid mode (AUTH-03)
-
-
-async def test_student_session_replaces_guardian_session(new_client: NewClient) -> None:
-    c, child = await as_student(new_client)
-    me = (await c.get("/api/auth/me")).json()
-    assert me["role"] == "student" and me["student_id"] == child and me["user_id"] is None
-    assert (await c.get("/api/students")).status_code == 403
-    home = (await c.get("/api/student/me")).json()
-    assert home["display_name"] == CHILD["display_name"]
-    assert home["chapters"][0]["title"] == "Fractions"
-
-
-async def test_student_session_needs_consent(new_client: NewClient) -> None:
-    c = await new_client()
-    await signup_guardian(c)
-    child = await add_child(c)
-    async with engine.begin() as conn:
-        await conn.execute(
-            text(
-                "DELETE FROM consents WHERE family_id = (SELECT family_id FROM "
-                "students WHERE id = :i)"
-            ),
-            {"i": child},
-        )
-    r = await c.post(f"/api/students/{child}/session", headers=csrf(c))
-    assert r.status_code == 409
+# Child sign-in (ADR-0012, replaces kid mode): tests/test_child_login.py
 
 
 async def test_student_material_respects_grade_and_locale(new_client: NewClient) -> None:
@@ -163,7 +143,7 @@ async def test_student_material_other_grade_is_404(new_client: NewClient) -> Non
     c = await new_client()
     await signup_guardian(c)
     child = await add_child(c, grade=4)
-    await c.post(f"/api/students/{child}/session", headers=csrf(c))
+    await child_signs_in(c, child)
     r = await c.get(
         "/api/student/material/math.c6.fractions.o1-equivalent", params={"locale": "en-IN"}
     )

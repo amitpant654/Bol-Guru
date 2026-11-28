@@ -32,6 +32,7 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/health"),
     ("POST", "/api/auth/signup"),
     ("POST", "/api/auth/login"),
+    ("POST", "/api/auth/child-login"),
     ("POST", "/api/auth/logout"),
     ("GET", "/api/consent/current"),
 }
@@ -44,6 +45,7 @@ class Principal:
     family_id: uuid.UUID | None
     student_id: uuid.UUID | None
     jti: str
+    epoch: int = 0  # students: must equal Student.session_epoch (a password reset ends sessions)
 
 
 def principal_from_request(request: Request) -> Principal | None:
@@ -58,6 +60,7 @@ def principal_from_request(request: Request) -> Principal | None:
         family_id=uuid.UUID(claims.fid) if claims.fid else None,
         student_id=sub if claims.role == "student" else None,
         jti=claims.jti,
+        epoch=claims.ver or 0,
     )
 
 
@@ -93,8 +96,10 @@ def family_id_of(principal: Principal) -> uuid.UUID:
 def students_query(principal: Principal) -> Select[Student]:
     """All student rows the caller may see: their family's, or only themselves as a student."""
     stmt = select(Student).where(Student.family_id == family_id_of(principal))
-    if principal.role == "student":
-        stmt = stmt.where(Student.id == principal.student_id)
+    if principal.role == "student":  # its own row, and only from a still-valid sign-in
+        stmt = stmt.where(
+            Student.id == principal.student_id, Student.session_epoch == principal.epoch
+        )
     return stmt
 
 
@@ -117,6 +122,7 @@ async def load_lesson_session(
             LessonSession.id == session_id,
             LessonSession.student_id == principal.student_id,
             LessonSession.family_id == family_id_of(principal),
+            LessonSession.student_id.in_(students_query(principal).with_only_columns(Student.id)),
         )
     )
     if sess is None:

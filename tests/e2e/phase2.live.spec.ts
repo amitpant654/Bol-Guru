@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { fillChildLogin, signInAsChild } from "./helpers";
 
 // @live: SCN-MATH-01 and SCN-TEST-01 by voice against the real provider (make test-e2e-live).
 // Chromium runs with the fake media device and --use-file-for-fake-audio-capture=silence.wav.
@@ -47,8 +48,9 @@ async function kidSession(page: Page, name: string): Promise<void> {
   await page.getByLabel("Display name (synthetic)").fill(name);
   await page.getByLabel("Class").selectOption("6");
   await page.getByLabel("Preferred language").selectOption("en-IN");
+  await fillChildLogin(page);
   await page.getByRole("button", { name: "Create profile" }).click();
-  await page.getByRole("button", { name: /Start session as/ }).click();
+  await signInAsChild(page);
 }
 
 const status = (page: Page) => page.getByRole("status");

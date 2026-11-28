@@ -115,10 +115,25 @@ CHILD = {
 }
 
 
+CHILD_PASSWORD = "child-password-123"
+
+
 async def add_child(c: AsyncClient, **overrides: object) -> str:
-    r = await c.post("/api/students", json={**CHILD, **overrides}, headers=csrf(c))
+    """A synthetic child with their own sign-in (ADR-0012): a unique username and CHILD_PASSWORD."""
+    body = {**CHILD, "username": f"kid-{uuid.uuid4().hex[:10]}", "password": CHILD_PASSWORD}
+    r = await c.post("/api/students", json={**body, **overrides}, headers=csrf(c))
     assert r.status_code == 201, r.text
     return str(r.json()["id"])
+
+
+async def child_signs_in(c: AsyncClient, child: str) -> None:
+    """The child signs in on this client with their own username (what kid mode used to do).
+    `c` must currently be the child's guardian, who can read the username."""
+    username = (await c.get(f"/api/students/{child}")).json()["username"]
+    r = await c.post(
+        "/api/auth/child-login", json={"username": username, "password": CHILD_PASSWORD}
+    )
+    assert r.status_code == 200, r.text
 
 
 async def make_staff(engine: AsyncEngine, role: str) -> str:

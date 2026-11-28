@@ -92,6 +92,9 @@ From a clean clone, run `docker compose up --build` and open http://localhost:30
   - there is no offline mode (the service worker caches static assets only);
   - the Hindi UI strings aren't wired in.
 
+## Since Phase 7
+- **Child accounts (ADR-0012, owner decision 2026-11-28):** each child signs in with their own username and password, set and reset by the guardian; kid mode is removed. Amends SPEC AUTH-03.
+
 ## Blockers (numbered: what's needed and from whom)
 1. **Phase 2–5 sign-off (owner), after blocker 4.** Phase 1 was signed off on 2026-11-28: `phase-1` tags `abef1b6`. `main` and the tags are pushed, and CI runs on GitHub.
 2. ~~English seed chapter~~: resolved 2026-11-28 (Class 6 *Poorvi* Unit 2; ADR-0008).

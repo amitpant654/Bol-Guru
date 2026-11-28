@@ -14,7 +14,7 @@ from app.config import settings
 from app.deps import SessionLocal, redis_client
 from app.models import Attempt, DoubtGap, LessonSession, Student
 from app.tutor import service, tools
-from tests.conftest import NewClient, add_child, csrf, signup_guardian
+from tests.conftest import NewClient, add_child, child_signs_in, csrf, signup_guardian
 
 S1 = "science.c6.water.s1-what-is-evaporation"
 
@@ -30,7 +30,7 @@ async def science_student(new_client: NewClient, locale: str = "en-IN") -> tuple
     child = await add_child(
         c, subjects=["mathematics", "english", "science"], preferred_locale=locale
     )
-    assert (await c.post(f"/api/students/{child}/session", headers=csrf(c))).status_code == 201
+    await child_signs_in(c, child)
     return c, child
 
 

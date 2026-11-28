@@ -88,6 +88,10 @@ class Student(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+    # ADR-0012: the child's own sign-in, set by the guardian. Null until set.
+    username: Mapped[str | None] = mapped_column(String(32), unique=True)
+    password_hash: Mapped[str | None] = mapped_column(Text)
+    session_epoch: Mapped[int] = mapped_column(Integer, server_default="0")  # +1 ends sessions
 
 
 class ScheduleSlot(Base):

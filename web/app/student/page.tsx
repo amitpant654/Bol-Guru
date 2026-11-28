@@ -38,7 +38,7 @@ export default function StudentHome() {
     if (objective) api<Material>(`/api/student/material/${objective}?locale=${locale}`).then(setMaterial);
   }, [objective, locale]);
 
-  async function exitKidMode() {
+  async function signOut() {
     await api("/api/auth/logout", { method: "POST" });
     router.replace("/login");
   }
@@ -48,8 +48,8 @@ export default function StudentHome() {
     <main className="kid">
       <header className="kid-bar">
         <h1>Namaste, {home.display_name}!</h1>
-        <button type="button" className="secondary" onClick={exitKidMode}>
-          Return to parent
+        <button type="button" className="secondary" onClick={signOut}>
+          Sign out
         </button>
       </header>
       <p className="note">Class {home.grade}. Pick a lesson, or take a chapter test. Below each chapter you can also preview the material.</p>
