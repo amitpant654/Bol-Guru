@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("status page renders real health from the API", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "BoloGuru" })).toBeVisible();
-  await expect(page.getByText(/Phase 4/)).toBeVisible();
+  await expect(page.getByText(/Phase 5/)).toBeVisible();
   const status = page.getByRole("list", { name: "Service status" });
   await expect(status.getByText("Database")).toBeVisible();
   await expect(status.locator("li", { hasText: "Database" })).toContainText("OK");
@@ -24,7 +24,7 @@ test("/api/* is proxied same-origin to the API", async ({ request }) => {
   const res = await request.get("/api/health");
   expect(res.status()).toBe(200);
   const body = await res.json();
-  expect(body.phase).toBe(4);
+  expect(body.phase).toBe(5);
   expect(JSON.stringify(body)).not.toContain("sk-");
 });
 

@@ -39,6 +39,7 @@ You can also create your own guardian account at `/signup`. All child profiles m
    - **Gap routing:** answer `2/4` to the first question: you are sent to *Equivalent fractions* first, and *Continue where I stopped* brings you back to the same question.
    - **English (SCN-ENG-01):** *Learn: Past-time words with the simple past*: answer "Yesterday I go to school." and you hear "For yesterday, say 'went'. Try again."; "Yesterday I went to school." is accepted.
    - **Science doubts (SCN-SCI-01):** in *Learn: What evaporation is*, type "Why does water evaporate?" in *Ask a question*: the answer comes only from the lesson, then a prediction question (marked "answer checker unavailable" without a key). "Why is the sky blue?" gets "I don't have a reviewed lesson on that yet" and is logged for authors.
+   - **Language (SCN-LANG-01/02):** type "Hindi mein samjhao" (or use the *English / हिन्दी* buttons): the same question comes back in Hindi and the lesson continues. "Marathi mein padhao" gets an honest "not yet" and an offer of Hindi or English.
 3. **Chapter test (SCN-TEST-01):** back on *My lessons*, choose *Chapter test*. Answer one question at a time; try `nau gyarah` (you are asked to confirm 9/11), type `bas karo` mid-test, reload, and choose *Continue where I stopped*.
 4. **Voice:** without a key the lesson page shows "Voice unavailable: OPENAI_API_KEY is not set on the server". With a key in `.env`, choose *Talk instead (voice)* on a secure origin (`http://localhost:3000` counts) and allow the microphone.
 5. Choose *Return to parent*, then sign in as the reviewer. Open an item and compare `en-IN` with `hi-IN`, then approve or reject.
@@ -79,6 +80,7 @@ Every long-running service has a healthcheck. The `OPENAI_API_KEY` stays on the 
 | `make test-e2e` | Brings the stack up, then runs Playwright (Chromium, fake media device) against it. `@live` tests are skipped without a key. |
 | `make test-live` | Live provider probes (models, rubric grader, transcription H1/H2). They need `OPENAI_API_KEY` and are skipped with a reason without it. |
 | `make test-e2e-live` | The `@live` voice lessons (SCN-MATH-01, SCN-TEST-01) by voice against the real provider. Needs the key and `make audio-fixtures`. |
+| `make audio-mix` | Phase 5 audio suite: the fixtures mixed with noise, echo and background speech at several SNRs (after `audio-fixtures`) |
 | `make audio-fixtures` | OBS-04: generates synthetic TTS clips plus a provenance manifest into `tests/e2e/fixtures/audio` (needs the key; writes only `silence.wav` without it) |
 | `make check` | Everything: the no-fakes scan, a gitleaks secret scan, `content-check`, ruff and mypy (API, including the worker), ESLint and `tsc --noEmit` (web), and all tests |
 | `make content-check` | Content linter: JSON Schema, the prerequisite DAG and CUR-06 completeness for every objective in every supported locale |
@@ -133,13 +135,14 @@ Every variable has a default in `compose.yaml`, so `.env` is optional. [.env.exa
 | `docs/` | Spec, phase status, research (`research/`), decisions (`decisions/`), metrics (`metrics/`) |
 | `tests/e2e/` | Playwright end-to-end tests |
 
-## Known limitations (Phase 4)
+## Known limitations (Phase 5)
 
 - Voice has **not been run live yet** (no key during the build). Research items H1–H4 and H10 are open; see `docs/PHASES.md`.
 - Without a key, reasoning answers ("Kaise nikala?") are stored **ungraded**, so no objective can be *mastered* keyless; progress says so plainly (ADR-0007).
 - Only o3 has an authored gap mapping (to o1); the 3 illustrations and the mapping are AI drafts awaiting teacher review.
 - No parent dashboard yet (Phase 6).
 - Without a key, open-ended answers (English "tell me what you did yesterday", Science predictions) are saved but **not checked**, and English answers with an unlisted wrong form are asked again.
+- Voice recovery (sideband re-attach, provider 429 handling, low-confidence thresholds) is proven against fakes only; re-attach by `call_id` is undocumented by the provider (research H3).
 - Doubts are matched by full-text search keyless; Hinglish questions in Latin script are not matched until embeddings exist. Unmatched questions are stored with the child's words (synthetic profiles only; no purge job yet).
 - Transcripts in `attempts.answer_text` are not purged yet (SAFE-02 job is later). All data is synthetic.
 - All content is an **AI-drafted, unreviewed** set for one chapter (Class 6 *Ganita Prakash* Ch 7, three objectives). The Hindi text needs a native-speaker review.

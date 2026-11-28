@@ -15,7 +15,7 @@ export function StatusView({ result }: { result: HealthResult }) {
     <main>
       <h1>BoloGuru</h1>
       <p className="phase">
-        Status: Phase 4. Maths, English and Science lessons with remediation, doubts answered from the lessons, progress and revision in text mode; voice and the answer checker when the server has an OpenAI key.
+        Status: Phase 5. Maths, English and Science lessons in English or Hindi, with remediation, doubts, progress and revision in text mode; voice (with recovery and push-to-talk) and the answer checker when the server has an OpenAI key.
       </p>
       <nav aria-label="Account" className="row-actions">
         <Link className="button" href="/login">

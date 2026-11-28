@@ -9,12 +9,12 @@ Claude Code updates this file at the end of every phase. A phase is "done" only 
 | 2 Live Maths voice and grading | **partial**: keyless exit-gate items pass locally (2026-11-28); live voice not run (no key yet) | | Phase 2 report (in session) |
 | 3 Remediation and material viewer | **keyless exit gate passed locally (2026-11-28)**; the `@live` mastered/voice checks wait on the key | | Phase 3 report (in session) |
 | 4 English and Science | **keyless exit gate passed locally (2026-11-28)**; rubric-tier, accent-audio and voice checks wait on the key | | Phase 4 report (in session) |
-| 5 Bilingual robustness and recovery | not started | | |
+| 5 Bilingual robustness and recovery | **keyless exit gate passed locally (2026-11-28)**; live audio/recovery checks wait on the key | | Phase 5 report (in session) |
 | 6 Parent dashboard and voice assistant | not started | | |
 | 7 Security, testing and deployment | not started | | |
 
 ## Current phase
-Phase 4: English and Science at the Maths bar. Everything that runs without a key passes locally. Phases 2–4 each have `@live` checks waiting on the key (blocker 4). Phase 1 is signed off and tagged `phase-1`.
+Phase 5: bilingual robustness and recovery. Everything that runs without a key passes locally. Phases 2–5 each have `@live` checks waiting on the key (blocker 4). Phase 1 is signed off and tagged `phase-1`.
 
 ## What works (with demo steps)
 From a clean clone, run `docker compose up --build` and open http://localhost:3000. The demo credentials are in the README; the password is `bologuru-demo`. Demo child Asha (Class 6) has all three subjects.
@@ -29,13 +29,29 @@ From a clean clone, run `docker compose up --build` and open http://localhost:30
    - Three objectives from Class 6 *Curiosity* Ch 8.
 3. **Without a key:** open-ended questions show "Answer checker unavailable (OPENAI_API_KEY not set)". The answer is saved, never counted as wrong and never remediated.
 4. **With a key** (not run yet): the rubric grader (ENG-03 tier 2, subject-aware) checks open answers and undecided English forms. The worker embeds served content, and doubts also match by embeddings. The voice tutor gets the new `find_reviewed_answer` tool (ADR-0008).
-5. Everything from Phases 1–3 still works and is still tested: Maths lessons with remediation, viewer, mastery, revision, chapter test, controls and voice plumbing.
+5. **Language (Phase 5):**
+   - "Hindi mein samjhao", or the *English / हिन्दी* toggle, keeps the same block, question and state (SCN-LANG-01).
+   - Marathi and Spanish requests get the authored "not yet" plus an offer of Hindi or English (SCN-LANG-02).
+   - Locale never changes from what the transcriber detects (LANG-04).
+   - "pehla wala" picks the first option (LANG-01).
+6. **Reliability (Phase 5, against fakes):**
+   - provider retries with `Retry-After` and jitter, and honest busy and quota messages
+   - sideband re-attach by `call_id` within 20 s, or a graceful end with the checkpoint
+   - one automatic new call after a WebRTC failure, with no duplicate grades
+   - a silence prompt at 15 s and an auto-pause at 45 s
+   - low-confidence transcripts asked again, never graded
+   - test answers accepted only after the question was heard in full
+   - push-to-talk
+   - The full table is in `docs/metrics/phase-5.md`.
+7. **Mic denied or insecure page:** honest messages, and text mode always remains (REL-01, E2E).
+8. Everything from Phases 1–4 still works and is still tested.
 
 ## What doesn't work yet
 - **No live provider run yet** (no key):
   - the Phase 2 voice gate
   - the Phase 3 `@live` mastered/voice-viewer checks
   - the Phase 4 rubric tier, accent-by-audio test, hybrid retrieval and voice SCN-ENG-01/SCN-SCI-01
+  - the Phase 5 audio suite (task success per noise condition), real re-attach by `call_id`, real 429s, and logprob-threshold calibration
   - research items H1–H4 and H10 are unverified.
 - Keyless, no objective can be *mastered* (explanations aren't graded; ADR-0007). English open answers and Science predictions are saved unchecked.
 - English tier 1 abstains on wrong forms that aren't authored error forms (21% of eval rows); keyless, those answers are asked again.
@@ -45,7 +61,7 @@ From a clean clone, run `docker compose up --build` and open http://localhost:30
 - Not in this phase: recovery hardening (Phase 5), parent dashboard (Phase 6), offline mode, token revocation.
 
 ## Blockers (numbered: what's needed and from whom)
-1. **Phase 2, 3 and 4 sign-off (owner), after blocker 4.** Phase 1 was signed off on 2026-11-28: `phase-1` tags `abef1b6`. `main` and the tags are pushed, and CI runs on GitHub.
+1. **Phase 2–5 sign-off (owner), after blocker 4.** Phase 1 was signed off on 2026-11-28: `phase-1` tags `abef1b6`. `main` and the tags are pushed, and CI runs on GitHub.
 2. ~~English seed chapter~~: resolved 2026-11-28 (Class 6 *Poorvi* Unit 2; ADR-0008).
 3. **Content review (teacher and native Hindi speaker).** All 262 variants (Maths, English, Science) are drafts, along with the eval tables. Hindi wording, terminology (हर/अंश, ल.स.) and the lexicon entries need a native review. Leave approval to a human reviewer.
 4. **Live voice (owner adds `OPENAI_API_KEY` to the local, gitignored `.env`).** Needed to close Phase 2. Then I run:
@@ -68,6 +84,7 @@ From a clean clone, run `docker compose up --build` and open http://localhost:30
 
 ## Skipped tests (and why)
 All of these are **not run**, because `OPENAI_API_KEY` is not set:
+- `api/tests/test_live_audio_suite.py::test_task_success_rate_per_condition`
 - `api/tests/test_live_phase4.py`: the English rubric tier on undecided rows, and the LANG-05 three-accent tests (2 parameters)
 - `tests/e2e/phase4.live.spec.ts`: "@live SCN-ENG-01 by voice" and "@live SCN-SCI-01 by voice"
 - `tests/e2e/phase3.live.spec.ts`: "@live SCN-MATH-01 with the real rubric grader is mastered"

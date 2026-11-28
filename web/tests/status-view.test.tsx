@@ -19,7 +19,7 @@ describe("StatusView", () => {
     expect(
       screen.getByText("Voice unavailable: OPENAI_API_KEY is not set on the server"),
     ).toBeTruthy();
-    expect(screen.getByText(/Phase 4/)).toBeTruthy();
+    expect(screen.getByText(/Phase 5/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Sign in" })).toBeTruthy();
   });
 
