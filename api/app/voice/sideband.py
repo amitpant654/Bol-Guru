@@ -26,7 +26,7 @@ from app.config import Settings
 from app.grading.numbers import Lexicon, intent, language_request
 from app.models import LessonSession
 from app.tutor import service, tools
-from app.tutor.engine import State
+from app.tutor.engine import Pause, State
 from app.voice import cost, realtime
 
 log = logging.getLogger("app.voice.sideband")
@@ -34,6 +34,7 @@ LEASE_MS = 15_000
 LEASE_RENEW_S = 5.0
 TRANSCRIPT_WAIT_S = 3.0
 DEDUP_TTL_S = 3600
+SILENCE_TICK_S = 0.5
 OPENING = (
     "Start now: call get_lesson_context, say its text, then call get_next_question with purpose "
     '"diagnostic" and ask what it returns.'
@@ -66,6 +67,13 @@ class CallRunner:
         self.ws: Any = None
         self.opened = False
         self.reconnects = 0
+        self.logprob: dict[str, float] = {}  # item_id -> mean token logprob (REL-02)
+        self.last_activity = clock()  # REL-03 silence clock
+        self.responding = False
+        self.prompted = False
+        self.question_waiting: str | None = None  # REL-04: question a response should read
+        self.reading: dict[str, str] = {}  # response_id -> question_id being read
+        self.interrupted: set[str] = set()  # questions whose reading was cut short
         self.send_lock = asyncio.Lock()
         self.tool_lock = asyncio.Lock()  # tools for one session run one at a time
         self.tasks: set[asyncio.Task[None]] = set()
@@ -90,6 +98,7 @@ class CallRunner:
             }
             url = realtime.sideband_url(self.cfg, self.call_id)
             background = [
+                asyncio.create_task(self._silence_watch()),
                 asyncio.create_task(self._commands()),
                 asyncio.create_task(self._renew_lease()),
                 asyncio.create_task(self._session_cap(started.timestamp())),
@@ -155,6 +164,40 @@ class CallRunner:
             await asyncio.sleep(min(4.0, 0.5 * 2**attempt) + random.uniform(0, 0.25))  # noqa: S311
             attempt += 1
 
+    async def _silence_watch(self) -> None:
+        """REL-03: one gentle prompt after N seconds of silence on the child's turn, then an
+        auto-pause with a checkpoint after M seconds. Never while the tutor is speaking."""
+        while True:
+            await asyncio.sleep(SILENCE_TICK_S)
+            if self.responding or not self.opened:
+                continue
+            idle = self.clock() - self.last_activity
+            if idle >= self.cfg.voice_silence_pause_seconds:
+                async with self.sessions() as db:
+                    sess = await db.get(LessonSession, self.session_id)
+                    if sess is None or sess.status != "active":
+                        return
+                    async with self.tool_lock:
+                        await service.apply(db, self.redis, sess, Pause())
+                await self._status("silence_paused")
+                return
+            if idle >= self.cfg.voice_silence_prompt_seconds and not self.prompted:
+                self.prompted = True
+                async with self.sessions() as db:
+                    sess = await db.get(LessonSession, self.session_id)
+                    locale = State.model_validate(sess.state).locale if sess else "en-IN"
+                    line = service.ui_text(await service.packs(db), locale, "silence_prompt")
+                await self._send(
+                    {
+                        "type": "response.create",
+                        "response": {
+                            "instructions": await self._instructions(
+                                f"The child has been quiet. Say only: {line}"
+                            )
+                        },
+                    }
+                )
+
     async def _give_up(self) -> None:
         """REL-06: could not re-attach in time: checkpoint, hang up, and say so honestly."""
         await self._dispatch("end_lesson", json.dumps({"reason": "error"}), None)
@@ -215,6 +258,13 @@ class CallRunner:
         async for raw in self.ws:
             event = json.loads(raw)
             kind = event.get("type")
+            if kind in ("input_audio_buffer.speech_started", "input_audio_buffer.speech_stopped"):
+                self.last_activity, self.prompted = self.clock(), False
+            if kind == "response.created":
+                self.responding = True
+                rid = str((event.get("response") or {}).get("id", ""))
+                if self.question_waiting and rid:
+                    self.reading[rid] = self.question_waiting
             if kind == "input_audio_buffer.speech_started":
                 item = str(event.get("item_id", ""))
                 if item and item not in self.user_items:
@@ -223,6 +273,11 @@ class CallRunner:
             elif kind == "conversation.item.input_audio_transcription.completed":
                 item = str(event.get("item_id", ""))
                 self.transcripts[item] = str(event.get("transcript", ""))
+                probs = [
+                    float(p["logprob"]) for p in (event.get("logprobs") or []) if "logprob" in p
+                ]
+                if probs:
+                    self.logprob[item] = sum(probs) / len(probs)
                 self.arrived.setdefault(item, asyncio.Event()).set()
                 cost.add_transcription_usage(self.usage, event.get("usage") or {})
                 self._spawn(self._maybe_stop(self.transcripts[item] or ""))
@@ -233,7 +288,20 @@ class CallRunner:
             elif kind == "response.function_call_arguments.done":
                 self._spawn(self._tool_call(event, self.clock()))
             elif kind == "response.done":
-                usage = (event.get("response") or {}).get("usage")
+                response = event.get("response") or {}
+                self.responding, self.last_activity = False, self.clock()
+                question = self.reading.pop(str(response.get("id", "")), None)
+                if question is not None:  # REL-04: was the question heard in full?
+                    reason = (response.get("status_details") or {}).get("reason")
+                    if (
+                        response.get("status") in ("cancelled", "incomplete")
+                        and reason == "turn_detected"
+                    ):
+                        self.interrupted.add(question)
+                    else:
+                        self.interrupted.discard(question)
+                        self.question_waiting = None
+                usage = response.get("usage")
                 if usage:
                     cost.add_response_usage(self.usage, usage)
             elif kind == "error":
@@ -259,7 +327,11 @@ class CallRunner:
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(self.arrived[item].wait(), TRANSCRIPT_WAIT_S)
         text_ = self.transcripts.get(item)
-        return tools.Transcript(item, text_) if text_ else None
+        if not text_:
+            return None
+        return tools.Transcript(
+            item, text_, self.logprob.get(item), question_interrupted=bool(self.interrupted)
+        )
 
     async def _tool_call(self, event: dict[str, Any], received: float) -> None:
         call_id = str(event.get("call_id", ""))
@@ -283,6 +355,8 @@ class CallRunner:
             }
         )
         await self._sync_mode(result)
+        if result.get("mode") == "ASSESSMENT" and result.get("awaiting") == "answer":
+            self.question_waiting = result.get("question_id")  # the next response reads it
         await self._send({"type": "response.create"})
         self.tool_rtt_ms.append(round((self.clock() - received) * 1000, 1))
 
@@ -401,6 +475,23 @@ class CallRunner:
                     return
                 if action == "pause":
                     continue  # the browser mutes the mic and cancels playback itself
+                if action in ("ptt_on", "ptt_off"):  # UX-03
+                    await self._send(
+                        {
+                            "type": "session.update",
+                            "session": {
+                                "type": "realtime",
+                                "audio": {
+                                    "input": {
+                                        "turn_detection": realtime.turn_detection(
+                                            action == "ptt_on"
+                                        )
+                                    }
+                                },
+                            },
+                        }
+                    )
+                    continue
                 v = service.View.model_validate(cmd["view"])
                 await self._sync_mode({"mode": v.tutor_mode})
                 if action == "locale":

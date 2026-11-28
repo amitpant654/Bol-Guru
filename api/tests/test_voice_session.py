@@ -115,6 +115,7 @@ async def test_relays_offer_and_keeps_call_id_server_side(
         "find_reviewed_answer",
     }
     assert "I can only help with your school lessons" in session["instructions"]
+    assert session["include"] == ["item.input_audio_transcription.logprobs"]  # REL-02
 
     async with SessionLocal() as db:
         row = await db.get(LessonSession, uuid.UUID(out["voice_session_id"]))

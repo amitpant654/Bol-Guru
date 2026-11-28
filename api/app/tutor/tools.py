@@ -43,6 +43,12 @@ class Transcript:
 
     item_id: str
     text: str
+    mean_logprob: float | None = None  # REL-02: from the transcription's logprobs, if sent
+    question_interrupted: bool = False  # REL-04: the question's reading was cut short
+
+
+# ponytail: one global threshold, calibrated on the @live audio suite; per-locale if it drifts.
+LOW_CONFIDENCE_LOGPROB = -1.0
 
 
 @dataclass
@@ -217,6 +223,31 @@ async def evaluate_answer(c: Ctx, a: EvaluateArgs) -> dict[str, Any]:
         }
     if a.question_id != current:
         return {"error": "not_current_question", "question_id": current}
+    if (
+        c.transcript is not None
+        and c.transcript.question_interrupted
+        and state.mode == "ASSESSMENT"
+    ):
+        # REL-04: in a test, an answer only counts once the question was fully heard.
+        return {
+            "error": "question_not_fully_delivered",
+            "say": ["Read the question again, fully, then wait for the answer."],
+            **(await _snapshot(c)),
+        }
+    if (
+        c.transcript is not None
+        and c.transcript.mean_logprob is not None
+        and c.transcript.mean_logprob < LOW_CONFIDENCE_LOGPROB
+    ):
+        # REL-02: unclear audio is never graded on a guess; ask again.
+        line = service.ui_text(await service.packs(c.db), state.locale, "low_confidence")
+        return {
+            "verdict": "needs_confirmation",
+            "next_action": "ask_again",
+            "reason": "low_confidence_transcript",
+            **(await _snapshot(c)),
+            "say": [line],
+        }
     if c.transcript is None or not c.transcript.text.strip():
         # VOICE-08: never grade the model's paraphrase. Ask the child to say it again.
         return {

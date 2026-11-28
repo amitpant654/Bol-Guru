@@ -40,7 +40,7 @@ router = APIRouter(prefix="/api/lessons", tags=["lessons"])
 StudentP = Annotated[Principal, Depends(require("student"))]
 Db = Annotated[AsyncSession, Depends(get_db)]
 Rds = Annotated[Redis, Depends(get_redis)]
-Action = Literal["next", "pause", "resume", "repeat", "hint", "stop", "test"]
+Action = Literal["next", "pause", "resume", "repeat", "hint", "stop", "test", "ptt_on", "ptt_off"]
 SSE_KEEPALIVE_S = 15.0
 
 
@@ -104,6 +104,10 @@ def _event(action: Action) -> Event:
 async def control_session(
     db: AsyncSession, redis: Redis, sess: LessonSession, action: Action
 ) -> View:
+    if action in ("ptt_on", "ptt_off"):  # UX-03: a voice setting, not a lesson event
+        if sess.mode == "voice":
+            await redis.publish(f"voice:{sess.id}:cmd", json.dumps({"action": action}))
+        return service.view(sess, [])
     try:
         v = await service.apply(db, redis, sess, _event(action))
     except service.Conflict as exc:

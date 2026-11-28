@@ -1,0 +1,14 @@
+{"send": {"type": "response.function_call_arguments.done", "event_id": "ev_2", "response_id": "resp_1", "item_id": "fc_1", "output_index": 0, "call_id": "call_1", "name": "get_next_question", "arguments": "{\"purpose\": \"assessment\"}"}}
+{"expect": "response.create", "count": 2}
+{"send": {"type": "response.created", "event_id": "ev_3", "response": {"id": "resp_q1", "status": "in_progress"}}}
+{"send": {"type": "input_audio_buffer.speech_started", "event_id": "ev_4", "audio_start_ms": 900, "item_id": "item_u1"}}
+{"send": {"type": "response.done", "event_id": "ev_5", "response": {"id": "resp_q1", "status": "cancelled", "status_details": {"type": "cancelled", "reason": "turn_detected"}}}}
+{"send": {"type": "conversation.item.input_audio_transcription.completed", "event_id": "ev_6", "item_id": "item_u1", "content_index": 0, "transcript": "three ninths", "usage": {"type": "duration", "seconds": 1}}}
+{"send": {"type": "response.function_call_arguments.done", "event_id": "ev_7", "response_id": "resp_2", "item_id": "fc_2", "output_index": 0, "call_id": "call_2", "name": "evaluate_answer", "arguments": "{\"question_id\": \"math.c6.fractions.o1-equivalent.assess-1\", \"attempt_key\": \"k\", \"answer_text\": \"3/9\"}"}}
+{"expect": "response.create", "count": 3}
+{"send": {"type": "response.created", "event_id": "ev_8", "response": {"id": "resp_q1b", "status": "in_progress"}}}
+{"send": {"type": "response.done", "event_id": "ev_9", "response": {"id": "resp_q1b", "status": "completed"}}}
+{"send": {"type": "input_audio_buffer.speech_started", "event_id": "ev_10", "audio_start_ms": 5000, "item_id": "item_u2"}}
+{"send": {"type": "conversation.item.input_audio_transcription.completed", "event_id": "ev_11", "item_id": "item_u2", "content_index": 0, "transcript": "three ninths", "usage": {"type": "duration", "seconds": 1}}}
+{"send": {"type": "response.function_call_arguments.done", "event_id": "ev_12", "response_id": "resp_3", "item_id": "fc_3", "output_index": 0, "call_id": "call_3", "name": "evaluate_answer", "arguments": "{\"question_id\": \"math.c6.fractions.o1-equivalent.assess-1\", \"attempt_key\": \"k2\", \"answer_text\": \"3/9\"}"}}
+{"expect": "response.create", "count": 4}

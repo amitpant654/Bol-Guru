@@ -82,6 +82,8 @@ ui_strings:
   no_reviewed_lesson: "I don't have a reviewed lesson on that yet. I've noted your question for our teachers."
   doubt_answer_intro: "Good question! Here is what our lesson says:"
   doubt_follow_up: "Now you try. Predict:"
+  low_confidence: "Sorry, I couldn't hear that clearly. Could you say it again?"
+  silence_prompt: "Take your time. Say your answer when you're ready, or say 'repeat' to hear it again."
   unsupported_locale: "That language is not available yet. I can teach in English or Hindi."
   draft_badge: "Draft – not yet teacher-reviewed"
   voice_unavailable: "Voice unavailable"

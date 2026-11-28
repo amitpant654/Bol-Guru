@@ -60,17 +60,22 @@ def session_config(cfg: Settings, locale: str, mode: Mode, deflection: str) -> d
             "input": {
                 "noise_reduction": {"type": "far_field"},
                 "transcription": {"model": cfg.openai_transcribe_model},
-                "turn_detection": {
-                    "type": "server_vad",
-                    "create_response": True,
-                    "interrupt_response": True,
-                },
+                "turn_detection": turn_detection(False),
             },
             "output": {"voice": cfg.openai_realtime_voice},
         },
+        "include": ["item.input_audio_transcription.logprobs"],  # REL-02 (research §K)
         "tools": tool_definitions("student_lesson"),
         "tool_choice": "auto",
     }
+
+
+VAD = {"type": "server_vad", "create_response": True, "interrupt_response": True}
+
+
+def turn_detection(push_to_talk: bool) -> dict[str, Any] | None:
+    """UX-03: push-to-talk turns server turn detection off (research §D)."""
+    return None if push_to_talk else dict(VAD)
 
 
 def safety_identifier(cfg: Settings, student_id: str) -> str:
