@@ -39,7 +39,8 @@ phrases:
   separator: [bata, batta, बटा]
   reverse_separator: [mein se, me se, में से]
   "yes": [haan, han, haa, ha, haan ji, ji, ji haan, sahi, theek, theek hai, हाँ, हां, जी, सही, ठीक है]
-  "no": [nahi, nahin, na, galat, नहीं, नही, ना, गलत]
+  "no": [nahi, nahin, na, galat, mat, mat karo, नहीं, नही, ना, गलत, मत, मत करो]
+  confirm: [kar do, kar dijiye, kar dijie, badal do, pakka, haan kar do, ठीक है कर दो, कर दो, कर दीजिए, बदल दो, पक्का]
   stop: [bas karo, bas, ruk jao, band karo, बस करो, बस, रुक जाओ]
   test: [test lo, is chapter ka test lo, chapter ka test lo, test do, mera test lo, टेस्ट लो]
   hint: [sanket, sanket do, hint do, madad karo, संकेत, संकेत दो]
@@ -78,6 +79,7 @@ ui_strings:
   stopped: "ठीक है, यहीं रुकते हैं। तुम्हारी जगह सेव है।"
   summary: "आज बहुत अच्छा किया!"
   deflection: "मैं सिर्फ़ तुम्हारे स्कूल के पाठ में मदद कर सकता हूँ। चलो अपने पाठ पर लौटते हैं।"
+  parent_deflection: "मैं सिर्फ़ आपके अपने बच्चों की पढ़ाई की प्रगति और समय-सारणी में मदद कर सकता हूँ।"
   no_more_hints: "इस सवाल के लिए और संकेत नहीं हैं। पूरी कोशिश करो!"
   not_understood: "मुझे कोई संख्या समझ नहीं आई। अपना जवाब फिर से बोलो या लिखो।"
   route_intro: "पहले एक पुरानी चीज़ का अभ्यास करते हैं जो इस पाठ के लिए ज़रूरी है। उसके बाद हम इसी सवाल पर लौटेंगे।"

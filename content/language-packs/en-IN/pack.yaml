@@ -36,7 +36,8 @@ phrases:
   article_one: [a, an]
   filler: [do not, do you, i do]
   "yes": ["yes", yeah, yep, yup, correct, right, that's right, sure, ok, okay]
-  "no": ["no", nope, wrong, not that, that's wrong]
+  "no": ["no", nope, wrong, not that, that's wrong, not correct, not right, cancel, don't]
+  confirm: [confirm, confirmed, please, go ahead, do it, save it, change it, move it, that's fine, fine]
   stop: [stop, stop the lesson, that's enough, enough]
   test: [take the test, chapter test, test me, give me a test, start the test, take my test]
   hint: [hint, give me a hint, help me]
@@ -72,6 +73,7 @@ ui_strings:
   stopped: "Okay, we will stop here. Your place is saved."
   summary: "Well done today!"
   deflection: "I can only help with your school lessons. Let's get back to our lesson."
+  parent_deflection: "I can only help with your own children's progress and study schedule."
   no_more_hints: "No more hints for this one. Give it your best try!"
   not_understood: "I didn't catch a number. Please say or type your answer again."
   route_intro: "First, let's practise an earlier skill this lesson needs. We will come back to this question right after."

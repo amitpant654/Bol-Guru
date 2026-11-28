@@ -74,6 +74,7 @@
         "filler": {"$ref": "#/$defs/phraseList"},
         "yes": {"$ref": "#/$defs/phraseList"},
         "no": {"$ref": "#/$defs/phraseList"},
+        "confirm": {"$ref": "#/$defs/phraseList", "description": "SPEC §6.2: words that, together with 'yes' phrases and nothing else, confirm a previewed change (app/grading/numbers.py strict_yes)"},
         "stop": {"$ref": "#/$defs/phraseList"},
         "test": {"$ref": "#/$defs/phraseList"},
         "hint": {"$ref": "#/$defs/phraseList"},

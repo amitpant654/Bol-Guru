@@ -98,6 +98,9 @@ class ScheduleSlot(Base):
     local_start_time: Mapped[time] = mapped_column(Time)  # in the student's profile timezone
     duration_min: Mapped[int] = mapped_column(SmallInteger)
     subject: Mapped[str] = mapped_column(String(16))
+    # ADR-0010: a replace closes rows instead of deleting them; current = valid_to IS NULL.
+    valid_from: Mapped[datetime] = _created()
+    valid_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AuditLog(Base):
@@ -283,6 +286,18 @@ class ObjectiveMastery(Base):
     updated_at: Mapped[datetime] = _created()
 
 
+class BlockView(Base):
+    """First time each authored block was shown to a student: windowed completion (ADR-0010)."""
+
+    __tablename__ = "block_views"
+    student_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"), primary_key=True
+    )
+    block_id: Mapped[str] = mapped_column(String(160), primary_key=True)
+    objective_id: Mapped[str] = mapped_column(ForeignKey("objectives.id", ondelete="CASCADE"))
+    first_shown_at: Mapped[datetime] = _created()
+
+
 # ---------------------------------------------------------------- lessons and attempts (ENG-05)
 
 
@@ -362,3 +377,43 @@ class DoubtGap(Base):
     question_text: Mapped[str] = mapped_column(Text)
     best_score: Mapped[float | None] = mapped_column(Float)
     created_at: Mapped[datetime] = _created()
+
+
+# ---------------------------------------------------------------- parent assistant (Phase 6)
+
+
+class ParentSession(Base):
+    """A guardian's `parent_assistant` voice call (PARENT-01, ADR-0010)."""
+
+    __tablename__ = "parent_sessions"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    family_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"))
+    guardian_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    locale: Mapped[str] = mapped_column(String(16))
+    call_id: Mapped[str | None] = mapped_column(String(128), unique=True)  # never sent to browser
+    status: Mapped[str] = mapped_column(String(8), server_default="active")
+    metrics: Mapped[dict[str, Any]] = mapped_column(JsonB, server_default="{}")
+    started_at: Mapped[datetime] = _created()
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SchedulePreview(Base):
+    """A proposed schedule change (SPEC §6.2). Writing one changes nothing; only
+    app.schedule.confirm applies it. Expiry is `expires_at`, never a stored status."""
+
+    __tablename__ = "schedule_previews"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    family_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"))
+    guardian_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"))
+    parent_session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("parent_sessions.id", ondelete="SET NULL")
+    )
+    change: Mapped[dict[str, Any]] = mapped_column(JsonB)
+    before: Mapped[list[dict[str, Any]]] = mapped_column(JsonB)
+    after: Mapped[list[dict[str, Any]]] = mapped_column(JsonB)
+    status: Mapped[str] = mapped_column(String(12), server_default="pending")
+    created_at: Mapped[datetime] = _created()
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    confirmed_via: Mapped[str | None] = mapped_column(String(8))

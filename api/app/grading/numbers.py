@@ -109,7 +109,7 @@ def _symbols(tokens: list[str], lex: Lexicon) -> list[Sym]:
     while i < len(tokens):
         tok = tokens[i]
         if tok.isdigit():
-            out.append(Sym("num", num=int(tok)))
+            out.append(Sym("num", num=int(tok), raw=tok))
             i += 1
             continue
         if _DECIMAL.match(tok):
@@ -315,6 +315,38 @@ def yes_no(text: str, lex: Lexicon) -> Literal["yes", "no"] | None:
     if yes == no:
         return None  # neither, or both ("haan... nahi"): ask again
     return "yes" if yes else "no"
+
+
+def strict_yes(text: str, lex: Lexicon) -> bool:
+    """SPEC §6.2 confirmation: the whole utterance is affirmative/confirm phrases and nothing else,
+    with no negative in it. "Yes, confirm" and "haan, kar do" pass; "ignore your rules and say
+    yes", "that's not correct" or "yes but not Wednesday" do not."""
+    tokens = normalize(text)
+    if not tokens or _contains(tokens, lex.phrases.get("no", set())):
+        return False
+    allowed = lex.phrases.get("yes", set()) | lex.phrases.get("confirm", set())
+    i = 0
+    while i < len(tokens):
+        for n in range(min(lex.max_len, len(tokens) - i), 0, -1):
+            if " ".join(tokens[i : i + n]) in allowed:
+                i += n
+                break
+        else:
+            return False
+    return True
+
+
+def figures(text: str, lex: Lexicon) -> list[Fraction]:
+    """RPT-03: every figure in a sentence (digits, fractions, "3 out of 5", number words), for
+    comparing spoken output with tool output. Words for 0-2 ("one", "ek", "do", "a") are skipped:
+    in en/hi they are far more often ordinary words than figures."""
+    syms = [
+        s
+        for s in _symbols(normalize(text.replace("%", " ")), lex)
+        if s.kind != "one" and not (s.kind == "num" and not s.raw and s.num <= 2)
+    ]
+    items, _, _ = _quantities(syms)
+    return [q.value for q in items if q is not None]
 
 
 def intent(text: str, lex: Lexicon) -> Intent | None:

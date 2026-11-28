@@ -4,13 +4,13 @@ AUTH-03, AUTH-05, AUTH-06, SAFE-01, SAFE-03. All queries go through app.authz sc
 """
 
 import uuid
-from datetime import time
-from typing import Annotated, Literal
+from datetime import UTC, datetime
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, field_validator
 from redis.asyncio import Redis
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import audit
@@ -19,22 +19,15 @@ from app.config import settings
 from app.consent import CONSENT_VERSION
 from app.content.serve import supported_locales
 from app.deps import get_db, get_redis
-from app.models import Consent, ScheduleSlot, Student
+from app.models import Consent, Student
 from app.routers.auth import set_session
+from app.schedule import ScheduleError, SlotIn, SubjectId, current, replace
 
 router = APIRouter(prefix="/api/students", tags=["students"])
 Guardian = Annotated[Principal, Depends(require("guardian"))]
 Db = Annotated[AsyncSession, Depends(get_db)]
 
-SubjectId = Literal["mathematics", "english", "science"]
 SAFE01_MESSAGE = "Real child data is blocked until a compliance sign-off exists (SAFE-01)"
-
-
-class SlotIn(BaseModel):
-    weekday: int = Field(ge=0, le=6, description="0 = Monday")
-    start: time = Field(description="Local time in the student's profile timezone")
-    duration_min: int = Field(ge=5, le=120)
-    subject: SubjectId
 
 
 class SlotOut(SlotIn):
@@ -84,13 +77,7 @@ class StudentOut(BaseModel):
 
 
 async def _out(db: AsyncSession, s: Student) -> StudentOut:
-    slots = (
-        await db.scalars(
-            select(ScheduleSlot)
-            .where(ScheduleSlot.student_id == s.id)
-            .order_by(ScheduleSlot.weekday, ScheduleSlot.local_start_time)
-        )
-    ).all()
+    slots = await current(db, s.id)
     return StudentOut(
         id=s.id,
         display_name=s.display_name,
@@ -198,26 +185,10 @@ async def set_schedule(
     db: Db,
 ) -> StudentOut:
     student = await load_student(db, principal, student_id)
-    for slot in slots:
-        if slot.subject not in student.subjects:
-            raise HTTPException(422, f"{slot.subject} is not one of this child's subjects")
-    by_day = sorted(slots, key=lambda s: (s.weekday, s.start))
-    for a, b in zip(by_day, by_day[1:], strict=False):
-        a_end = a.start.hour * 60 + a.start.minute + a.duration_min
-        if a.weekday == b.weekday and a_end > b.start.hour * 60 + b.start.minute:
-            raise HTTPException(422, "Schedule slots overlap")
-    await db.execute(delete(ScheduleSlot).where(ScheduleSlot.student_id == student.id))
-    for slot in slots:
-        db.add(
-            ScheduleSlot(
-                student_id=student.id,
-                weekday=slot.weekday,
-                local_start_time=slot.start,
-                duration_min=slot.duration_min,
-                subject=slot.subject,
-            )
-        )
-    audit(db, principal, "schedule.replaced", "student", str(student.id), {"slots": len(slots)})
+    try:
+        await replace(db, principal, student, slots, datetime.now(UTC))
+    except ScheduleError as exc:
+        raise HTTPException(422, exc.message) from exc
     await db.commit()
     return await _out(db, student)
 
