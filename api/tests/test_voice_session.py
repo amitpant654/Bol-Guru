@@ -128,11 +128,11 @@ async def test_relays_offer_and_keeps_call_id_server_side(
 async def test_provider_error_is_reported_and_session_ended(
     new_client: NewClient, monkeypatch: pytest.MonkeyPatch, keyed: None
 ) -> None:
-    provider(monkeypatch, status=429)
+    provider(monkeypatch, status=400)  # not retryable (429 is covered in test_retry.py)
     c, _ = await as_student(new_client)
     r = await c.post("/api/voice/session", json=BODY, headers=csrf(c))
     assert r.status_code == 502
-    assert "HTTP 429" in r.json()["detail"]["message"]
+    assert "HTTP 400" in r.json()["detail"]["message"]
 
 
 async def test_parent_purpose_is_not_available_yet(new_client: NewClient, keyed: None) -> None:

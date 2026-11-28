@@ -13,6 +13,7 @@ from typing import Any, Literal
 import httpx
 
 from app.config import Settings
+from app.providers import with_retries
 
 log = logging.getLogger("app.grading.rubric")
 CONFIDENT = 0.7
@@ -124,10 +125,12 @@ async def grade_with_rubric(
     }
     try:
         async with httpx.AsyncClient(transport=transport, timeout=TIMEOUT_S) as client:
-            r = await client.post(
-                f"{cfg.openai_base_url.rstrip('/')}/responses",
-                json=payload,
-                headers={"Authorization": f"Bearer {cfg.openai_key}"},
+            r = await with_retries(  # REL-05
+                lambda: client.post(
+                    f"{cfg.openai_base_url.rstrip('/')}/responses",
+                    json=payload,
+                    headers={"Authorization": f"Bearer {cfg.openai_key}"},
+                )
             )
         r.raise_for_status()
         out = json.loads(_output_text(r.json()))

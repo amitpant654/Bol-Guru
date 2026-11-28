@@ -32,7 +32,9 @@ Db = Annotated[AsyncSession, Depends(get_db)]
 Rds = Annotated[Redis, Depends(get_redis)]
 
 ATTACH_QUEUE = "voice:attach"  # read by app/worker.py
-SESSIONS_PER_HOUR = 10  # ponytail: fixed per-student limit; make it configurable if it bites
+SESSIONS_PER_HOUR = 10
+VOICE_BUSY = "Voice is busy right now. Please try again in a minute, or use text mode."
+VOICE_ACCOUNT_LIMIT = "Voice is unavailable right now (provider account limit). Please use text mode."  # ponytail: fixed per-student limit; make it configurable if it bites
 
 
 class VoiceSessionBody(BaseModel):
@@ -100,6 +102,22 @@ async def create_voice_session(
             extra={"session_id": str(sess.id), "status": call.status, "body": call.error_body},
         )
         await service.apply(db, redis, sess, Stop(reason="error"))
+        if call.needs_action:  # quota/billing: say so honestly, never retry
+            raise HTTPException(
+                503,
+                {
+                    "error": "voice_unavailable",
+                    "message": VOICE_ACCOUNT_LIMIT,
+                },
+            )
+        if call.status in (429, 503):  # REL-05: still busy after backing off
+            raise HTTPException(
+                503,
+                {
+                    "error": "voice_busy",
+                    "message": VOICE_BUSY,
+                },
+            )
         raise HTTPException(
             502,
             {

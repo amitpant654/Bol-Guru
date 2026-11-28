@@ -13,6 +13,7 @@ from typing import Any, Literal
 import httpx
 
 from app.config import Settings
+from app.providers import needs_action, with_retries
 from app.tutor.tools import tool_definitions
 
 CALL_TIMEOUT_S = 20.0
@@ -85,6 +86,7 @@ class CallResult:
     sdp_answer: str = ""
     call_id: str = ""
     error_body: str = ""
+    needs_action: bool = False  # quota/billing: retrying won't help
 
 
 async def create_call(
@@ -106,9 +108,11 @@ async def create_call(
     }
     url = f"{cfg.openai_base_url.rstrip('/')}/realtime/calls"
     async with httpx.AsyncClient(transport=transport, timeout=CALL_TIMEOUT_S) as client:
-        r = await client.post(url, files=files, headers=headers)
+        r = await with_retries(lambda: client.post(url, files=files, headers=headers))  # REL-05
     if r.status_code != 201:
-        return CallResult(False, r.status_code, error_body=r.text[:500])  # H5: undocumented
+        return CallResult(
+            False, r.status_code, error_body=r.text[:500], needs_action=needs_action(r)
+        )
     call_id = r.headers.get("location", "").rstrip("/").split("/")[-1]
     if not call_id:
         return CallResult(False, r.status_code, error_body="no Location header")
