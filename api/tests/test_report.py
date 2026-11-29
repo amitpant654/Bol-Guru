@@ -393,3 +393,97 @@ async def test_report_endpoint_and_cross_family_denial(new_client: NewClient) ->
     other, _ = await as_guardian(new_client)
     assert (await other.get(f"/api/students/{cid}/report")).status_code == 404
     assert (await other.get(f"/api/students/{cid}/schedule-preview")).status_code == 404
+
+
+async def write_test_checkpoint(sid: uuid.UUID, attempt_ids: list[uuid.UUID], total: int) -> None:
+    async with SessionLocal() as db:
+        session = await db.get(LessonSession, sid)
+        assert session is not None
+        answers = list(await db.scalars(select(Attempt).where(
+            Attempt.id.in_(attempt_ids)
+        ).order_by(Attempt.created_at)))
+        session.state = {
+            "mode": "ASSESSMENT", "plan": {"test": [str(i) for i in range(total)]},
+            "test_results": [{"question_id": a.question_id, "verdict": a.verdict,
+                              "attempt_key": a.attempt_key} for a in answers],
+        }
+        await db.commit()
+
+
+async def test_report_test_scores_and_subject_feedback(new_client: NewClient) -> None:
+    sid = await child(new_client)
+    q1 = (await questions("assessment_question", O1))[0]
+    q2 = (await questions("assessment_question", O2))[0]
+    session = await lesson_session(sid, utc(2026, 11, 3))
+    a1 = await attempt(sid, session, q1, utc(2026, 11, 3, 10), "correct", "assessment")
+    a2 = await attempt(sid, session, q2, utc(2026, 11, 3, 11), "incorrect", "assessment")
+    # A transient voice confirmation is not a final test answer.
+    await attempt(sid, session, q2, utc(2026, 11, 3, 10, 30), "needs_confirmation",
+                  "assessment")
+    await write_test_checkpoint(session, [a1, a2], total=2)
+    result = (await build(sid, date(2026, 11, 1), date(2026, 11, 30),
+                          utc(2026, 12, 1)))["_report"]
+    score = result.tests[0]
+    assert (score.correct, score.total, score.answered, score.percent) == (1, 2, 2, 50)
+    assert score.completed and score.unchecked == 0 and score.subject == "mathematics"
+    assert {t.objective_id for t in score.topics} == {O1, O2}
+    assert next(t for t in score.topics if t.objective_id == O2).answers.incorrect == 1
+    subject = result.subjects[0]
+    assert subject.tests_completed == 1
+    assert subject.answers.checked == 0  # tests never inflate lesson answer accuracy
+    assert subject.skills_total == 3
+
+
+async def test_resumed_test_counted_once_and_historical_snapshot(new_client: NewClient) -> None:
+    sid = await child(new_client)
+    q = await questions("assessment_question", O1)
+    first = await lesson_session(sid, utc(2026, 11, 1))
+    a1 = await attempt(sid, first, q[0], utc(2026, 11, 1, 10), "correct", "assessment")
+    await write_test_checkpoint(first, [a1], total=2)
+    resumed = await lesson_session(sid, utc(2026, 11, 5))
+    a2 = await attempt(sid, resumed, q[1], utc(2026, 11, 5, 10), "incorrect", "assessment")
+    await write_test_checkpoint(resumed, [a1, a2], total=2)
+    final = (await build(sid, date(2026, 11, 1), date(2026, 11, 10),
+                        utc(2026, 11, 11)))["_report"]
+    assert len(final.tests) == 1 and final.tests[0].percent == 50
+    assert final.subjects[0].tests_completed == 1
+    past = (await build(sid, date(2026, 11, 1), date(2026, 11, 2),
+                       utc(2026, 11, 11)))["_report"]
+    assert len(past.tests) == 1 and past.tests[0].answered == 1
+    assert past.tests[0].percent is None and not past.tests[0].completed
+    # A test begun earlier but finished in this period is still included.
+    later = (await build(sid, date(2026, 11, 5), date(2026, 11, 6),
+                        utc(2026, 11, 11)))["_report"]
+    assert len(later.tests) == 1 and later.tests[0].percent == 50
+
+
+async def test_unchecked_test_is_not_a_zero_score(new_client: NewClient) -> None:
+    sid = await child(new_client)
+    q = (await questions("assessment_question", O1))[0]
+    session = await lesson_session(sid, utc(2026, 11, 3))
+    saved = await attempt(sid, session, q, utc(2026, 11, 3, 10), "ungraded", "assessment")
+    await write_test_checkpoint(session, [saved], total=1)
+    result = (await build(sid, date(2026, 11, 1), date(2026, 11, 10),
+                         utc(2026, 11, 11)))["_report"]
+    assert result.tests[0].completed and result.tests[0].percent is None
+    assert result.tests[0].unchecked == 1
+    empty = (await build(sid, date(2026, 11, 1), date(2026, 11, 10),
+                        utc(2026, 11, 11), "science"))["_report"]
+    assert empty.tests == [] and empty.subjects == []
+
+
+async def test_subject_breakdown_respects_subject_filter(new_client: NewClient) -> None:
+    c, _ = await as_guardian(new_client)
+    sid = uuid.UUID(await add_child(c, subjects=["mathematics", "english"]))
+    session = await lesson_session(sid, utc(2026, 11, 3))
+    question = (await questions("practice_question"))[0]
+    await attempt(sid, session, question, utc(2026, 11, 3, 10), "correct")
+    all_subjects = (await build(sid, date(2026, 11, 1), date(2026, 11, 10),
+                               utc(2026, 11, 11)))["_report"]
+    subjects = {s.subject: s for s in all_subjects.subjects}
+    assert subjects["mathematics"].answers.correct == 1
+    assert subjects["english"].answers.correct == 0
+    english = (await build(sid, date(2026, 11, 1), date(2026, 11, 10),
+                          utc(2026, 11, 11), "english"))["_report"]
+    assert [s.subject for s in english.subjects] == ["english"]
+    assert english.subjects[0].answers.checked == 0 and english.tests == []

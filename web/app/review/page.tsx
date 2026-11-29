@@ -1,105 +1,52 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import { NativeReviewBadge, StatusBadge } from "@/components/badges";
+import { useCallback, useEffect, useState } from "react";
+import { ContentEditor, type EditableItem } from "@/components/content-editor";
 import { Header } from "@/components/header";
+import { LoadState } from "@/components/load-state";
+import { StatusBadge } from "@/components/badges";
 import { useMe } from "@/components/use-me";
-import { api } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
+import { subjectName } from "@/lib/journey";
 
-type Row = {
-  item_id: string;
-  objective_id: string;
-  kind: string;
-  locale: string;
-  review_status: string;
-  needs_native_review: boolean;
-  preview: string;
-};
-
-const STATUSES = ["", "draft", "in_review", "approved", "rejected"];
-const KINDS = [
-  "",
-  "explanation_step",
-  "worked_example",
-  "misconception",
-  "diagnostic_question",
-  "practice_question",
-  "transfer_question",
-  "assessment_question",
-  "rubric",
-];
-
+type Chapter = { id: string; title: string; number: number | null; grade: number; subject: string; textbook: string; objectives: { id: string; titles: Record<string, string> }[]; items: { id: string; objective_id: string; kind: string; variants: { locale: string; status: string; title: string }[] }[] };
+const statuses = ["draft", "in_review", "approved", "rejected"];
 export default function ReviewList() {
   const me = useMe(["reviewer", "admin"]);
-  const [filters, setFilters] = useState({ status: "draft", locale: "", kind: "" });
-  const [rows, setRows] = useState<Row[] | null>(null);
-
-  useEffect(() => {
-    if (!me) return;
+  const [chapters, setChapters] = useState<Chapter[] | null>(null);
+  const [filters, setFilters] = useState({ grade: "", subject: "", status: "" });
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ chapter: Chapter; item?: EditableItem } | null>(null);
+  const [message, setMessage] = useState("");
+  const load = useCallback(async () => {
     const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v));
-    q.set("limit", "500");
-    api<Row[]>(`/api/review/items?${q}`).then(setRows);
-  }, [me, filters]);
-
-  const select = (name: keyof typeof filters, label: string, options: string[]) => (
-    <label>
-      {label}
-      <select value={filters[name]} onChange={(e) => setFilters({ ...filters, [name]: e.target.value })}>
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {o === "" ? "Any" : o.replaceAll("_", " ")}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-
+    const data = await api<Chapter[]>(`/api/review/chapters?${q}`);
+    setChapters(data); setError(null);
+  }, [filters]);
+  useEffect(() => { if (!me) return; let current = true; const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v)); api<Chapter[]>(`/api/review/chapters?${q}`).then((data) => { if (current) { setChapters(data); setError(null); } }).catch((e) => { if (current) setError(errorMessage(e)); }); return () => { current = false; }; }, [me, filters]);
+  async function edit(chapter: Chapter, id: string) { try { setEditing({ chapter, item: await api<EditableItem>(`/api/review/items/${encodeURIComponent(id)}`) }); setMessage(""); } catch (e) { setError(errorMessage(e)); } }
   if (!me) return <main aria-busy="true">Loading…</main>;
-  return (
-    <>
-      <Header title="Content review" links={me.role === "admin" ? [{ href: "/admin", label: "Audit log" }] : []} />
-      <main className="wide">
-        <h1>Content review</h1>
-        <div className="filters">
-          {select("status", "Status", STATUSES)}
-          {select("locale", "Locale", ["", "en-IN", "hi-IN"])}
-          {select("kind", "Kind", KINDS)}
-        </div>
-        {rows === null ? (
-          <p aria-busy="true">Loading…</p>
-        ) : (
-          <>
-            <p>{rows.length} variant(s)</p>
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Item</th>
-                  <th scope="col">Kind</th>
-                  <th scope="col">Locale</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Preview</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.item_id + r.locale}>
-                    <td>
-                      <Link href={`/review/${encodeURIComponent(r.item_id)}`}>{r.item_id.split(".").slice(-2).join(".")}</Link>
-                    </td>
-                    <td>{r.kind.replaceAll("_", " ")}</td>
-                    <td>{r.locale}</td>
-                    <td>
-                      <StatusBadge status={r.review_status} /> {r.needs_native_review && <NativeReviewBadge />}
-                    </td>
-                    <td lang={r.locale}>{r.preview}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
-        )}
-      </main>
-    </>
-  );
+  return <><Header title="Content review" links={me.role === "admin" ? [{ href: "/admin", label: "Audit log" }] : []} /><main className="wide">
+    <h1>Content review</h1><p className="note">Add and update learning material within each chapter.</p>
+    <div className="filters review-filters">
+      <label>Class<select value={filters.grade} onChange={(e) => { setFilters({ ...filters, grade: e.target.value }); setChapters(null); setEditing(null); }}><option value="">All classes</option>{[4,5,6,7,8,9,10].map((g) => <option key={g} value={g}>Class {g}</option>)}</select></label>
+      <label>Subject<select value={filters.subject} onChange={(e) => { setFilters({ ...filters, subject: e.target.value }); setChapters(null); setEditing(null); }}><option value="">All subjects</option>{["mathematics", "english", "science"].map((s) => <option key={s} value={s}>{subjectName(s, "en-IN")}</option>)}</select></label>
+      <label>Status<select value={filters.status} onChange={(e) => { setFilters({ ...filters, status: e.target.value }); setChapters(null); setEditing(null); }}><option value="">All statuses</option>{statuses.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}</select></label>
+    </div>
+    {error && <LoadState error={error} />}{message && <p role="status">{message}</p>}
+    {editing && <ContentEditor key={editing.item?.id ?? editing.chapter.id} item={editing.item} objectives={editing.chapter.objectives} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); setMessage("Content saved as draft."); void load().catch((e) => setError(errorMessage(e))); }} />}
+    {!error && chapters === null && <p aria-busy="true">Loading chapters…</p>}
+    {chapters?.length === 0 && <section className="panel"><h2>No chapters match these filters</h2><p>Choose another class, subject, or status.</p></section>}
+    {chapters?.map((chapter) => <section className="panel review-chapter" key={chapter.id}>
+      <div className="review-chapter-heading"><div><p className="kind">Class {chapter.grade} · {subjectName(chapter.subject, "en-IN")} · {chapter.textbook}</p><h2>{chapter.number ? `Chapter ${chapter.number}: ` : ""}{chapter.title}</h2></div><button type="button" onClick={() => { setEditing({ chapter }); setMessage(""); }}>Add content</button></div>
+      <details><summary>{chapter.items.length} content items · View and edit</summary>
+        <div className="table-scroll"><table><thead><tr><th>Content</th><th>Lesson</th><th>Language and status</th><th>Actions</th></tr></thead><tbody>{chapter.items.map((item) => <tr key={item.id}>
+          <td><strong>{item.variants.find((v) => v.locale === "en-IN")?.title || item.variants[0]?.title || item.kind.replaceAll("_", " ")}</strong><small className="note">{item.kind.replaceAll("_", " ")}</small></td>
+          <td>{chapter.objectives.find((o) => o.id === item.objective_id)?.titles["en-IN"]}</td>
+          <td>{item.variants.map((v) => <p key={v.locale}>{v.locale === "hi-IN" ? "हिन्दी" : "English"} <StatusBadge status={v.status} /></p>)}</td>
+          <td><button type="button" className="secondary" onClick={() => void edit(chapter, item.id)}>Edit content</button></td>
+        </tr>)}</tbody></table></div>
+      </details>
+    </section>)}
+  </main></>;
 }

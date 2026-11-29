@@ -29,7 +29,9 @@ def keyed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "openai_realtime_model", "gpt-realtime-2.1")
 
 
-def provider(monkeypatch: pytest.MonkeyPatch, status: int = 201) -> list[httpx.Request]:
+def provider(
+    monkeypatch: pytest.MonkeyPatch, status: int = 201, call_id: str = "rtc_test123"
+) -> list[httpx.Request]:
     seen: list[httpx.Request] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
@@ -41,7 +43,7 @@ def provider(monkeypatch: pytest.MonkeyPatch, status: int = 201) -> list[httpx.R
             text="v=0 answer",
             headers={
                 "Content-Type": "application/sdp",
-                "Location": "/v1/realtime/calls/rtc_test123",
+                "Location": f"/v1/realtime/calls/{call_id}",
             },
         )
 
@@ -196,3 +198,78 @@ def test_sideband_url_follows_base_url() -> None:
     assert realtime.sideband_url(cfg, "rtc_1") == "wss://api.openai.com/v1/realtime?call_id=rtc_1"
     cfg = settings.model_copy(update={"openai_base_url": "http://fake:9000/v1"})
     assert realtime.sideband_url(cfg, "rtc_1") == "ws://fake:9000/v1/realtime?call_id=rtc_1"
+
+
+async def test_typed_answer_updates_the_voice_tutor(
+    new_client: NewClient, monkeypatch: pytest.MonkeyPatch, keyed: None
+) -> None:
+    provider(monkeypatch, call_id=f"rtc_{uuid.uuid4().hex}")
+    client, _ = await as_student(new_client)
+    response = await client.post("/api/voice/session", json=BODY, headers=csrf(client))
+    assert response.status_code == 201
+    sid = response.json()["voice_session_id"]
+    await client.post(f"/api/lessons/{sid}/control", json={"action": "next"}, headers=csrf(client))
+    channel = f"voice:{sid}:cmd"
+    pubsub = redis_client.pubsub()
+    await pubsub.subscribe(channel)
+    try:
+        # Consume the subscribe acknowledgement before waiting for the actual command.
+        await pubsub.get_message(timeout=1)
+        result = await client.post(
+            f"/api/lessons/{sid}/turn",
+            json={"text": "3/4", "attempt_key": uuid.uuid4().hex}, headers=csrf(client),
+        )
+        assert result.status_code == 200
+        message = await pubsub.get_message(ignore_subscribe_messages=True, timeout=2)
+        assert message is not None
+        command = json.loads(message["data"])
+        assert command["action"] == "typed_answer"
+        assert command["view"]["state_version"] == result.json()["view"]["state_version"]
+    finally:
+        await pubsub.unsubscribe(channel)
+        await pubsub.aclose()
+
+
+async def test_hinglish_call_starts_with_openai_voice_in_requested_style(
+    new_client: NewClient, monkeypatch: pytest.MonkeyPatch, keyed: None
+) -> None:
+    seen = provider(monkeypatch, call_id="rtc_hinglish_initial")
+    client, _ = await as_student(new_client)
+    response = await client.post(
+        "/api/voice/session", json={**BODY, "explanation_style": "hinglish"},
+        headers=csrf(client),
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["view"]["explanation_style"] == "hinglish"
+    session = json.loads(parts(seen[0])["session"][1])
+    assert seen[0].headers["Authorization"] == "Bearer sk-test-not-real"
+    assert session["audio"]["output"]["voice"] == settings.openai_realtime_voice
+    assert "Use everyday spoken Hindi" in session["instructions"]
+    assert "English for technical subject terms" in session["instructions"]
+    assert (
+        "Read English example sentences and equations exactly as authored"
+        in session["instructions"]
+    )
+    assert "sk-test-not-real" not in response.text
+
+
+async def test_hinglish_voice_start_cannot_explain_a_chapter_test(
+    new_client: NewClient, monkeypatch: pytest.MonkeyPatch, keyed: None
+) -> None:
+    seen = provider(monkeypatch)
+    client, _ = await as_student(new_client)
+    started = await client.post(
+        "/api/lessons", json={"lesson_id": LESSON, "locale": "en-IN"}, headers=csrf(client)
+    )
+    assert started.status_code == 201, started.text
+    session_id = started.json()["session_id"]
+    test = await client.post(
+        f"/api/lessons/{session_id}/control", json={"action": "test"}, headers=csrf(client)
+    )
+    assert test.status_code == 200, test.text
+    response = await client.post(
+        "/api/voice/session", json={**BODY, "resume": True, "explanation_style": "hinglish"},
+        headers=csrf(client),
+    )
+    assert response.status_code == 409, response.text
+    assert seen == []

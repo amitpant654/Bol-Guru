@@ -12,8 +12,8 @@ export function Header({ title, links = [] }: { title: string; links?: { href: s
   }
   return (
     <header className="topbar">
-      <Link href="/" className="brand">
-        BoloGuru
+      <Link href="/" className="brand" aria-label="BoloGuru home">
+        Bolo<span>Guru</span>
       </Link>
       <span className="area">{title}</span>
       <nav aria-label="Main">

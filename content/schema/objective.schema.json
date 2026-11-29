@@ -109,7 +109,7 @@
             "required": ["locales"],
             "properties": {
               "structure": {"type": "object", "additionalProperties": false, "properties": {"answer": {"$ref": "#/$defs/answer"}, "illustration": {"$ref": "#/$defs/illustration"}}},
-              "locales": {"additionalProperties": {"type": "object", "unevaluatedProperties": false, "required": ["problem", "steps", "answer"], "properties": {"problem": {"type": "string"}, "steps": {"type": "array", "items": {"type": "string"}, "minItems": 2}, "answer": {"type": "string"}, "illustration_alt": {"type": "string", "minLength": 1}, "needs_native_review": {"type": "boolean"}}}}
+              "locales": {"additionalProperties": {"type": "object", "unevaluatedProperties": false, "required": ["problem", "steps", "answer"], "properties": {"problem": {"type": "string"}, "steps": {"type": "array", "items": {"type": "string"}, "minItems": 2}, "answer": {"type": "string"}, "caption": {"type": "string", "minLength": 1}, "illustration_alt": {"type": "string", "minLength": 1}, "needs_native_review": {"type": "boolean"}}}}
             }
           }
         },

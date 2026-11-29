@@ -62,14 +62,27 @@ items:
         needs_native_review: true
   - id: math.c6.fractions.o2-add-like.step-2
     kind: explanation_step
-    structure: {order: 2}
+    structure:
+      order: 2
+      illustration:
+        file: adding-sevenths-guide.svg
+        rights: original_authored
+        provenance:
+          author: BoloGuru (original SVG illustration)
+          created: 2026-11-29
+          sources_consulted: ["Authored lesson text; NCERT alignment in docs/research/ncert.md"]
+          notes: Independently drawn. No textbook artwork copied. Needs teacher and native-language review.
     locales:
       en-IN:
+        caption: "Each bar has seven equal pieces. The first shows two coloured pieces, the next shows three, and the bottom shows all five together. We count the pieces; their size stays one seventh."
+        illustration_alt: "Three equal bars divided into seven pieces show two sevenths plus three sevenths making five sevenths."
         title: Count the pieces
         text: >-
           Adding means counting the pieces together. 2 sevenths and 3 sevenths make 5 sevenths. So
           add the numerators: 2 + 3 = 5.
       hi-IN:
+        caption: "हर पट्टी में सात बराबर हिस्से हैं। पहली में दो, दूसरी में तीन और नीचे की पट्टी में कुल पाँच हिस्से रंगे हैं। हिस्से गिनते हैं; हर हिस्से का आकार एक सातवाँ ही रहता है।"
+        illustration_alt: "सात बराबर हिस्सों वाली पट्टियाँ दिखाती हैं: दो सातवें और तीन सातवें मिलकर पाँच सातवें हैं।"
         title: टुकड़े गिनो
         text: >-
           जोड़ने का मतलब है टुकड़ों को साथ गिनना। 2 सातवें और 3 सातवें मिलकर 5 सातवें होते हैं। तो

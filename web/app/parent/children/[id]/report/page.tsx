@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { LoadState } from "@/components/load-state";
 import { Header } from "@/components/header";
 import { ParentVoice } from "@/components/parent-voice";
 import { ReportView } from "@/components/report-view";
@@ -19,7 +20,7 @@ export default function ReportPage() {
   const router = useRouter();
   const [family, setFamily] = useState<Student[] | null>(null);
   const [subject, setSubject] = useState("");
-  const [choice, setChoice] = useState<WindowChoice>("this_month");
+  const [choice, setChoice] = useState<WindowChoice>("last_7");
   const [custom, setCustom] = useState({ start: "", end: "" });
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,15 +40,19 @@ export default function ReportPage() {
     const w = choice === "custom" ? custom : windowFor(choice, today);
     if (!w.start || !w.end) return;
     const q = new URLSearchParams({ start: w.start, end: w.end, ...(subject ? { subject } : {}) });
+    let active = true;
     api<Report>(`/api/students/${child.id}/report?${q}`)
       .then((r) => {
+        if (!active) return;
         setError(null);
         setReport(r);
       })
       .catch((e) => {
+        if (!active) return;
         setReport(null);
         setError(errorMessage(e));
       });
+    return () => { active = false; };
   }, [child, subject, choice, custom]);
 
   if (!me) return <main aria-busy="true">Loading…</main>;
@@ -60,12 +65,13 @@ export default function ReportPage() {
         <Link href="/parent">Back to your children</Link>
       </main>
     );
-  if (!child) return <main aria-busy="true">Loading…</main>;
+  if (!child) return <LoadState error={error} />;
   return (
     <>
       <Header title="Parent" links={[{ href: "/parent", label: "Children" }, { href: `/parent/children/${child.id}`, label: "Profile" }]} />
       <main className="wide">
         <h1>Progress: {child.display_name}</h1>
+        <ParentVoice childId={child.id} family={family!} onScheduleChanged={loadFamily} />
         <div className="report-controls" role="group" aria-label="Report filters">
           <label>
             Child
@@ -89,8 +95,9 @@ export default function ReportPage() {
             </select>
           </label>
           <label>
-            Window
+            Date range
             <select value={choice} onChange={(e) => setChoice(e.target.value as WindowChoice)}>
+              <option value="last_7">Last 7 days</option>
               <option value="this_month">This month</option>
               <option value="last_30">Last 30 days</option>
               <option value="custom">Custom dates</option>
@@ -111,11 +118,10 @@ export default function ReportPage() {
         </div>
         {error && (
           <p role="alert" className="error">
-            {error}
+            {error} <button onClick={() => window.location.reload()}>Try again</button>
           </p>
         )}
         {report ? <ReportView report={report} /> : !error && <p aria-busy="true">Loading report…</p>}
-        <ParentVoice childId={child.id} family={family!} onScheduleChanged={loadFamily} />
       </main>
     </>
   );

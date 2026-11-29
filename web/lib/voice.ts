@@ -89,7 +89,7 @@ export const FAILURE_TEXT: Record<Exclude<VoiceFailure, "server">, string> = {
 };
 
 export type SessionBody =
-  | { purpose: "student_lesson"; lesson_id: string; locale: string; resume: boolean }
+  | { purpose: "student_lesson"; lesson_id: string; locale: string; resume: boolean; explanation_style?: "default" | "hinglish"; kind?: "lesson" | "revision"; return_to?: string | null }
   | { purpose: "parent_assistant"; locale: string };
 export type SessionReply = { sdp_answer: string; voice_session_id: string; view: View | null };
 

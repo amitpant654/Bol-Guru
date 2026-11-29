@@ -80,6 +80,8 @@ def lint_objective(
             for locale in locales:
                 if not item.get("locales", {}).get(locale, {}).get("illustration_alt"):
                     errs.append(f"{item['id']}: {locale} needs illustration_alt (accessibility)")
+                if not item.get("locales", {}).get(locale, {}).get("caption", "").strip():
+                    errs.append(f"{item['id']}: {locale} needs an illustration explanation caption")
 
     for item in items:
         where = item["id"]

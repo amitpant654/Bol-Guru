@@ -208,14 +208,14 @@ async def test_scn_test_01_text_mode_confirm_stop_resume(new_client: NewClient) 
     assert (await say(c, sid, "3/9"))["verdict"] == "correct"
     assert (await say(c, sid, "do paanch"))["verdict"] == "needs_confirmation"  # "2 5"?
     r = await say(c, sid, "nahi")
-    assert r["view"]["question_id"] == "math.c6.fractions.o1-equivalent.assess-2"
-    assert (await say(c, sid, "2/5"))["verdict"] == "correct"
-    # q3 (9/11): an ambiguous answer is confirmed before grading
+    assert r["view"]["question_id"] == "math.c6.fractions.o2-add-like.assess-1"
+    # q2 (9/11): an ambiguous answer is confirmed before grading
     r = await say(c, sid, "nau gyarah")
     assert (r["verdict"], r["next_action"]) == ("needs_confirmation", "confirm")
     assert "9/11" in r["view"]["messages"][0]["text"]
     r = await say(c, sid, "haan")
-    assert r["verdict"] == "correct" and r["view"]["test"]["index"] == 3
+    assert r["verdict"] == "correct" and r["view"]["test"]["index"] == 2
+    assert (await say(c, sid, "five sixths"))["verdict"] == "correct"
     # "Bas karo" mid-test: checkpoint, then resume at question 4
     r = await say(c, sid, "bas karo")
     assert r["view"]["status"] == "ended"
@@ -229,10 +229,10 @@ async def test_scn_test_01_text_mode_confirm_stop_resume(new_client: NewClient) 
     v = await start(c, resume=True, locale="hi-IN")
     assert v["session_id"] != sid
     assert (v["question_id"], v["test"]) == (
-        "math.c6.fractions.o2-add-like.assess-2",
+        "math.c6.fractions.o1-equivalent.assess-2",
         {"index": 3, "total": 5},
     )
-    assert (await say(c, v["session_id"], "aadha"))["verdict"] == "correct"
+    assert (await say(c, v["session_id"], "2/5"))["verdict"] == "correct"
     r = await say(c, v["session_id"], "1/6")
     assert r["verdict"] == "incorrect" and r["view"]["phase"] == "SUMMARY"
     summary = next(m["body"] for m in r["view"]["messages"] if m["kind"] == "summary")
@@ -241,8 +241,8 @@ async def test_scn_test_01_text_mode_confirm_stop_resume(new_client: NewClient) 
     assert [a.verdict for a in evidence] == [
         "correct",
         "needs_confirmation",
-        "correct",
         "needs_confirmation",
+        "correct",
         "correct",
     ]
 
@@ -424,3 +424,52 @@ async def test_phase3_routes_are_family_scoped(new_client: NewClient) -> None:
     assert r.status_code == 404
     mine = {p["objective_id"]: p for p in (await other.get("/api/student/progress")).json()}
     assert mine[O3]["completion"]["done"] == 0  # never another child's progress
+
+
+async def test_diagnostic_hint_repairs_old_checkpoint(new_client: NewClient) -> None:
+    c, _ = await as_student(new_client)
+    sid = (await start(c))["session_id"]
+    question = (await ctl(c, sid, "next"))["question_id"]
+    async with SessionLocal() as db:
+        session = await db.get(LessonSession, uuid.UUID(sid))
+        assert session is not None
+        state = service.State.model_validate(session.state)
+        state.plan.hints.pop(question, None)
+        session.state = state.model_dump(mode="json")
+        await db.commit()
+    view = await ctl(c, sid, "hint")
+    hints = [m for m in view["messages"] if m["kind"] == "hint"]
+    assert hints and hints[0]["text"] and hints[0]["is_draft"]
+    assert view["question_id"] == question and view["awaiting"] == "answer"
+    assert await attempts(sid) == []
+
+
+async def test_successful_lesson_offers_next_lesson(new_client: NewClient) -> None:
+    c, _ = await as_student(new_client)
+    objective = "math.c6.fractions.o1-equivalent"
+    response = await c.post("/api/lessons", json={
+        "lesson_id": f"{objective}.lesson", "locale": "en-IN"
+    }, headers=csrf(c))
+    assert response.status_code == 201
+    sid = response.json()["session_id"]
+    await ctl(c, sid, "next")
+    await say(c, sid, "3/6")
+    await say(c, sid, "yes")
+    await say(c, sid, "multiply the top and bottom by the same number")
+    await say(c, sid, "6/8")
+    result = await say(c, sid, "6/15")
+    assert result["view"]["question_id"] == f"{objective}.transfer-1"
+    result = await say(c, sid, "2/4")
+    assert result["view"]["phase"] == "SUMMARY"
+    summary = summary_of(result)
+    assert summary["next_lesson"]["lesson_id"] == "math.c6.fractions.o2-add-like.lesson"
+    # A completed challenge does not falsely grant mastery to unchecked reasoning.
+    assert summary["mastery"]["mastered"] is False
+
+
+async def test_stopped_lesson_has_no_next_lesson(new_client: NewClient) -> None:
+    c, _ = await as_student(new_client)
+    sid = (await start(c))["session_id"]
+    view = await ctl(c, sid, "stop")
+    summary = next(m["body"] for m in view["messages"] if m["kind"] == "summary")
+    assert summary["next_lesson"] is None

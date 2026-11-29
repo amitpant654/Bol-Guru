@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { SUBJECTS, type Student, type Subject } from "@/lib/api";
 
-export type ChildInput = Pick<Student, "display_name" | "grade" | "subjects" | "preferred_locale" | "goals"> & {
+export type ChildInput = Pick<Student, "display_name" | "grade" | "subjects" | "preferred_locale" | "goals" | "learning_priority"> & {
   username?: string | null;
   password?: string;
 };
@@ -49,7 +49,7 @@ export function ChildForm({
   onSubmit: (value: ChildInput) => Promise<void>;
   withLogin?: boolean;
 }) {
-  const [subjects, setSubjects] = useState<Subject[]>(initial?.subjects ?? ["mathematics"]);
+  const [subjects, setSubjects] = useState<Subject[]>(initial?.subjects ?? [...SUBJECTS]);
   const [busy, setBusy] = useState(false);
 
   async function submit(form: FormData) {
@@ -64,6 +64,7 @@ export function ChildForm({
       subjects,
       preferred_locale: String(form.get("preferred_locale")),
       goals,
+      learning_priority: (String(form.get("learning_priority") ?? "") || null) as Subject | null,
       ...(withLogin ? { username: String(form.get("username")), password: String(form.get("password")) } : {}),
     }).finally(() => setBusy(false));
   }
@@ -80,13 +81,14 @@ export function ChildForm({
       <label>
         Class
         <select name="grade" defaultValue={initial?.grade ?? 6}>
-          {[4, 5, 6, 7, 8, 9, 10].map((g) => (
+          {(initial && initial.grade !== 6 ? [initial.grade, 6] : [6]).map((g) => (
             <option key={g} value={g}>
               Class {g}
             </option>
           ))}
         </select>
       </label>
+      <p className="note">Class 6 pilot · Fractions, past tense, and evaporation. Lessons are awaiting teacher review.</p>
       <fieldset>
         <legend>Subjects</legend>
         {SUBJECTS.map((s) => (
@@ -110,7 +112,12 @@ export function ChildForm({
           ))}
         </select>
       </label>
-      <p className="note">Marathi and Spanish are planned, not supported yet.</p>
+      <label>Which subject should we start with?
+        <select name="learning_priority" defaultValue={initial?.learning_priority ?? ""}>
+          <option value="">Default</option>
+          {subjects.map((subject) => <option key={subject} value={subject}>{subject === "mathematics" ? "Maths" : subject === "english" ? "English" : "Science"}</option>)}
+        </select>
+      </label>
       <label>
         Goals (one per line, up to 5)
         <textarea name="goals" rows={3} defaultValue={initial?.goals.join("\n")} />

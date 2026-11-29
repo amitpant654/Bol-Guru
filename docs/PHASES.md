@@ -13,7 +13,16 @@ Claude Code updates this file at the end of every phase. A phase is "done" only 
 | 6 Parent dashboard and voice assistant | **keyless exit gate passed locally (2026-11-28)**; the `@live` SCN-PARENT-01/02 voice checks wait on the key | | Phase 6 report (in session) |
 | 7 Security, testing and deployment | **keyless exit gate passed locally (2026-11-28)**; final proof from a clean clone without a key; the voice half waits on the key | | Phase 7 report (in session); `docs/spec-coverage.md`, `docs/metrics/phase-7.md` |
 
+## Class 6 pilot implementation
+
+Owner approved the pilot improvement plan. The interface now includes guided setup, Today recommendations, subject journeys, focused lesson activities, persistent language preferences, weekly parent summaries, and reviewer lesson previews. Optional subject priority is migration 0009. Existing broad-grade API compatibility remains available for stored profiles and callers.
+
+Verification and remaining work are recorded in `docs/metrics/class-6-pilot.md`. Teacher review, native Hindi review, live voice evaluation and a real learner pilot require external participation.
+
 ## Current phase
+
+The owner authorized Docker-free hosting validation and the protected initial build after local Docker stopped responding. The Hobby project `bologuru-beta` is linked and protected on all deployments. After marketplace terms acceptance, Supabase Free and Upstash Free validation resources were created. Remote builds and the database-connected Preview are Ready; Supabase migrations reached `0010`, repeated content refresh and prepared queries passed, and hosted API health confirms database/Redis connectivity. Zero demo users were created; all 262 content variants remain drafts. The worker stays stopped with no OpenAI key, so overall health reports degraded as expected. Local frontend checks (57 tests, typecheck, lint), production API/worker imports, environment documentation checks and content validation pass. Full release checks and live voice remain pending. See [the hosting setup](deploy-without-local-docker.md) and [feasibility evidence](metrics/free-tier-feasibility.md). No public beta opening or paid upgrade has occurred.
+
 Phase 7: production hardening, the full test suite and release readiness (ADR-0011). Everything that runs without a key passes locally, including the final proof from a clean clone (`docs/metrics/phase-7.md`). Phases 2–7 each have `@live` voice checks waiting on the key (blocker 4). Phase 1 is signed off and tagged `phase-1`. The repo stays **private** (owner decision 2026-11-28); everything is prepared for public release.
 
 ## What works (with demo steps)

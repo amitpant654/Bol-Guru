@@ -439,10 +439,12 @@ class CallRunner:
         async with self.sessions() as db:
             sess = await db.get(LessonSession, self.session_id)
             assert sess is not None
-            locale = State.model_validate(sess.state).locale
+            state = State.model_validate(sess.state)
+            locale = state.locale
             deflection = service.ui_text(await service.packs(db), locale, "deflection")
         base = realtime.instructions(
-            locale, "ASSESSMENT" if self.mode == "ASSESSMENT" else "TEACHING", deflection
+            locale, "ASSESSMENT" if self.mode == "ASSESSMENT" else "TEACHING", deflection,
+            state.explanation_style,
         )
         return f"{base}\n\n{extra}" if extra else base
 
@@ -524,8 +526,11 @@ class CallRunner:
                     continue
                 v = service.View.model_validate(cmd["view"])
                 await self._sync_mode({"mode": v.tutor_mode})
-                if action == "locale":
+                if action in ("locale", "hinglish"):
                     await self._sync_language()
+                if action == "hinglish" and self.responding:
+                    await self._send({"type": "response.cancel"})
+                    await self._send({"type": "output_audio_buffer.clear"})
                 lines = " ".join(tools.say_lines(v))
                 await self._send(
                     {
@@ -533,7 +538,9 @@ class CallRunner:
                         "response": {
                             "instructions": await self._instructions(
                                 f"The child pressed '{action}' on screen. "
-                                f"Say only this authored text: {lines}"
+                                "Use only the authored material in the selected speaking style: "
+                                f"{lines}. "
+                                "Repeat unanswered questions without giving their answers."
                             )
                         },
                     }

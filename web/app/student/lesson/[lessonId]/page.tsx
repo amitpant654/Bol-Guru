@@ -3,23 +3,27 @@
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { LessonVoicePanel } from "@/components/lesson-voice-panel";
 import { LessonMessage } from "@/components/lesson-message";
 import { MaterialViewer } from "@/components/material-viewer";
 import { useMe } from "@/components/use-me";
 import { api, errorMessage } from "@/lib/api";
 import { acceptView, applyEnvelope, emptyLesson, newAttemptKey, type Block, type Envelope, type LessonState, type View } from "@/lib/lesson";
-import { nextVoiceState, VOICE_LABEL, VOICE_STATUS_TEXT, VoiceCall, VoiceError, type VoiceState, type VoiceStatus } from "@/lib/voice";
+import { nextVoiceState, VoiceCall, VoiceError, type VoiceState, type VoiceStatus } from "@/lib/voice";
+import { words, type Home } from "@/lib/journey";
+import { LoadState } from "@/components/load-state";
+import { Brandbar } from "@/components/brandbar";
 
 type Resumable = { resumable: boolean; phase: string | null; tutor_mode: string | null; test_index: number | null };
 type VoiceHealth = { configured: boolean; reason: string | null };
-type Action = "next" | "pause" | "resume" | "repeat" | "hint" | "stop" | "test";
+type Action = "next" | "pause" | "resume" | "hint" | "stop" | "test" | "hinglish";
 
 function statusText(v: View, voice: boolean): string {
   if (v.status === "ended") return "Lesson ended. Your place is saved.";
   if (v.status === "paused") return "Paused";
   if (v.awaiting === "confirmation") return "Your turn: say yes or no";
   if (v.awaiting === "reasoning") return "Your turn: explain how you got it";
-  if (v.awaiting === "answer") return voice ? "Your turn: say or type your answer" : "Your turn: type your answer";
+  if (v.awaiting === "answer") return voice ? "Your turn: say your answer" : "Your turn: type your answer";
   if (v.awaiting === "next") return "Press Continue when you are ready";
   return "";
 }
@@ -31,6 +35,9 @@ function LessonPage() {
   const wantsTest = params.get("test") === "1";
   const wantsRevision = params.get("revision") === "1";
   const returnTo = params.get("return");
+  const [title, setTitle] = useState<Record<string, string>>({});
+  const [typing, setTyping] = useState(false);
+  const [inputMode, setInputMode] = useState<"answer" | "help">("answer");
   const [blocks, setBlocks] = useState<Record<string, Block>>({});
   const [tutorSaid, setTutorSaid] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
@@ -45,12 +52,13 @@ function LessonPage() {
   const [doubtText, setDoubtText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const logEnd = useRef<HTMLLIElement>(null);
   const call = useRef<VoiceCall | null>(null);
   const [voiceOn, setVoiceOn] = useState(false);
   const [voiceState, setVoiceState] = useState<VoiceState>("connecting");
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const v = lesson.view;
+  const t = (en: string, hi: string) => words(v?.locale ?? locale, en, hi);
+  const pendingAnswer = useRef<{ text: string; key: string } | null>(null);
 
   // Text mode shows HTTP responses. In voice mode the same transition also arrives over SSE, so
   // views go through the ENG-08 envelope check and are shown once.
@@ -71,7 +79,7 @@ function LessonPage() {
     if (!sessionId) return;
     api<Block[]>(`/api/lessons/${sessionId}/material`).then(
       (list) => setBlocks(Object.fromEntries(list.map((b) => [b.block_id, b]))),
-      () => setBlocks({}),
+      (e) => setError(errorMessage(e)),
     );
   }, [sessionId, sessionLocale]);
 
@@ -110,15 +118,15 @@ function LessonPage() {
 
   useEffect(() => {
     if (!me) return;
-    api<{ preferred_locale: string }>("/api/student/me").then((h) => setLocale(h.preferred_locale));
+    api<Home>("/api/student/me").then((h) => {
+      setLocale(h.preferred_locale);
+      setTitle(h.journey.skills.find((skill) => skill.lesson_id === lessonId)?.titles ?? {});
+    }, (e) => setError(errorMessage(e)));
     api<Resumable>(`/api/lessons/resumable/${encodeURIComponent(lessonId)}`).then(setResume, (e) => setError(errorMessage(e)));
     api<{ voice: VoiceHealth }>("/api/health").then((h) => setVoice(h.voice), () => setVoice({ configured: false, reason: "server unreachable" }));
   }, [me, lessonId]);
 
-  useEffect(() => {
-    // Block body on purpose: scrollIntoView may return a Promise, which must not become the cleanup.
-    void logEnd.current?.scrollIntoView?.({ block: "end" });
-  }, [lesson.log.length]);
+
 
   async function run<T>(fn: () => Promise<T>): Promise<T | undefined> {
     setBusy(true);
@@ -134,11 +142,12 @@ function LessonPage() {
   }
 
   async function start(fromCheckpoint: boolean) {
+    setTyping(true);
     const body = { lesson_id: lessonId, locale, resume: fromCheckpoint, kind: wantsRevision ? "revision" : "lesson", return_to: returnTo };
     const view = await run(() => api<View>("/api/lessons", { method: "POST", body }));
     if (!view) return;
     show(view);
-    if (wantsTest && !fromCheckpoint) await control("test", view.session_id);
+    if (wantsTest && (!fromCheckpoint || (!v && !resume?.resumable))) await control("test", view.session_id);
   }
 
   async function control(action: Action, id = v?.session_id) {
@@ -155,7 +164,10 @@ function LessonPage() {
     if (view) show(view);
   }
 
-  async function startVoice() {
+  async function startVoice(fromCheckpoint = !!v || !!resume?.resumable, explanationStyle?: "hinglish") {
+    if (call.current) return;
+    setVoiceStatus(null);
+    setTutorSaid(null);
     setVoiceError(null);
     setVoiceState("connecting");
     const c = new VoiceCall(
@@ -173,23 +185,40 @@ function LessonPage() {
     setBusy(true);
     try {
       // Switching from text keeps the place: the text session is checkpointed and resumed.
-      const reply = await c.start({ purpose: "student_lesson", lesson_id: lessonId, locale: v?.locale ?? locale ?? "en-IN", resume: !!v || !!resume?.resumable });
+      const reply = await c.start({ purpose: "student_lesson", explanation_style: explanationStyle, lesson_id: lessonId, locale: v?.locale ?? locale ?? "en-IN", resume: fromCheckpoint, kind: wantsRevision ? "revision" : "lesson", return_to: returnTo });
       const view = reply.view as View; // always present for student_lesson
       setLesson((s) => acceptView(s, view));
       setVoiceOn(true);
-      if (wantsTest && !v && !resume?.resumable) await control("test", view.session_id);
+      setTyping(false);
+      if (ptt) await api(`/api/lessons/${view.session_id}/control`, { method: "POST", body: { action: "ptt_on" } });
+      if (wantsTest && (!fromCheckpoint || (!v && !resume?.resumable))) await control("test", view.session_id);
     } catch (e) {
       c.close();
       call.current = null;
+      setVoiceOn(false);
+      setTyping(true);
       setVoiceError(e instanceof VoiceError ? e.message : errorMessage(e));
+      await start(true);
     } finally {
       setBusy(false);
     }
   }
 
+  async function explainInHinglish() {
+    if (busy || offline || ended || v?.tutor_mode === "ASSESSMENT") return;
+    if (!call.current || !voiceOn) {
+      await startVoice(true, "hinglish");
+      return;
+    }
+    if (v?.status === "paused") await control("resume");
+    setTutorSaid(null);
+    await control("hinglish");
+  }
+
   async function recoverCall() {
     if (recallUsed.current) {
       await stopVoice();
+      setTyping(true);
       setVoiceError("Voice connection failed. Try voice again, or keep going in text mode.");
       return;
     }
@@ -199,13 +228,34 @@ function LessonPage() {
     await startVoice();
   }
 
+  async function toggleListening() {
+    if (!call.current) return;
+    if (v?.status === "paused") {
+      await control("resume");
+      setTyping(false);
+    } else if (voiceState === "paused") {
+      call.current.resume();
+      setVoiceState("listening");
+      setTyping(false);
+    } else {
+      call.current.pause();
+      setVoiceState("paused");
+      setTyping(true);
+      setInputMode("answer");
+    }
+  }
+
   async function togglePtt(on: boolean) {
     setPtt(on);
     if (v) await api(`/api/lessons/${v.session_id}/control`, { method: "POST", body: { action: on ? "ptt_on" : "ptt_off" } }).catch(() => undefined);
   }
 
   async function changeLocale(target: string) {
-    if (!v) return;
+    if (!v) {
+      const result = await run(() => api("/api/student/preferences", { method: "PATCH", body: { preferred_locale: target } }));
+      if (result) setLocale(target);
+      return;
+    }
     const r = await run(() => api<{ view: View }>(`/api/lessons/${v.session_id}/locale`, { method: "POST", body: { locale: target } }));
     if (r) show(r.view);
   }
@@ -253,21 +303,40 @@ function LessonPage() {
   }
 
   async function send(text: string) {
-    if (!v || !text.trim()) return;
-    const key = newAttemptKey();
+    if (!v || busy || !text.trim()) return;
+    if (pendingAnswer.current?.text !== text.trim()) pendingAnswer.current = { text: text.trim(), key: newAttemptKey() };
+    const key = pendingAnswer.current.key;
     const r = await run(() => api<{ view: View }>(`/api/lessons/${v.session_id}/turn`, { method: "POST", body: { text: text.trim(), attempt_key: key } }));
     if (r) {
       show(r.view);
       setAnswer("");
+      pendingAnswer.current = null;
     }
   }
 
-  if (!me || locale === null || resume === null) return <main aria-busy="true">{error ?? "Loading…"}</main>;
+  if (!me || locale === null || resume === null) return <LoadState error={error} />;
 
   const paused = v?.status === "paused";
-  const canAnswer = !!v && !busy && (v.awaiting === "answer" || v.awaiting === "reasoning" || v.awaiting === "confirmation");
+  const showTyping = typing || (!voiceOn && !!v);
+  async function useTyping() {
+    if (!v) { await start(!!resume?.resumable || !!voiceError); return; }
+    if (voiceOn && voiceStatus === "lost") { await switchToText(); return; }
+    setTyping((value) => !value);
+    setInputMode("answer");
+  }
+  const completedSummary = lesson.log.findLast((message) => message.kind === "summary");
+  const nextLesson = completedSummary?.body?.next_lesson as { lesson_id: string; titles: Record<string, string> } | null | undefined;
+  const atSummary = v?.phase === "SUMMARY" || (ended && !!completedSummary);
+  const hints = lesson.log.filter((message) => message.kind === "hint" && message.question_id === v?.question_id);
+  const canAnswer = !!v && !busy && !paused && !ended && (v.awaiting === "answer" || v.awaiting === "reasoning" || v.awaiting === "confirmation");
 
   return (
+    <div className="learning-app" lang={v?.locale ?? locale}>
+      <Brandbar area={t("Learning", "सीखना")}>
+        <div className="language-picker" role="group" aria-label={t("Lesson language", "पाठ की भाषा")}>
+          {[["en-IN", "English"], ["hi-IN", "हिन्दी"]].map(([code, label]) => <button key={code} type="button" className="secondary" aria-pressed={(v?.locale ?? locale) === code} disabled={busy || ((v?.locale ?? locale) === code && v?.explanation_style !== "hinglish")} onClick={() => changeLocale(code)}>{label}</button>)}
+        </div>
+      </Brandbar>
     <main className="kid lesson" lang={v?.locale ?? locale}>
       {offline && (
         <p className="offline-banner" role="alert">
@@ -275,96 +344,48 @@ function LessonPage() {
         </p>
       )}
       <header className="kid-bar">
-        <h1>{v?.kind === "revision" ? "Revision" : v?.tutor_mode === "ASSESSMENT" ? "Chapter test" : "Lesson"}</h1>
+        <div><p className="eyebrow">{v?.kind === "revision" ? t("Revision", "दोहराव") : v?.tutor_mode === "ASSESSMENT" ? t("Chapter challenge", "अध्याय की चुनौती") : t("Learning adventure", "सीखने की यात्रा")}</p><h1>{title[v?.locale ?? locale] ?? title["en-IN"] ?? t("Lesson", "पाठ")}</h1></div>
         <Link className="button secondary" href="/student">
-          My lessons
+          {t("My lessons", "मेरे पाठ")}
         </Link>
       </header>
 
-      <section className="mode-bar" aria-label="How to learn">
-        <span className="badge mode-label">{voiceOn ? "Voice mode: talk with your tutor" : "Text mode: type your answers"}</span>
-        {voiceOn ? (
-          <button type="button" className="secondary" disabled={busy} onClick={switchToText}>
-            Switch to text mode
-          </button>
-        ) : (
-          <button type="button" className="secondary" disabled={!voice?.configured || busy || ended} aria-describedby="voice-status" onClick={startVoice}>
-            Talk instead (voice)
-          </button>
-        )}
-        <p id="voice-status" className="note" role="note">
-          {voice === null ? "Checking voice…" : voice.configured ? "Voice is available." : `Voice unavailable: ${voice.reason}`}
-        </p>
-        {voiceError && (
-          <p className="error" role="alert">
-            {voiceError}
-          </p>
-        )}
-        {voiceOn && (
-          <p className="voice-state" aria-live="polite" data-voice-state={voiceState}>
-            {VOICE_LABEL[voiceState]}
-          </p>
-        )}
-        {voiceStatus && (
-          <p className="voice-status" role="alert" data-voice-status={voiceStatus}>
-            {VOICE_STATUS_TEXT[voiceStatus]}
-          </p>
-        )}
+      <LessonVoicePanel locale={v?.locale ?? locale} available={voice?.configured ?? null}
+        active={voiceOn} busy={busy} ended={!!ended} offline={offline} paused={!!paused || voiceState === "paused"}
+        state={voiceState} status={voiceStatus} error={voiceError} hasLesson={!!v} resumable={resume.resumable}
+        onStart={() => startVoice()} onPause={toggleListening}
+        onType={useTyping} onHinglish={explainInHinglish} hinglish={v?.explanation_style === "hinglish"} assessment={v?.tutor_mode === "ASSESSMENT"} />
+      {voiceOn && <details className="lesson-settings"><summary>{t("Microphone settings", "माइक्रोफ़ोन सेटिंग")}</summary>
         {voiceOn && (
           <span className="ptt">
             <label>
-              <input type="checkbox" checked={ptt} onChange={(e) => void togglePtt(e.target.checked)} /> Push-to-talk
+              <input type="checkbox" checked={ptt} onChange={(e) => void togglePtt(e.target.checked)} /> {t("Push-to-talk", "दबाकर बोलें")}
             </label>
             {ptt && (
               <button
                 type="button"
                 className="big"
+                onKeyDown={(e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); call.current?.pttPress(); } }}
+                onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); call.current?.pttRelease(); } }}
+                onBlur={() => call.current?.pttRelease()}
+                onPointerCancel={() => call.current?.pttRelease()}
                 onPointerDown={() => call.current?.pttPress()}
                 onPointerUp={() => call.current?.pttRelease()}
                 onPointerLeave={(e) => e.buttons && call.current?.pttRelease()}
               >
-                Hold to talk
+                {t("Hold to talk", "बोलने के लिए दबाएँ")}
               </button>
             )}
           </span>
         )}
-        {v && (
-          <span className="row-actions" role="group" aria-label="Lesson language">
-            {[
-              ["en-IN", "English"],
-              ["hi-IN", "हिन्दी"],
-            ].map(([code, label]) => (
-              <button key={code} type="button" className={v.locale === code ? "" : "secondary"} aria-pressed={v.locale === code} disabled={busy || v.locale === code} onClick={() => void changeLocale(code)}>
-                {label}
-              </button>
-            ))}
-          </span>
-        )}
-      </section>
-
-      {!v && (
-        <div className="row-actions">
-          {resume.resumable ? (
-            <>
-              <button type="button" disabled={busy} onClick={() => start(true)}>
-                Continue where I stopped{resume.test_index !== null ? ` (test question ${resume.test_index + 1})` : ""}
-              </button>
-              <button type="button" className="secondary" disabled={busy} onClick={() => start(false)}>
-                Start again
-              </button>
-            </>
-          ) : (
-            <button type="button" disabled={busy} onClick={() => start(false)}>
-              {wantsRevision ? "Start revision" : wantsTest ? "Start the chapter test" : "Start the lesson"}
-            </button>
-          )}
-        </div>
-      )}
+      </details>}
+      {!v && resume.resumable && <button type="button" className="link" disabled={busy || offline} onClick={() => voice?.configured ? startVoice(false) : start(false)}>{t("Start again", "फिर से शुरू करें")}</button>}
+      {v && !voiceOn && voice?.configured && !ended && <p className="note">{t("Typing is available. Choose Continue by voice whenever you're ready to speak.", "लिखकर उत्तर दे सकते हैं। बोलने के लिए तैयार हों तो बोलकर जारी रखें चुनें।")}</p>}
 
       {v && (
         <>
           <p className="lesson-status" role="status" aria-live="polite">
-            {statusText(v, voiceOn)}
+            {v.locale === "hi-IN" ? (v.status === "ended" ? "पाठ समाप्त। आपकी जगह सुरक्षित है।" : paused ? "विराम" : v.awaiting === "reasoning" ? "बताएँ कि आपने कैसे सोचा" : v.awaiting === "answer" ? "अब आपकी बारी" : v.awaiting === "confirmation" ? "हाँ या नहीं चुनें" : v.awaiting === "next" ? "तैयार होने पर आगे बढ़ें" : "") : statusText(v, voiceOn)}
             {v.test && ` · Question ${Math.min(v.test.index + 1, v.test.total)} of ${v.test.total}`}
           </p>
           <MaterialViewer
@@ -374,45 +395,65 @@ function LessonPage() {
             tutorSaid={voiceOn ? tutorSaid : null}
             onNextStep={voiceOn || ended || paused ? undefined : nextStep}
             busy={busy}
+            locale={v.locale}
           />
           {v.route_lesson && (
             <div className="card route-card" role="region" aria-label="Practise first">
               <p>We will come back to this question after a short practice.</p>
               <Link className="button big" href={`/student/lesson/${encodeURIComponent(v.route_lesson)}?return=${encodeURIComponent(v.lesson_id)}`}>
-                Practise the earlier skill first
+                {t("Practise the earlier skill first", "पहले पिछले कौशल का अभ्यास करें")}
               </Link>
             </div>
           )}
           {v.return_lesson && (ended || v.phase === "SUMMARY") && (
             <Link className="button big" href={`/student/lesson/${encodeURIComponent(v.return_lesson)}`}>
-              Back to the lesson I was doing
+              {t("Back to the lesson I was doing", "अपने पाठ पर वापस जाएँ")}
             </Link>
           )}
-          <ol className="lesson-log" aria-label="Lesson">
-            {lesson.log.map((m) => (
-              <li key={m.key}>
-                <LessonMessage m={m} draftBadge={v.draft_badge} graderAvailable={v.grader_available ?? false} />
-              </li>
+          <div className="current-activity" aria-live="polite">
+            {v.messages.filter((m) => m.kind !== "question" && m.kind !== "hint" && !(m.kind === "block" && m.block_id === v.block_id && blocks[v.block_id ?? ""])).map((m, i) => (
+              <LessonMessage key={`${v.state_version}-${i}`} m={m} locale={v.locale} draftBadge={v.draft_badge} graderAvailable={v.grader_available ?? false} />
             ))}
-            <li ref={logEnd} aria-hidden="true" />
-          </ol>
+            {v.question_id && v.awaiting === "answer" && (() => {
+              const question = lesson.log.findLast((m) => m.kind === "question" && m.question_id === v.question_id);
+              return question ? <LessonMessage m={question} locale={v.locale} draftBadge={v.draft_badge} graderAvailable={v.grader_available ?? false} /> : null;
+            })()}
+          </div>
+          {v.awaiting === "answer" && hints.length > 0 && <aside className="lesson-hints" aria-label={t("Hints for this question", "इस सवाल के संकेत")} aria-live="polite">
+            {hints.map((hint) => <LessonMessage key={hint.key} m={hint} locale={v.locale} draftBadge={v.draft_badge} />)}
+          </aside>}
+          {showTyping && v.question_id && canAnswer && (inputMode === "answer" || v.tutor_mode === "ASSESSMENT" || v.awaiting === "reasoning") && (() => {
+            const question = lesson.log.findLast((m) => m.kind === "question" && m.question_id === v.question_id);
+            const options = question?.body?.options;
+            return Array.isArray(options) && v.awaiting === "answer" ? <div className="answer-choices" role="group" aria-label={t("Choose an answer", "उत्तर चुनें")}>
+              {options.map((option, i) => <button className="secondary" key={i} onClick={() => send(String(option))}>{String(option)}</button>)}
+            </div> : null;
+          })()}
+          {atSummary && <div className="milestone" role="status"><span aria-hidden="true">✦</span> {t("You made time to learn today.", "आज आपने सीखने के लिए समय निकाला।")}
+            {nextLesson ? <Link className="button" href={`/student/lesson/${encodeURIComponent(nextLesson.lesson_id)}`}>{t("Next lesson", "अगला पाठ")} →</Link> : <Link className="button" href="/student">{t("Back to Study", "पढ़ाई पर वापस जाएँ")}</Link>}
+          </div>}
+          {showTyping && !ended && !paused && v.tutor_mode !== "ASSESSMENT" && v.awaiting !== "confirmation" && <div className="segmented" role="group" aria-label={t("Response mode", "जवाब का तरीका")}>
+            <button aria-pressed={inputMode === "answer"} onClick={() => setInputMode("answer")}>{t("Answer", "उत्तर")}</button>
+            <button aria-pressed={inputMode === "help"} onClick={() => setInputMode("help")}>{t("Ask for help", "मदद पूछें")}</button>
+          </div>}
 
-          {v.awaiting === "next" && !paused && !ended && (
+
+          {v.awaiting === "next" && !paused && !ended && !atSummary && (
             <button type="button" className="big" disabled={busy} onClick={() => control("next")}>
-              Continue
+              {t("Continue", "आगे बढ़ें")}
             </button>
           )}
           {v.awaiting === "confirmation" && (
             <div className="row-actions" role="group" aria-label="Confirm your answer">
               <button type="button" className="big" disabled={busy} onClick={() => send("yes")}>
-                Yes
+                {t("Yes", "हाँ")}
               </button>
               <button type="button" className="big secondary" disabled={busy} onClick={() => send("no")}>
-                No
+                {t("No", "नहीं")}
               </button>
             </div>
           )}
-          {canAnswer && (
+          {showTyping && canAnswer && (inputMode === "answer" || v.tutor_mode === "ASSESSMENT" || v.awaiting === "reasoning") && (
             <form
               className="answer-form"
               onSubmit={(e) => {
@@ -420,15 +461,15 @@ function LessonPage() {
                 send(answer);
               }}
             >
-              <label htmlFor="answer">{v.awaiting === "reasoning" ? "How did you get it?" : "Your answer"}</label>
+              <label htmlFor="answer">{v.awaiting === "reasoning" ? t("How did you get it?", "आपने कैसे सोचा?") : t("Your answer", "आपका उत्तर")}</label>
               <input id="answer" value={answer} maxLength={500} autoComplete="off" onChange={(e) => setAnswer(e.target.value)} />
-              <button type="submit" disabled={!answer.trim()}>
-                Send
+              <button type="submit" disabled={busy || !answer.trim()}>
+                {t("Send", "भेजें")}
               </button>
             </form>
           )}
 
-          {!ended && !paused && v.tutor_mode !== "ASSESSMENT" && v.awaiting !== "confirmation" && (
+          {showTyping && inputMode === "help" && !ended && !paused && v.tutor_mode !== "ASSESSMENT" && v.awaiting !== "confirmation" && (
             <form
               className="answer-form doubt-form"
               onSubmit={(e) => {
@@ -436,10 +477,10 @@ function LessonPage() {
                 askDoubt();
               }}
             >
-              <label htmlFor="doubt">Ask a question about this lesson</label>
+              <label htmlFor="doubt">{t("Ask a question about this lesson", "इस पाठ के बारे में सवाल पूछें")}</label>
               <input id="doubt" value={doubtText} maxLength={300} autoComplete="off" onChange={(e) => setDoubtText(e.target.value)} />
               <button type="submit" className="secondary" disabled={busy || !doubtText.trim()}>
-                Ask
+                {t("Ask", "पूछें")}
               </button>
             </form>
           )}
@@ -447,28 +488,23 @@ function LessonPage() {
           <nav className="controls" aria-label="Lesson controls">
             {paused ? (
               <button type="button" className="big" disabled={busy} onClick={() => control("resume")}>
-                Resume
+                {t("Resume", "जारी रखें")}
               </button>
             ) : (
               <button type="button" className="big secondary" disabled={busy || ended} onClick={() => control("pause")}>
-                Pause
+                {t("Pause", "रुकें")}
               </button>
             )}
-            <button type="button" className="big secondary" disabled={busy || ended} onClick={() => control("repeat")}>
-              Repeat
-            </button>
             <button type="button" className="big secondary" disabled={busy || ended || paused || v.awaiting !== "answer" || v.tutor_mode === "ASSESSMENT"} onClick={() => control("hint")}>
-              Hint
+              {t("Hint", "संकेत")}
             </button>
-            {v.tutor_mode !== "ASSESSMENT" && (
-              <button type="button" className="big secondary" disabled={busy || ended || paused} onClick={() => control("test")}>
-                Chapter test
-              </button>
-            )}
             <button type="button" className="big danger" disabled={busy || ended} onClick={() => control("stop")}>
-              Stop (bas karo)
+              {t("Stop", "रोकें")}
             </button>
           </nav>
+          <details className="lesson-history"><summary>{t("What we covered", "अब तक का पाठ")}</summary>
+            <ol className="lesson-log">{lesson.log.map((m) => <li key={m.key}><LessonMessage m={m} locale={v.locale} draftBadge={v.draft_badge} graderAvailable={v.grader_available ?? false} /></li>)}</ol>
+          </details>
         </>
       )}
       {error && (
@@ -477,13 +513,15 @@ function LessonPage() {
         </p>
       )}
     </main>
+    </div>
   );
 }
 
 export default function Page() {
+  const { lessonId } = useParams<{ lessonId: string }>();
   return (
     <Suspense fallback={<main aria-busy="true">Loading…</main>}>
-      <LessonPage />
+      <LessonPage key={lessonId} />
     </Suspense>
   );
 }

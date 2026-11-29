@@ -1,5 +1,5 @@
-import { AuthForm } from "@/components/auth-form";
+import { OnboardingJourney } from "@/components/onboarding-journey";
 
 export default function SignupPage() {
-  return <AuthForm mode="signup" />;
+  return <OnboardingJourney />;
 }

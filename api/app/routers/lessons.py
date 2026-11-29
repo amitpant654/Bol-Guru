@@ -30,6 +30,7 @@ from app.tutor.engine import (
     Pause,
     Repeat,
     Resume,
+    SetHinglish,
     StartTest,
     State,
     Stop,
@@ -43,7 +44,9 @@ router = APIRouter(
 StudentP = Annotated[Principal, Depends(require("student"))]
 Db = Annotated[AsyncSession, Depends(get_db)]
 Rds = Annotated[Redis, Depends(get_redis)]
-Action = Literal["next", "pause", "resume", "repeat", "hint", "stop", "test", "ptt_on", "ptt_off"]
+Action = Literal[
+    "next", "pause", "resume", "repeat", "hint", "stop", "test", "ptt_on", "ptt_off", "hinglish"
+]
 SSE_KEEPALIVE_S = 15.0
 
 
@@ -100,6 +103,7 @@ def _event(action: Action) -> Event:
         "hint": Hint(),
         "stop": Stop(reason="child_requested"),
         "test": StartTest(),
+        "hinglish": SetHinglish(),
     }
     return events[action]
 
@@ -107,6 +111,11 @@ def _event(action: Action) -> Event:
 async def control_session(
     db: AsyncSession, redis: Redis, sess: LessonSession, action: Action
 ) -> View:
+    if action == "hinglish" and (
+        sess.mode != "voice" or sess.status != "active"
+        or State.model_validate(sess.state).mode == "ASSESSMENT"
+    ):
+        raise HTTPException(409, "Start or resume a voice lesson to use Hinglish explanations")
     if action in ("ptt_on", "ptt_off"):  # UX-03: a voice setting, not a lesson event
         if sess.mode == "voice":
             await redis.publish(f"voice:{sess.id}:cmd", json.dumps({"action": action}))
@@ -203,6 +212,10 @@ async def turn(
         )
     except service.Conflict as exc:
         raise HTTPException(409, "The lesson changed; reload it") from exc
+    if sess.mode == "voice" and not r.replayed:
+        await redis.publish(f"voice:{sess.id}:cmd", json.dumps({
+            "action": "typed_answer", "view": r.view.model_dump(mode="json")
+        }, ensure_ascii=False))
     return TurnResult(
         verdict=r.verdict,
         misconception_tag=r.misconception_tag,
@@ -252,9 +265,14 @@ async def ask_doubt(
     """SCN-SCI-01 in text mode: answered only from served lesson content (ADR-0008)."""
     sess = await load_lesson_session(db, principal, session_id)
     try:
-        return await service.doubt(db, redis, settings, sess, body.text)
+        result = await service.doubt(db, redis, settings, sess, body.text)
     except service.Conflict as exc:
         raise HTTPException(409, "The lesson changed; reload it") from exc
+    if sess.mode == "voice":
+        await redis.publish(f"voice:{sess.id}:cmd", json.dumps({
+            "action": "typed_question", "view": result.view.model_dump(mode="json")
+        }, ensure_ascii=False))
+    return result
 
 
 class StepBody(BaseModel):

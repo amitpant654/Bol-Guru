@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   output: "standalone",
   async rewrites() {
     // Same-origin proxy (CLAUDE.md §4): the browser only ever talks to the web origin.
+    // Vercel Services owns /api ingress there; keep the proxy for local/Compose use.
+    if (process.env.VERCEL === "1") return [];
     return [{ source: "/api/:path*", destination: `${apiUrl}/api/:path*` }];
   },
 };

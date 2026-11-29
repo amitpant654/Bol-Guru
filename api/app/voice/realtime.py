@@ -33,18 +33,56 @@ Rules you must always follow:
 
 TEACHING = """Mode: TEACHING. Explain the current authored block naturally and check understanding.
 When a block has steps, call set_authored_content_step before each step so the screen highlights
-it. The child may interrupt you at any time; stop and listen."""
+it. For an illustrated block, the authored caption in the say list explains the picture.
+Speak that explanation before walking through the steps: describe what the arrows, coloured
+parts, cards or timeline show, and connect them to the lesson. Use only the supplied caption;
+do not invent visual details or claim to see an image. Keep the explanation in the selected
+language or Hinglish style. Never use a teaching illustration to reveal an assessment answer.
+The child may interrupt you at any time; stop and listen."""
 
 ASSESSMENT = """Mode: ASSESSMENT (chapter test). Read each question exactly as given, word for
 word. Do not explain, hint or say whether an answer is right until evaluate_answer returns. Then
 say the returned text and call get_next_question with purpose "assessment"."""
 
-LANGUAGE = {"en-IN": "English (India)", "hi-IN": "Hindi (Hinglish is fine)"}
+LANGUAGE = {"en-IN": "English (India)", "hi-IN": "Hindi"}
 
 
-def instructions(locale: str, mode: Mode, deflection: str) -> str:
-    common = COMMON.format(language=LANGUAGE.get(locale, "English"), deflection=deflection)
-    return f"{common}\n\n{ASSESSMENT if mode == 'ASSESSMENT' else TEACHING}"
+HINGLISH = """Speaking style: simple conversational Hinglish (English + Hindi).
+Restate the current authored explanation in short, easy sentences. Use everyday spoken Hindi
+for the explanation and connecting words, and English for technical subject terms. Hindi is
+the main conversational language, rather than alternating whole English and Hindi sentences.
+Avoid formal or difficult Hindi vocabulary. Prefer common English
+subject terms (fraction, numerator, denominator, verb, evaporation) and explain their meaning
+only when that meaning is present in the authored material. Preserve every number, teaching
+step and mathematical expression. Use only the authored lesson facts; add no new examples,
+questions, answers or claims. Read English example sentences and equations exactly as authored,
+then explain their meaning in everyday Hindi. Explain a worked answer in small steps: what
+we are doing and why, using only the supplied explanation and illustration captions.
+Never reveal an answer, hint or solution to a question the child
+is still answering. Keep assessment questions exactly as authored. This is a speaking style;
+the content locale, grading criteria and student's progress stay the same."""
+
+
+def instructions(
+    locale: str, mode: Mode, deflection: str, explanation_style: str = "default"
+) -> str:
+    use_hinglish = explanation_style == "hinglish" and mode == "TEACHING"
+    language = (
+        "simple conversational Hinglish (English + Hindi)"
+        if use_hinglish else LANGUAGE.get(locale, "English")
+    )
+    common = COMMON.format(language=language, deflection=deflection)
+    if use_hinglish:
+        common = common.replace("Speak only the authored text", "Restate only the authored text")
+        return f"{common}\n\n{TEACHING}\n\n{HINGLISH}"
+    selected_language = (
+        "Use the selected language consistently for every explanation and illustration caption. "
+        "Do not switch to mixed Hindi-English speech because the student uses mixed words. "
+        "Keep quoted English course sentences and mathematical expressions as authored; "
+        "explain them in the selected language. Only an explicit on-screen Hinglish request "
+        "enables the separate mixed-language speaking style."
+    )
+    return f"{common}\n\n{selected_language}\n\n{ASSESSMENT if mode == 'ASSESSMENT' else TEACHING}"
 
 
 def session_config(

@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.audit import audit
 from app.authz import Principal, require
 from app.deps import get_db
-from app.models import AuditLog, ContentItem, ContentVariant, Objective
+from app.models import AuditLog, Chapter, ContentItem, ContentVariant, Objective, Textbook, Topic
 from app.ratelimit import throttle
 
 router = APIRouter(
@@ -54,6 +54,7 @@ class AuditRow(BaseModel):
 class ItemDetail(BaseModel):
     id: str
     objective_id: str
+    version: int
     objective_titles: dict[str, str]
     kind: str
     structure: dict[str, Any]
@@ -133,6 +134,7 @@ async def get_item(item_id: str, principal: Reviewer, db: Db) -> ItemDetail:
     ).all()
     return ItemDetail(
         id=item.id,
+        version=item.version,
         objective_id=item.objective_id,
         objective_titles=objective.titles if objective else {},
         kind=item.kind,
@@ -193,3 +195,75 @@ async def decide(
         reviewed_at=variant.reviewed_at,
         review_note=variant.review_note,
     )
+
+
+class ObjectiveReview(BaseModel):
+    objective_id: str
+    titles: dict[str, str]
+    subject: str
+    locale: str
+    approved: int
+    total: int
+    ready: bool
+
+
+@router.get("/objectives")
+async def objective_reviews(principal: Reviewer, db: Db) -> list[ObjectiveReview]:
+    rows = await db.execute(
+        select(Objective, Textbook.subject_id, ContentItem.kind, ContentVariant)
+        .select_from(Objective)
+        .join(Topic, Topic.id == Objective.topic_id)
+        .join(Chapter, Chapter.id == Topic.chapter_id)
+        .join(Textbook, Textbook.id == Chapter.textbook_id)
+        .join(ContentItem, ContentItem.objective_id == Objective.id)
+        .join(ContentVariant, ContentVariant.item_id == ContentItem.id)
+        .order_by(Textbook.subject_id, Objective.position, ContentItem.position)
+    )
+    groups: dict[tuple[str, str], ObjectiveReview] = {}
+    kinds: dict[tuple[str, str], set[str]] = {}
+    for objective, subject, kind, variant in rows:
+        key = (objective.id, variant.locale)
+        group = groups.setdefault(
+            key,
+            ObjectiveReview(
+                objective_id=objective.id,
+                titles=objective.titles,
+                subject=subject,
+                locale=variant.locale,
+                approved=0,
+                total=0,
+                ready=False,
+            ),
+        )
+        group.total += 1
+        group.approved += variant.review_status == "approved"
+        if variant.review_status == "approved":
+            kinds.setdefault(key, set()).add(kind)
+    required = {
+        "diagnostic_question",
+        "explanation_step",
+        "worked_example",
+        "practice_question",
+        "transfer_question",
+        "assessment_question",
+        "rubric",
+        "revision_config",
+    }
+    for key, group in groups.items():
+        group.ready = group.total == group.approved and required <= kinds.get(key, set())
+    return list(groups.values())
+
+
+@router.get("/objectives/{objective_id}/preview")
+async def objective_preview(objective_id: str, principal: Reviewer, db: Db) -> list[ItemDetail]:
+    ids = await db.scalars(
+        select(ContentItem.id)
+        .where(ContentItem.objective_id == objective_id)
+        .order_by(ContentItem.position, ContentItem.id)
+    )
+    return [await get_item(item_id, principal, db) for item_id in ids]
+
+
+from app.routers.review_authoring import router as authoring_router  # noqa: E402
+
+router.include_router(authoring_router)

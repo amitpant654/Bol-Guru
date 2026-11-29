@@ -53,14 +53,27 @@ items:
   # ---------------------------------------------------------------- explanation
   - id: science.c6.water.s3-cooling-effect.step-1
     kind: explanation_step
-    structure: {order: 1}
+    structure:
+      order: 1
+      illustration:
+        file: evaporation-cooling-guide.svg
+        rights: original_authored
+        provenance:
+          author: BoloGuru (original SVG illustration)
+          created: 2026-11-29
+          sources_consulted: ["Authored lesson text; NCERT alignment in docs/research/ncert.md"]
+          notes: Independently drawn. No textbook artwork copied. Needs teacher and native-language review.
     locales:
       en-IN:
+        caption: "Follow the arrows leaving the wet surface. As water evaporates, it takes heat from that surface. Losing heat makes the surface cooler, which is why drying sweat cools our skin."
+        illustration_alt: "Water evaporating from a wet surface takes heat from that surface. Losing heat cools the surface; this explains cooling by sweat."
         title: Evaporation takes heat away
         text: >-
           To turn into vapour, water needs heat. It takes that heat from whatever it is on: your
           skin, a pot or a cloth. So the surface left behind becomes cooler.
       hi-IN:
+        caption: "गीली सतह से निकलते तीर देखो। पानी जलवाष्प बनते समय सतह की गर्मी लेता है। गर्मी कम होने से सतह ठंडी होती है; इसलिए पसीना सूखने पर त्वचा ठंडी लगती है।"
+        illustration_alt: "गीली सतह से पानी जलवाष्प बनते समय सतह की गर्मी लेता है। गर्मी कम होने से सतह ठंडी होती है, जैसे पसीना सूखने पर।"
         title: वाष्पीकरण गर्मी ले जाता है
         text: >-
           भाप बनने के लिए पानी को गर्मी चाहिए। वह यह गर्मी उसी चीज़ से लेता है जिस पर वह है: तुम्हारी
@@ -87,9 +100,19 @@ items:
   - id: science.c6.water.s3-cooling-effect.example-1
     kind: worked_example
     structure:
+      illustration:
+        file: evaporation-cooling-guide.svg
+        rights: original_authored
+        provenance:
+          author: BoloGuru (original SVG illustration)
+          created: 2026-11-29
+          sources_consulted: ["Authored lesson text; NCERT alignment in docs/research/ncert.md"]
+          notes: Independently drawn. No textbook artwork copied. Needs teacher and native-language review.
       answer: {type: text, value: "The wet cloth's water evaporates, takes heat from the bottle, so the water cools"}
     locales:
       en-IN:
+        caption: "Follow the arrows leaving the wet surface. As water evaporates, it takes heat from that surface. Losing heat makes the surface cooler, which is why drying sweat cools our skin."
+        illustration_alt: "Water evaporating from a wet surface takes heat from that surface. Losing heat cools the surface; this explains cooling by sweat."
         problem: "On a train, a traveller wraps a wet cloth around a water bottle and hangs it by the window. Why?"
         steps:
           - "The breeze from the window helps the water in the cloth evaporate."
@@ -97,6 +120,8 @@ items:
           - "So the bottle loses heat, and the water inside becomes cooler."
         answer: "Evaporation from the wet cloth takes heat away, so the water stays cool."
       hi-IN:
+        caption: "गीली सतह से निकलते तीर देखो। पानी जलवाष्प बनते समय सतह की गर्मी लेता है। गर्मी कम होने से सतह ठंडी होती है; इसलिए पसीना सूखने पर त्वचा ठंडी लगती है।"
+        illustration_alt: "गीली सतह से पानी जलवाष्प बनते समय सतह की गर्मी लेता है। गर्मी कम होने से सतह ठंडी होती है, जैसे पसीना सूखने पर।"
         problem: "ट्रेन में एक यात्री पानी की बोतल पर गीला कपड़ा लपेटकर खिड़की के पास टाँग देता है। क्यों?"
         steps:
           - "खिड़की की हवा कपड़े के पानी को भाप बनने में मदद करती है।"

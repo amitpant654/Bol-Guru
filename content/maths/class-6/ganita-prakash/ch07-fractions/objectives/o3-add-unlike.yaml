@@ -64,6 +64,7 @@ items:
           notes: Hand-written static SVG. Needs teacher review.
     locales:
       en-IN:
+        caption: "Compare the coloured parts of the equal-length bars. One half is larger than one quarter. Before adding, we need to split them into pieces of the same size."
         title: Different denominators, different-size pieces
         illustration_alt: "Two equal bars: one half shaded on the first, one quarter shaded on the second. The half is bigger."
         text: >-
@@ -71,6 +72,7 @@ items:
           count them together, because they are not the same size. First make the pieces the same
           size.
       hi-IN:
+        caption: "बराबर लंबाई की पट्टियों के रंगे हिस्से देखो। एक आधा, एक चौथाई से बड़ा है। जोड़ने से पहले हिस्सों का आकार एक जैसा करना होगा।"
         title: अलग हर, अलग नाप के टुकड़े
         illustration_alt: "दो बराबर पट्टियाँ: पहली में आधा रंगा है, दूसरी में एक चौथाई। आधा बड़ा है।"
         text: >-
@@ -79,15 +81,28 @@ items:
         needs_native_review: true
   - id: math.c6.fractions.o3-add-unlike.step-2
     kind: explanation_step
-    structure: {order: 2}
+    structure:
+      order: 2
+      illustration:
+        file: matching-pieces-guide.svg
+        rights: original_authored
+        provenance:
+          author: BoloGuru (original SVG illustration)
+          created: 2026-11-29
+          sources_consulted: ["Authored lesson text; NCERT alignment in docs/research/ncert.md"]
+          notes: Independently drawn. No textbook artwork copied. Needs teacher and native-language review.
     locales:
       en-IN:
+        caption: "Follow the bars from top to bottom. The coloured half becomes two coloured quarters without changing its amount. Now adding one more quarter gives three quarters."
+        illustration_alt: "A half is split into two quarters. Both fractions can now be counted in quarters: two quarters plus one quarter makes three quarters."
         title: Find a common denominator
         text: >-
           Look for a number that both denominators divide into: a common multiple. For 2 and 4, the
           smallest is 4. For 2 and 3, it is 6. Using the least common multiple (LCM) keeps the
           numbers small.
       hi-IN:
+        caption: "पट्टियाँ ऊपर से नीचे देखो। रंगे आधे को दो चौथाई में बाँटा गया है, मात्रा नहीं बदली। अब एक और चौथाई जोड़ने पर तीन चौथाई मिलते हैं।"
+        illustration_alt: "आधे को दो चौथाई में बाँटो। अब दो चौथाई और एक चौथाई को जोड़कर तीन चौथाई मिलते हैं।"
         title: समान हर ढूँढो
         text: >-
           ऐसी संख्या ढूँढो जिसमें दोनों हर पूरे-पूरे चले जाएँ: एक समापवर्त्य (common multiple)।
@@ -108,12 +123,14 @@ items:
           notes: Hand-written static SVG. Needs teacher review.
     locales:
       en-IN:
+        caption: "Look at the equal-length bars. One half and two quarters cover the same amount. More pieces do not mean more water or more roti: 1/2 = 2/4."
         title: Rewrite both fractions with that denominator
         illustration_alt: "Two equal bars: 1 of 2 parts shaded and 2 of 4 parts shaded. The shaded amounts are the same: 1/2 = 2/4."
         text: >-
           Use equivalent fractions. 1/2 = 2/4, because 1 × 2 = 2 and 2 × 2 = 4. Remember to multiply
           the numerator too. Now both fractions are quarters: 2/4 and 1/4.
       hi-IN:
+        caption: "बराबर लंबाई की पट्टियाँ देखो। एक आधा और दो चौथाई, दोनों में रंगी मात्रा बराबर है। हिस्से बढ़े हैं, रोटी की मात्रा नहीं: 1/2 = 2/4।"
         title: दोनों भिन्नों को उसी हर में लिखो
         illustration_alt: "दो बराबर पट्टियाँ: 2 में से 1 भाग रंगा और 4 में से 2 भाग रंगे। रंगा हिस्सा बराबर है: 1/2 = 2/4।"
         text: >-
@@ -151,6 +168,7 @@ items:
           notes: Hand-written static SVG. Needs teacher review.
     locales:
       en-IN:
+        caption: "The fraction bars show a half rewritten as two quarters. Put those two quarters together with one more quarter: three of the four equal pieces are now coloured, so the total is 3/4."
         problem: Add 1/2 + 1/4.
         illustration_alt: "Bars cut into quarters: 2 quarters, plus 1 quarter, make 3 quarters (3/4)."
         steps:
@@ -159,6 +177,7 @@ items:
           - "Now add same-size pieces: 2/4 + 1/4 = 3/4."
         answer: 3/4
       hi-IN:
+        caption: "पट्टियों में आधे को दो चौथाई की तरह दिखाया गया है। इन दो चौथाई में एक चौथाई और जोड़ो। चार बराबर हिस्सों में से तीन रंगे हैं, इसलिए कुल 3/4 है।"
         problem: 1/2 + 1/4 जोड़ो।
         illustration_alt: "चौथाई में कटी पट्टियाँ: 2 चौथाई और 1 चौथाई मिलकर 3 चौथाई (3/4)।"
         steps:

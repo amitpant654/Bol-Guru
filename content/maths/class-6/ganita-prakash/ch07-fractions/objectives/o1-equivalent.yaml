@@ -65,6 +65,7 @@ items:
           notes: Hand-written static SVG. Needs teacher review.
     locales:
       en-IN:
+        caption: "Look at the equal-length bars. One half and two quarters cover the same amount. More pieces do not mean more water or more roti: 1/2 = 2/4."
         title: Same amount, different names
         illustration_alt: "Two equal bars: 1 of 2 parts shaded and 2 of 4 parts shaded. The shaded amounts are the same: 1/2 = 2/4."
         text: >-
@@ -72,6 +73,7 @@ items:
           pieces and take 2: that is 2/4. You are holding exactly the same amount of roti. So 1/2
           and 2/4 are equivalent fractions.
       hi-IN:
+        caption: "बराबर लंबाई की पट्टियाँ देखो। एक आधा और दो चौथाई, दोनों में रंगी मात्रा बराबर है। हिस्से बढ़े हैं, रोटी की मात्रा नहीं: 1/2 = 2/4।"
         title: मात्रा वही, नाम अलग
         illustration_alt: "दो बराबर पट्टियाँ: 2 में से 1 भाग रंगा और 4 में से 2 भाग रंगे। रंगा हिस्सा बराबर है: 1/2 = 2/4।"
         text: >-
@@ -81,15 +83,28 @@ items:
         needs_native_review: true
   - id: math.c6.fractions.o1-equivalent.step-2
     kind: explanation_step
-    structure: {order: 2}
+    structure:
+      order: 2
+      illustration:
+        file: equivalent-fractions-guide.svg
+        rights: original_authored
+        provenance:
+          author: BoloGuru (original SVG illustration)
+          created: 2026-11-29
+          sources_consulted: ["Authored lesson text; NCERT alignment in docs/research/ncert.md"]
+          notes: Independently drawn. No textbook artwork copied. Needs teacher and native-language review.
     locales:
       en-IN:
+        caption: "Look at the two equal-length bars. Half of the first and three of the six pieces of the second are coloured. Splitting each half into three keeps the coloured amount the same: 1/2 = 3/6."
+        illustration_alt: "Two equal-length bars show one half and three sixths covering the same amount. Multiply both numbers by three."
         title: Multiply top and bottom by the same number
         text: >-
           To get an equivalent fraction, multiply the numerator and the denominator by the same
           number. 1/2 = (1 × 3)/(2 × 3) = 3/6. Cutting every piece into 3 smaller pieces gives 3 times
           as many pieces, and 3 times as many of them are taken, so the amount does not change.
       hi-IN:
+        caption: "दो बराबर लंबाई की पट्टियाँ देखो। पहली का आधा और दूसरी के छह में से तीन हिस्से रंगे हैं। हर आधे को तीन हिस्सों में बाँटने पर भी रंगी हुई मात्रा वही है: 1/2 = 3/6।"
+        illustration_alt: "बराबर लंबाई की पट्टियों में आधा और तीन छठे हिस्सा एक बराबर है। दोनों संख्याओं को तीन से गुणा करो।"
         title: ऊपर और नीचे, दोनों को एक ही संख्या से गुणा करो
         text: >-
           तुल्य भिन्न बनाने के लिए अंश (numerator) और हर (denominator) दोनों को एक ही संख्या से गुणा

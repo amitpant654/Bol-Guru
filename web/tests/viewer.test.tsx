@@ -21,9 +21,17 @@ describe("MaterialViewer (UX-01/05)", () => {
     render(<MaterialViewer block={block} step={1} draftBadge="Draft" />);
     const current = screen.getAllByRole("listitem").filter((li) => li.getAttribute("aria-current") === "step");
     expect(current.map((li) => li.textContent)).toEqual(["1/2 = 2/4."]);
-    expect(screen.getByText("Caption:").parentElement?.textContent).toContain("1/2 = 2/4.");
+    expect(screen.getByText("Caption").parentElement?.textContent).toContain("1/2 = 2/4.");
     expect(screen.getByRole("img", { name: "Bars cut into quarters" })).toBeTruthy();
     expect(screen.getByText("Draft")).toBeTruthy();
+  });
+
+  it("keeps the illustration explanation in the caption alongside the current step", () => {
+    const caption = "The two coloured quarters and one more quarter make three quarters.";
+    render(<MaterialViewer block={{ ...block, caption }} step={2} draftBadge="Draft" />);
+    expect(screen.getByText("Caption").parentElement?.textContent).toContain(caption);
+    expect(screen.getByText("Caption").parentElement?.textContent).toContain("2/4 + 1/4 = 3/4.");
+    expect(document.querySelector("figcaption")?.textContent).toBe(caption);
   });
 
   it("shows no Next step on the last step, and nothing for questions", () => {
@@ -36,11 +44,11 @@ describe("MaterialViewer (UX-01/05)", () => {
 
 describe("progress wording (CUR-05)", () => {
   it("never calls coverage mastery, and says why mastery is missing", () => {
-    expect(completionText({ done: 2, total: 8 })).toBe("Covered 2 of 8 lesson blocks");
+    expect(completionText({ done: 2, total: 8 })).toBe("Explored 2 of 8 lesson activities");
     expect(masteryText({ mastered: false, practice_correct: 2, practice_needed: 2, reasoning: "not_checked", transfer: "met" })).toBe(
-      "Not mastered yet: practice 2/2 ✓, explanation not checked (no grader), new problem solved without hints ✓",
+      "Your practice is saved. Your explanation still needs checking.",
     );
-    expect(masteryText({ mastered: true, practice_correct: 2, practice_needed: 2, reasoning: "met", transfer: "met" })).toMatch(/^Mastered: /);
+    expect(masteryText({ mastered: true, practice_correct: 2, practice_needed: 2, reasoning: "met", transfer: "met" })).toMatch(/^Mastered — /);
   });
 
   it("describes revision state", () => {

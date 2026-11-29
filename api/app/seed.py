@@ -32,6 +32,7 @@ from app.health import DEMO_DOMAIN  # .test is reserved (RFC 2606): never a real
 from app.logs import configure_logging
 from app.models import (
     Assessment,
+    AuditLog,
     Chapter,
     Consent,
     ContentItem,
@@ -250,12 +251,19 @@ async def seed_content(conn: AsyncConnection, tree: ContentTree) -> dict[str, in
                         "needs_native_review": bool(raw.get("needs_native_review", False)),
                     }
                 )
+    # Explicit reviewer changes survive later source-content refreshes.
+    authored = set(await conn.scalars(select(AuditLog.entity_id).where(
+        AuditLog.entity_type == "content_item",
+        AuditLog.action.in_(["content.created", "content.edited"]),
+    )))
     await conn.execute(
         delete(ContentItem).where(
-            ContentItem.objective_id.in_(ids), ContentItem.id.not_in([r["id"] for r in item_rows])
+            ContentItem.objective_id.in_(ids),
+            ContentItem.id.not_in([r["id"] for r in item_rows] + list(authored)),
         )
     )
-    await _upsert(conn, ContentItem, item_rows, ["id"])
+    await _upsert(conn, ContentItem, [r for r in item_rows if r["id"] not in authored], ["id"])
+    variant_rows = [r for r in variant_rows if r["item_id"] not in authored]
 
     if variant_rows:
         stmt = insert(ContentVariant).values(variant_rows)

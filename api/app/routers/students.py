@@ -46,6 +46,7 @@ class StudentIn(BaseModel):
     subjects: list[SubjectId] = Field(min_length=1, max_length=3)
     preferred_locale: str = Field(max_length=16)
     goals: list[Annotated[str, Field(max_length=200)]] = Field(default_factory=list, max_length=5)
+    learning_priority: SubjectId | None = None
     synthetic: bool = True
 
     @field_validator("display_name")
@@ -74,6 +75,7 @@ class StudentPatch(BaseModel):
     subjects: list[SubjectId] | None = Field(default=None, min_length=1, max_length=3)
     preferred_locale: str | None = Field(default=None, max_length=16)
     goals: list[Annotated[str, Field(max_length=200)]] | None = Field(default=None, max_length=5)
+    learning_priority: SubjectId | None = None
     synthetic: bool | None = None
 
 
@@ -84,6 +86,7 @@ class StudentOut(BaseModel):
     subjects: list[str]
     preferred_locale: str = Field(max_length=16)
     goals: list[str]
+    learning_priority: str | None = None
     timezone: str
     synthetic: bool
     username: str | None  # never the password
@@ -100,6 +103,7 @@ async def _out(db: AsyncSession, s: Student) -> StudentOut:
         subjects=s.subjects,
         preferred_locale=s.preferred_locale,
         goals=s.goals,
+        learning_priority=s.learning_priority,
         timezone=s.timezone,
         synthetic=s.synthetic,
         username=s.username,
@@ -146,8 +150,10 @@ async def list_students(principal: Guardian, db: Db) -> list[StudentOut]:
     return [await _out(db, s) for s in rows]
 
 
-@router.post("", status_code=201)
-async def create_student(body: StudentIn, principal: Guardian, db: Db) -> StudentOut:
+async def create_student_record(
+    body: StudentIn, principal: Principal, db: AsyncSession
+) -> Student:
+    """Validate and stage a child; the caller owns the transaction."""
     if not body.synthetic:
         raise HTTPException(403, SAFE01_MESSAGE)
     await _require_consent(db, principal)
@@ -159,6 +165,7 @@ async def create_student(body: StudentIn, principal: Guardian, db: Db) -> Studen
         subjects=list(body.subjects),
         preferred_locale=body.preferred_locale,
         goals=body.goals,
+        learning_priority=body.learning_priority,
         timezone=settings.app_timezone,
         synthetic=True,
         username=body.username,
@@ -168,6 +175,12 @@ async def create_student(body: StudentIn, principal: Guardian, db: Db) -> Studen
     db.add(student)
     await db.flush()
     audit(db, principal, "student.created", "student", str(student.id))
+    return student
+
+
+@router.post("", status_code=201)
+async def create_student(body: StudentIn, principal: Guardian, db: Db) -> StudentOut:
+    student = await create_student_record(body, principal, db)
     await db.commit()
     return await _out(db, student)
 
@@ -190,7 +203,7 @@ async def update_student(
     if "display_name" in changes and changes["display_name"] is not None:
         changes["display_name"] = changes["display_name"].strip()
     for field, value in changes.items():
-        if value is not None:
+        if value is not None or field == "learning_priority":
             setattr(student, field, sorted(set(value)) if field == "subjects" else value)
     audit(db, principal, "student.updated", "student", str(student.id), {"fields": sorted(changes)})
     await db.commit()

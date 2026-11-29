@@ -82,6 +82,7 @@ class Student(Base):
     subjects: Mapped[list[str]] = mapped_column(ARRAY(String(16)))
     preferred_locale: Mapped[str] = mapped_column(String(16))
     goals: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    learning_priority: Mapped[str | None] = mapped_column(String(16))
     timezone: Mapped[str] = mapped_column(String(64), server_default="Asia/Kolkata")
     synthetic: Mapped[bool] = mapped_column(Boolean, server_default="true")
     created_at: Mapped[datetime] = _created()
@@ -92,6 +93,24 @@ class Student(Base):
     username: Mapped[str | None] = mapped_column(String(32), unique=True)
     password_hash: Mapped[str | None] = mapped_column(Text)
     session_epoch: Mapped[int] = mapped_column(Integer, server_default="0")  # +1 ends sessions
+
+
+class OnboardingDraft(Base):
+    __tablename__ = "onboarding_drafts"
+    guardian_user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    family_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"))
+    step: Mapped[int] = mapped_column(SmallInteger, server_default="1")
+    data: Mapped[dict[str, Any]] = mapped_column(JsonB, server_default="{}")
+    version: Mapped[int] = mapped_column(Integer, server_default="1")
+    completed: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    completed_student_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("students.id", ondelete="SET NULL")
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
 
 
 class ScheduleSlot(Base):

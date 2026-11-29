@@ -89,6 +89,7 @@ class State(BaseModel):
     phase: Phase = "GREETING"
     mode: Mode = "TEACHING"
     locale: str
+    explanation_style: Literal["default", "hinglish"] = "default"
     plan: Plan
     awaiting: Awaiting | None = "next"
     block_id: str | None = None
@@ -183,6 +184,10 @@ class StartTest(BaseModel):
     type: Literal["start_test"] = "start_test"
 
 
+class SetHinglish(BaseModel):
+    type: Literal["set_hinglish"] = "set_hinglish"
+
+
 class SetLocale(BaseModel):
     type: Literal["set_locale"] = "set_locale"
     locale: str
@@ -200,6 +205,7 @@ Event = Annotated[
     | Stop
     | StartTest
     | SetLocale
+    | SetHinglish
     | ContentStep
     | Doubt,
     Field(discriminator="type"),
@@ -553,7 +559,14 @@ def transition(state: State, event: Event) -> tuple[State, list[Effect]]:
                     _say("test_intro"),
                     *_next_test_question(s),
                 ]
+        case SetHinglish():
+            if s.mode == "ASSESSMENT":
+                effects = [{"type": "rejected", "reason": "assessment"}]
+            else:
+                s.explanation_style = "hinglish"
+                effects = [_replay(s)]
         case SetLocale():
+            s.explanation_style = "default"
             s.locale = event.locale
             effects = [{"type": "locale", "locale": event.locale}, _replay(s)]
         case ContentStep():
@@ -570,7 +583,8 @@ def resume_from(state: State) -> State:
     """ENG-06: the state a new session starts from after a stop: the exact block and question."""
     s = state.model_copy(deep=True)
     s.phase = s.resume_phase or s.phase
-    s.awaiting = s.resume_awaiting
+    if s.resume_phase is not None:
+        s.awaiting = s.resume_awaiting
     s.resume_phase = s.resume_awaiting = s.route_to = None
     if s.phase == "EVALUATE":  # an unconfirmed answer is asked again, never assumed
         s.phase = s.confirm_phase or ("ASSESS" if s.mode == "ASSESSMENT" else "QUESTION")

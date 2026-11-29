@@ -69,15 +69,28 @@ items:
         needs_native_review: true
   - id: science.c6.water.s2-faster-slower.step-2
     kind: explanation_step
-    structure: {order: 2}
+    structure:
+      order: 2
+      illustration:
+        file: drying-conditions-guide.svg
+        rights: original_authored
+        provenance:
+          author: BoloGuru (original SVG illustration)
+          created: 2026-11-29
+          sources_consulted: ["Authored lesson text; NCERT alignment in docs/research/ncert.md"]
+          notes: Independently drawn. No textbook artwork copied. Needs teacher and native-language review.
     locales:
       en-IN:
+        caption: "Read the four picture cards. Warmth, moving air, a larger exposed surface, and dry air help water evaporate faster. The sun stands for warmth, and the arrows stand for air movement."
+        illustration_alt: "Four conditions speed evaporation: warmth, moving air, more exposed surface, and dry air."
         title: Spreading out and dry air help
         text: >-
           Evaporation happens at the surface, so spreading water out gives it more surface and it
           dries faster. On damp, rainy days the air already holds a lot of water vapour, so
           evaporation is slow.
       hi-IN:
+        caption: "चारों चित्र वाले कार्ड देखो। गर्मी, चलती हवा, ज़्यादा खुली सतह और सूखी हवा से पानी जल्दी सूखता है। सूरज गर्मी दिखाता है और तीर हवा की चाल दिखाते हैं।"
+        illustration_alt: "गर्मी, चलती हवा, ज़्यादा खुली सतह और सूखी हवा वाष्पीकरण तेज़ करते हैं।"
         title: फैलाना और सूखी हवा मदद करते हैं
         text: >-
           वाष्पीकरण सतह से होता है, इसलिए पानी को फैलाने से सतह बड़ी होती है और वह जल्दी सूखता है। नम,
@@ -87,9 +100,19 @@ items:
   - id: science.c6.water.s2-faster-slower.example-1
     kind: worked_example
     structure:
+      illustration:
+        file: drying-conditions-guide.svg
+        rights: original_authored
+        provenance:
+          author: BoloGuru (original SVG illustration)
+          created: 2026-11-29
+          sources_consulted: ["Authored lesson text; NCERT alignment in docs/research/ncert.md"]
+          notes: Independently drawn. No textbook artwork copied. Needs teacher and native-language review.
       answer: {type: text, value: "Spread them thin in the sun on a dry, windy day"}
     locales:
       en-IN:
+        caption: "Read the four picture cards. Warmth, moving air, a larger exposed surface, and dry air help water evaporate faster. The sun stands for warmth, and the arrows stand for air movement."
+        illustration_alt: "Four conditions speed evaporation: warmth, moving air, more exposed surface, and dry air."
         problem: "Your grandmother wants to dry red chillies quickly. How should she lay them out?"
         steps:
           - "Spread them in a thin layer, so more surface is open to the air."
@@ -97,6 +120,8 @@ items:
           - "Choose a dry, breezy day, so the vapour is carried away."
         answer: "Spread them thin, in the sun, on a dry and windy day."
       hi-IN:
+        caption: "चारों चित्र वाले कार्ड देखो। गर्मी, चलती हवा, ज़्यादा खुली सतह और सूखी हवा से पानी जल्दी सूखता है। सूरज गर्मी दिखाता है और तीर हवा की चाल दिखाते हैं।"
+        illustration_alt: "गर्मी, चलती हवा, ज़्यादा खुली सतह और सूखी हवा वाष्पीकरण तेज़ करते हैं।"
         problem: "दादी लाल मिर्चें जल्दी सुखाना चाहती हैं। उन्हें कैसे फैलाएँ?"
         steps:
           - "पतली परत में फैलाओ, ताकि ज़्यादा सतह हवा के संपर्क में रहे।"

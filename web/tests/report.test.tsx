@@ -1,8 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PreviewCard } from "@/components/parent-voice";
 import { ReportView } from "@/components/report-view";
-import { figureText, localToday, remaining, windowFor, type Figure, type Preview, type Report } from "@/lib/report";
+import { figureText, localToday, remaining, reportPeriod, windowFor, type Figure, type Preview, type Report } from "@/lib/report";
 
 const W = { start: "2026-11-01", end: "2026-11-28", timezone: "Asia/Kolkata" };
 
@@ -34,23 +34,41 @@ describe("RPT-01 figures", () => {
     expect(localToday("Asia/Kolkata", new Date("2026-10-31T18:29:59Z"))).toBe("2026-10-31");
   });
 
-  it("draws a bar only when there is data, and the table repeats the same numbers", () => {
+  it("shows readable counts, dates once, and no technical table", () => {
     const report: Report = {
-      child_id: "c",
-      grade: 6,
-      subject: "mathematics",
-      window: W,
+      child_id: "c", grade: 6, subject: "mathematics", window: W,
       generated_at: "2026-11-28T00:00:00Z",
       figures: [fig("completion", 5, 22), fig("score", 0, 0), fig("consistency", 3, 5)],
     };
     render(<ReportView report={report} />);
-    expect(screen.getByRole("img", { name: /completion: 5 of 22 \(23%\)/ })).toBeTruthy();
-    expect(screen.queryByRole("img", { name: /^score/ })).toBeNull();
-    expect(screen.getAllByText("No data yet").length).toBeGreaterThan(0);
-    const row = document.querySelector('tr[data-key="consistency"]')!;
-    expect(row.textContent).toContain("35");
-    expect(row.textContent).toContain("60%");
-    expect(row.textContent).toContain("2026-11-01 to 2026-11-28 (Asia/Kolkata)");
+    expect(screen.getByRole("img", { name: "Chapter covered: 5 of 22 (23%)" })).toBeTruthy();
+    expect(screen.queryByRole("img", { name: /^Correct answers/ })).toBeNull();
+    expect(screen.getByText("No answers have been checked in this period yet.")).toBeTruthy();
+    expect(screen.getAllByText("1 Nov 2026 – 28 Nov 2026")).toHaveLength(1);
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByText("Numerator")).toBeNull();
+    const attendance = screen.getByRole("article", { name: "Study attendance" });
+    expect(within(attendance).getByText("3")).toBeTruthy();
+    expect(within(attendance).getByText("of 5")).toBeTruthy();
+    expect(within(attendance).getByText("scheduled study days attended")).toBeTruthy();
+    fireEvent.click(within(attendance).getByText("What this means"));
+    expect(within(attendance).getByText(/Each subject is counted separately/)).toBeTruthy();
+  });
+
+  it("distinguishes zero correct answers from no checked answers", () => {
+    render(<ReportView report={{ child_id: "c", grade: 6, subject: null, window: W,
+      generated_at: "2026-11-28T00:00:00Z", figures: [fig("score", 0, 4)] }} />);
+    expect(screen.getByRole("img", { name: "Correct answers: 0 of 4 (0%)" })).toBeTruthy();
+    expect(screen.queryByText("No answers have been checked in this period yet.")).toBeNull();
+  });
+
+  it("explains empty attendance and support without claiming success", () => {
+    render(<ReportView report={{ child_id: "c", grade: 6, subject: null, window: W,
+      generated_at: "2026-11-28T00:00:00Z", figures: [fig("score", 0, 0), fig("consistency", 0, 0)] }} />);
+    expect(screen.getByText("No scheduled study days in this period.")).toBeTruthy();
+    expect(screen.getByText(/As your child answers questions/)).toBeTruthy();
+    expect(screen.queryByText(/No specific learning difficulties/)).toBeNull();
+    expect(reportPeriod({ ...W, end: W.start })).toBe("1 Nov 2026");
   });
 });
 

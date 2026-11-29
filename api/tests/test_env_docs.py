@@ -7,11 +7,12 @@ from pathlib import Path
 from app.config import Settings
 
 REPO = Path("/repo")
-# Read by services other than the Python app: Postgres, the host port mapping, the web server.
+# Read outside Settings: Postgres, asyncpg's TLS support, host ports and the web server.
 NOT_SETTINGS = {
     "POSTGRES_USER",
     "POSTGRES_PASSWORD",
     "POSTGRES_DB",
+    "PGSSLROOTCERT",
     "WEB_PORT",
     "API_PORT",
     "API_INTERNAL_URL",

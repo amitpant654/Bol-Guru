@@ -2,7 +2,9 @@
 
 [![ci](https://github.com/amitpant654/Bol-Guru/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/amitpant654/Bol-Guru/actions/workflows/ci.yml)
 
-A voice-first, NCERT-aligned AI tutor for Indian students in Classes 4–10. It covers Maths, English and Science in English and Hindi, including Hinglish. The requirements are in [docs/SPEC.md](docs/SPEC.md).
+A Class 6 learning pilot for NCERT-aligned Maths, English and Science in English and Hindi, including Hinglish. The current curriculum covers fractions, simple past tense and evaporation. The requirements are in [docs/SPEC.md](docs/SPEC.md).
+
+Hosted validation runs without Docker Desktop: see [the Docker-free hosting setup](docs/deploy-without-local-docker.md). Protected Vercel builds, Supabase migrations and API/database/Redis connectivity pass. Voice and the public beta release gates remain pending.
 
 > **Status: Phase 7 (hardening and release readiness), keyless exit gate passed locally.**
 > - Text-mode lessons, deterministic grading, mastery, revision, doubts, language switching and recovery work without a key (Phases 1–5).
@@ -11,6 +13,14 @@ A voice-first, NCERT-aligned AI tutor for Indian students in Classes 4–10. It 
 > - Everything that needs the provider (voice, rubric grading, embeddings) has been built and tested against fakes, but **not run live yet**: there is no key.
 > - **Synthetic data only:** no real child data until a compliance sign-off ([docs/compliance.md](docs/compliance.md)).
 > - Phase status: [docs/PHASES.md](docs/PHASES.md). Spec coverage: [docs/spec-coverage.md](docs/spec-coverage.md).
+
+## Class 6 pilot journey
+
+Students start at Today, where saved checkpoints, due revision, follow-up practice and curriculum prerequisites determine the next activity. Subjects shows the complete skill journey, and My progress distinguishes explored activities, pending checks and demonstrated mastery. Explicit language changes persist to the learner profile.
+
+Guardian setup follows Account → Consent → Learner → Ready. New profiles use Class 6 in the interface. Existing profiles retain access to their saved data. An optional subject priority influences curriculum recommendations. The parent dashboard summarizes the last seven local days from the report service. Reviewers can inspect readiness and preview all content for an objective.
+
+Migration 0009 adds an optional learning priority. The normal Compose migration service applies it. Follow-up practice is derived from a completed, unmastered lesson checkpoint and becomes due the next day. Human content review and live-provider validation remain pending. Current verification and limitations are recorded in [the pilot report](docs/metrics/class-6-pilot.md).
 
 ## Quickstart
 
@@ -35,6 +45,10 @@ These are seeded when `SEED_DEMO_DATA=true` (the default). The seed refuses to c
 | Admin | `admin@demo.bologuru.test` | Read the audit log at `/admin`, and review content |
 
 In development the sign-in page (`/login`) lists these accounts with a one-click *Use* button. It never shows them in production, and it never shows a password you overrode with `DEMO_PASSWORD`. You can also create your own guardian account at `/signup`. All child profiles must be synthetic (SAFE-01).
+
+**New parent signup:** Homepage **Sign up** opens seven steps: parent credentials and consent, child name, class, subjects (with optional goals and starting subject), primary language, schedule confirmation, then child credentials. Classes 4–10 are listed; Class 6 is available and the others are marked Coming soon. The suggested schedule is Monday, Wednesday, and Friday at 17:00 in the profile timezone, 20 minutes per session, and can be customized.
+
+The flow saves non-password choices to the parent account and resumes after refresh or sign-in. Final submission creates the child and schedule together. The ready screen offers Parent dashboard and Child sign-in. Existing API clients retain their signup behavior; the homepage opts into the saved journey with `onboarding: true`.
 
 **Demo path:**
 1. On the sign-in page choose the *Child* tab and sign in as `asha-demo` (or use the demo box). Each child has their own username and password, set by the guardian on the child's page (ADR-0012).
@@ -146,6 +160,7 @@ Every variable has a default in `compose.yaml`, so `.env` is optional. [.env.exa
 | `STUDENT_SESSION_HOURS` | api | No | `2` | Child (student) session lifetime |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | db (and the default `DATABASE_URL`) | No | `bologuru` / `bologuru` / `bologuru` | Database credentials |
 | `DATABASE_URL` | api, worker, migrate | No | Built from the `POSTGRES_*` values | SQLAlchemy URL (`postgresql+asyncpg://…`) |
+| `PGSSLROOTCERT` | hosted api, worker, migration client | For hosted Supabase certificate verification | `/config/supabase-ca.crt` in `Dockerfile.vercel`; unset in Compose | Public Supabase CA used by asyncpg with `ssl=verify-full`; local Compose connections retain their existing defaults. |
 | `REDIS_URL` | api, worker | No | `redis://redis:6379/0` | Redis (rate limits, token revocation, voice queue and leases, pub/sub) |
 | `APP_TIMEZONE` | api, worker, migrate | No | `Asia/Kolkata` | Default profile timezone for new child profiles |
 | `CONTENT_SERVE_MODE` | api, worker, migrate | No | `allow_drafts` | `allow_drafts` serves drafts with a "Draft – not yet teacher-reviewed" badge; `approved_only` serves approved variants only. Production refuses `allow_drafts`. |

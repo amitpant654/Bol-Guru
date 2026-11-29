@@ -54,14 +54,27 @@ items:
   # ---------------------------------------------------------------- explanation
   - id: english.c6.past.e1-regular-ed.step-1
     kind: explanation_step
-    structure: {order: 1}
+    structure:
+      order: 1
+      illustration:
+        file: regular-past-guide.svg
+        rights: original_authored
+        provenance:
+          author: BoloGuru (original SVG illustration)
+          created: 2026-11-29
+          sources_consulted: ["Authored lesson text; NCERT alignment in docs/research/ncert.md"]
+          notes: Independently drawn. No textbook artwork copied. Needs teacher and native-language review.
     locales:
       en-IN:
+        caption: "Read the two cards from left to right. “I play cricket” becomes “I played cricket” when we talk about yesterday. The added ed tells us the action is in the past."
+        illustration_alt: "Usually: I play cricket. Yesterday: I played cricket. Add ed to play to describe the finished action."
         title: What the simple past is for
         text: >-
           We use the simple past for something that happened and finished in the past. Words like
           yesterday, last week and two days ago tell us the time is past.
       hi-IN:
+        caption: "दोनों कार्ड बाएँ से दाएँ पढ़ो। कल की बात करते समय “I play cricket” से “I played cricket” बनता है। जुड़ा हुआ ed बताता है कि काम बीते समय में हुआ।"
+        illustration_alt: "आम तौर पर: I play cricket. कल: I played cricket. बीती बात के लिए play में ed जोड़ो।"
         title: सिंपल पास्ट किसलिए
         text: >-
           जो काम बीते समय में हुआ और खत्म हो गया, उसके लिए सिंपल पास्ट बोलते हैं। yesterday (कल),
@@ -103,9 +116,19 @@ items:
   - id: english.c6.past.e1-regular-ed.example-1
     kind: worked_example
     structure:
+      illustration:
+        file: regular-past-guide.svg
+        rights: original_authored
+        provenance:
+          author: BoloGuru (original SVG illustration)
+          created: 2026-11-29
+          sources_consulted: ["Authored lesson text; NCERT alignment in docs/research/ncert.md"]
+          notes: Independently drawn. No textbook artwork copied. Needs teacher and native-language review.
       answer: {type: form, value: played}
     locales:
       en-IN:
+        caption: "Read the two cards from left to right. “I play cricket” becomes “I played cricket” when we talk about yesterday. The added ed tells us the action is in the past."
+        illustration_alt: "Usually: I play cricket. Yesterday: I played cricket. Add ed to play to describe the finished action."
         problem: "Change 'I play cricket.' to talk about yesterday."
         steps:
           - "Yesterday is in the past, so the verb must change."
@@ -113,6 +136,8 @@ items:
           - "Keep the rest of the sentence the same: Yesterday I played cricket."
         answer: "Yesterday I played cricket."
       hi-IN:
+        caption: "दोनों कार्ड बाएँ से दाएँ पढ़ो। कल की बात करते समय “I play cricket” से “I played cricket” बनता है। जुड़ा हुआ ed बताता है कि काम बीते समय में हुआ।"
+        illustration_alt: "आम तौर पर: I play cricket. कल: I played cricket. बीती बात के लिए play में ed जोड़ो।"
         problem: "'I play cricket.' को कल (yesterday) के बारे में बोलो।"
         steps:
           - "Yesterday बीता हुआ समय है, इसलिए क्रिया बदलेगी।"

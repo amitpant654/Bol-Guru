@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,11 +21,13 @@ from app.models import (
     ContentItem,
     Objective,
     ObjectiveCompletion,
+    LessonSession,
     RevisionItem,
     Textbook,
     Topic,
 )
 from app.ratelimit import throttle
+from app.tutor import journey as learning_journey
 from app.tutor import mastery, revision
 
 router = APIRouter(
@@ -64,6 +66,7 @@ class StudentHome(BaseModel):
     content_serve_mode: str
     draft_badge: str
     chapters: list[ChapterRef]
+    journey: learning_journey.Journey
     revision_due: list[RevisionDue] = []  # ENG-07: surfaces at the next visit
 
 
@@ -110,6 +113,7 @@ async def student_home(principal: StudentP, db: Db) -> StudentHome:
         content_serve_mode=settings.content_serve_mode,
         draft_badge=DRAFT_BADGE,
         chapters=list(chapters.values()),
+        journey=await learning_journey.build(db, student),
         revision_due=[
             RevisionDue(
                 objective_id=r.objective_id,
@@ -121,6 +125,21 @@ async def student_home(principal: StudentP, db: Db) -> StudentHome:
             if r.due_at is not None
         ],
     )
+
+
+class Preferences(BaseModel):
+    preferred_locale: str = Field(max_length=16)
+
+
+@router.patch("/preferences")
+async def preferences(body: Preferences, principal: StudentP, db: Db) -> Preferences:
+    assert principal.student_id is not None
+    if body.preferred_locale not in await supported_locales(db):
+        raise HTTPException(422, {"error": "unsupported_locale"})
+    student = await load_student(db, principal, principal.student_id)
+    student.preferred_locale = body.preferred_locale
+    await db.commit()
+    return body
 
 
 @router.get("/material/{objective_id}")
@@ -178,6 +197,9 @@ class MasteryView(BaseModel):
 class RevisionView(BaseModel):
     step: int
     due_at: datetime | None
+    last_reviewed_at: datetime | None = None
+    last_correct: int | None = None
+    last_total: int | None = None
 
 
 class ObjectiveProgress(BaseModel):
@@ -214,6 +236,12 @@ async def progress(principal: StudentP, db: Db) -> list[ObjectiveProgress]:
         report = await mastery.evaluate(db, student.id, obj.id, record=False)
         recorded = await mastery.mastered(db, student.id, obj.id)
         rev = await db.get(RevisionItem, (student.id, obj.id))
+        last_revision = await db.scalar(select(LessonSession).where(
+            LessonSession.student_id == student.id,
+            LessonSession.lesson_id == f"{obj.id}.lesson",
+            LessonSession.state["kind"].astext == "revision",
+        ).order_by(LessonSession.started_at.desc()).limit(1))
+        results = last_revision.state.get("test_results", []) if last_revision else []
         out.append(
             ObjectiveProgress(
                 objective_id=obj.id,
@@ -229,7 +257,11 @@ async def progress(principal: StudentP, db: Db) -> list[ObjectiveProgress]:
                     reasoning=report.reasoning,
                     transfer=report.transfer,
                 ),
-                revision=RevisionView(step=rev.step, due_at=rev.due_at) if rev else None,
+                revision=RevisionView(
+                    step=rev.step, due_at=rev.due_at, last_reviewed_at=rev.last_reviewed_at,
+                    last_correct=sum(r["verdict"] == "correct" for r in results) if results else None,
+                    last_total=len(results) if results else None,
+                ) if rev else None,
             )
         )
     return out

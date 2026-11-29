@@ -56,9 +56,20 @@ items:
   # ---------------------------------------------------------------- explanation
   - id: science.c6.water.s1-what-is-evaporation.step-1
     kind: explanation_step
-    structure: {order: 1}
+    structure:
+      order: 1
+      illustration:
+        file: evaporation-guide.svg
+        rights: original_authored
+        provenance:
+          author: BoloGuru (original SVG illustration)
+          created: 2026-11-29
+          sources_consulted: ["Authored lesson text; NCERT alignment in docs/research/ncert.md"]
+          notes: Independently drawn. No textbook artwork copied. Needs teacher and native-language review.
     locales:
       en-IN:
+        caption: "Follow the arrows rising from the water surface into the air. They show liquid water becoming water vapour. The vapour is invisible; the arrows explain the movement, not clouds of steam."
+        illustration_alt: "Arrows show liquid water escaping from the surface into the air as invisible water vapour. These arrows are a diagram, not visible steam."
         title: Water's disappearing act
         text: >-
           When a puddle or a wet cloth dries, the water has not vanished. It has changed from
@@ -66,6 +77,8 @@ items:
           from liquid to vapour is called evaporation.
         caption: Liquid water becomes invisible water vapour in the air.
       hi-IN:
+        caption: "पानी की सतह से हवा की ओर जाते तीर देखो। पानी जलवाष्प बनकर हवा में जा रहा है। जलवाष्प दिखाई नहीं देती; तीर इस प्रक्रिया को समझाते हैं, भाप के बादल नहीं दिखाते।"
+        illustration_alt: "तीर दिखाते हैं कि सतह से पानी अदृश्य जलवाष्प बनकर हवा में जाता है। ये तीर प्रक्रिया दिखाते हैं, दिखाई देने वाली भाप नहीं।"
         title: पानी का गायब होना
         text: >-
           जब गड्ढे का पानी या गीला कपड़ा सूखता है, तो पानी खत्म नहीं होता। वह तरल पानी से जलवाष्प
@@ -108,9 +121,19 @@ items:
   - id: science.c6.water.s1-what-is-evaporation.example-1
     kind: worked_example
     structure:
+      illustration:
+        file: evaporation-guide.svg
+        rights: original_authored
+        provenance:
+          author: BoloGuru (original SVG illustration)
+          created: 2026-11-29
+          sources_consulted: ["Authored lesson text; NCERT alignment in docs/research/ncert.md"]
+          notes: Independently drawn. No textbook artwork copied. Needs teacher and native-language review.
       answer: {type: text, value: "The water evaporated into the air as water vapour"}
     locales:
       en-IN:
+        caption: "Follow the arrows rising from the water surface into the air. They show liquid water becoming water vapour. The vapour is invisible; the arrows explain the movement, not clouds of steam."
+        illustration_alt: "Arrows show liquid water escaping from the surface into the air as invisible water vapour. These arrows are a diagram, not visible steam."
         problem: "After the rain, a puddle on the road is gone by evening. What happened to the water?"
         steps:
           - "The water was liquid in the morning."
@@ -118,6 +141,8 @@ items:
           - "The vapour mixed with the air: the water evaporated, it did not disappear."
         answer: "It evaporated into the air as water vapour."
       hi-IN:
+        caption: "पानी की सतह से हवा की ओर जाते तीर देखो। पानी जलवाष्प बनकर हवा में जा रहा है। जलवाष्प दिखाई नहीं देती; तीर इस प्रक्रिया को समझाते हैं, भाप के बादल नहीं दिखाते।"
+        illustration_alt: "तीर दिखाते हैं कि सतह से पानी अदृश्य जलवाष्प बनकर हवा में जाता है। ये तीर प्रक्रिया दिखाते हैं, दिखाई देने वाली भाप नहीं।"
         problem: "बारिश के बाद सड़क का गड्ढा शाम तक सूख जाता है। पानी का क्या हुआ?"
         steps:
           - "सुबह पानी तरल था।"

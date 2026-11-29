@@ -54,6 +54,7 @@ export type Me = {
   student_id: string | null;
   consent_current: boolean | null;
   student_display_name: string | null;
+  onboarding_required?: boolean;
 };
 
 export const SUBJECTS = ["mathematics", "english", "science"] as const;
@@ -69,6 +70,7 @@ export type Student = {
   subjects: Subject[];
   preferred_locale: string;
   goals: string[];
+  learning_priority?: Subject | null;
   timezone: string;
   synthetic: boolean;
   username: string | null; // the child's own sign-in (ADR-0012); never the password
@@ -80,5 +82,6 @@ export function homeFor(me: Me): string {
   if (me.role === "student") return "/student";
   if (me.role === "reviewer") return "/review";
   if (me.role === "admin") return "/admin";
+  if (me.onboarding_required) return "/signup";
   return me.consent_current ? "/parent" : "/consent";
 }

@@ -12,7 +12,18 @@ from app.config import refuse_unsafe, settings
 from app.deps import engine, redis_client
 from app.health import router as health_router
 from app.logs import configure_logging
-from app.routers import admin, auth, consent, lessons, parent, review, student, students, voice
+from app.routers import (
+    admin,
+    auth,
+    consent,
+    lessons,
+    onboarding,
+    parent,
+    review,
+    student,
+    students,
+    voice,
+)
 
 configure_logging(settings.log_level)
 refuse_unsafe(settings)  # DEP-04: before serving anything
@@ -34,7 +45,7 @@ app = FastAPI(
     redoc_url=None,
 )
 app.include_router(health_router)
-for module in (auth, consent, students, student, lessons, voice, parent, review, admin):
+for module in (auth, consent, onboarding, students, student, lessons, voice, parent, review, admin):
     app.include_router(module.router)
 
 MUTATING = {"POST", "PUT", "PATCH", "DELETE"}

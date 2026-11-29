@@ -2,19 +2,22 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { LoadState } from "@/components/load-state";
+import { ParentChildCard } from "@/components/parent-child-card";
 import { Header } from "@/components/header";
 import { useMe } from "@/components/use-me";
-import { api, type Student } from "@/lib/api";
+import { api, errorMessage, type Student } from "@/lib/api";
 
 export default function ParentHome() {
   const me = useMe(["guardian"]);
+  const [error, setError] = useState<string | null>(null);
   const [children, setChildren] = useState<Student[] | null>(null);
 
   useEffect(() => {
-    if (me) api<Student[]>("/api/students").then(setChildren);
+    if (me) api<Student[]>("/api/students").then(setChildren).catch((e) => setError(errorMessage(e)));
   }, [me]);
 
-  if (!me || !children) return <main aria-busy="true">Loading…</main>;
+  if (!me || !children) return <LoadState error={error} />;
   return (
     <>
       <Header title="Parent" links={[{ href: "/consent", label: "Consent" }]} />
@@ -26,21 +29,11 @@ export default function ParentHome() {
           </p>
         )}
         {children.length === 0 ? (
-          <p>No child profiles yet.</p>
+          <div className="ready-card"><h2>Start a learning journey</h2><p>Add a synthetic learner profile, choose subjects and a language, then create their sign-in.</p></div>
         ) : (
-          <ul className="cards">
-            {children.map((c) => (
-              <li key={c.id}>
-                <Link href={`/parent/children/${c.id}`}>{c.display_name}</Link>
-                <span>
-                  Class {c.grade} · {c.subjects.join(", ")} · {c.schedule.length} weekly session(s) ·{" "}
-                  <Link href={`/parent/children/${c.id}/report`}>Progress report</Link>
-                </span>
-              </li>
-            ))}
-          </ul>
+          <div className="parent-children">{children.map((child) => <ParentChildCard key={child.id} child={child} />)}</div>
         )}
-        <Link className="button" href="/parent/children/new">
+        <Link className="button" href={me.consent_current ? "/parent/children/new" : "/consent"}>
           Add a child
         </Link>
       </main>

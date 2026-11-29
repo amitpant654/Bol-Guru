@@ -15,7 +15,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 from redis.asyncio import Redis
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,18 +35,20 @@ from app.models import (
     LessonSession,
     Objective,
     ObjectiveCompletion,
+    ObjectivePrerequisite,
     RevisionItem,
     Student,
     Textbook,
     Topic,
 )
-from app.tutor import mastery, retrieval, revision
+from app.tutor import journey, mastery, retrieval, revision
 from app.tutor.engine import (
     ConfirmNo,
     Doubt,
     Effect,
     Event,
     Graded,
+    Hint,
     Plan,
     Repeat,
     SetLocale,
@@ -135,7 +137,9 @@ async def visible_objective(db: AsyncSession, student: Student, objective_id: st
     return row.first() is not None
 
 
-async def build_plan(db: AsyncSession, objective_id: str, locale: str) -> Plan:
+async def build_plan(
+    db: AsyncSession, objective_id: str, locale: str, student_id: uuid.UUID | None = None
+) -> Plan:
     served = (
         select(ContentItem.id)
         .join(ContentVariant, ContentVariant.item_id == ContentItem.id)
@@ -165,33 +169,44 @@ async def build_plan(db: AsyncSession, objective_id: str, locale: str) -> Plan:
             by_kind[item.kind].append(item.id)
         elif item.kind == "misconception":
             plan.misconceptions[str(item.structure["tag"])] = item.id
-    for item_id, it in (await load_items(db, plan.practice, locale)).items():
-        plan.hints[item_id] = len(it.body.get("hints", []))
+    for item_id, it in (await load_items(
+        db, [*plan.diagnostic, *plan.practice, *plan.transfer], locale
+    )).items():
+        plan.hints[item_id] = len(it.body.get("hints", [])) or len(plan.steps)
     # UX-01: steps the viewer can highlight. A worked example has one per authored step.
     for item_id, it in (await load_items(db, plan.examples, locale)).items():
         plan.steps_count[item_id] = max(1, len(it.body.get("steps", [])))
     thresholds = await db.scalar(select(Objective.mastery).where(Objective.id == objective_id))
     plan.min_correct = int((thresholds or {}).get("min_correct_practice", 1))
-    # SCN-TEST-01: the chapter test is the first TEST_SIZE assessment questions of the
-    # objective's chapter, in authored order.
+    # Cover objectives evenly, preferring questions this learner has seen least often.
     chapter_id = await db.scalar(
-        select(Topic.chapter_id)
-        .join(Objective, Objective.topic_id == Topic.id)
+        select(Topic.chapter_id).join(Objective, Objective.topic_id == Topic.id)
         .where(Objective.id == objective_id)
     )
-    test = await db.scalars(
-        select(ContentItem.id)
+    questions = (await db.execute(
+        select(ContentItem.objective_id, ContentItem.id)
         .join(Objective, Objective.id == ContentItem.objective_id)
         .join(Topic, Topic.id == Objective.topic_id)
-        .where(
-            Topic.chapter_id == chapter_id,
-            ContentItem.kind == "assessment_question",
-            ContentItem.id.in_(served),
-        )
+        .where(Topic.chapter_id == chapter_id, ContentItem.kind == "assessment_question",
+               ContentItem.id.in_(served))
         .order_by(Topic.position, Objective.position, ContentItem.position)
-        .limit(TEST_SIZE)
-    )
-    plan.test = list(test)
+    )).all()
+    counts = {row[0]: row[1] for row in (await db.execute(
+        select(Attempt.question_id, func.count()).where(
+            Attempt.student_id == student_id, Attempt.purpose == "assessment",
+            Attempt.question_id.in_([qid for _, qid in questions]),
+        ).group_by(Attempt.question_id)
+    )).all()} if student_id else {}
+    groups: dict[str, list[str]] = {}
+    for oid, qid in questions:
+        groups.setdefault(oid, []).append(qid)
+    for group in groups.values():
+        group.sort(key=lambda qid: counts.get(qid, 0))
+    for index in range(max((len(group) for group in groups.values()), default=0)):
+        for group in groups.values():
+            if index < len(group):
+                plan.test.append(group[index])
+    plan.test = plan.test[:max(TEST_SIZE, len(groups))]
     return plan
 
 
@@ -232,6 +247,7 @@ class View(BaseModel):
     seq: int
     state_version: int
     draft_badge: str
+    explanation_style: Literal["default", "hinglish"] = "default"
     grader_available: bool = False  # ENG-03 tier 2 (OPENAI_API_KEY set)
     test: TestProgress | None
     messages: list[Message]
@@ -242,13 +258,55 @@ def _question_body(item: Item) -> dict[str, Any]:
     return {k: v for k, v in item.body.items() if k in ("prompt", "options")}
 
 
+async def authored_hints(db: AsyncSession, state: State, question_id: str) -> list[Message]:
+    """Prefer question-specific hints, then the served objective explanation steps."""
+    question = (await load_items(db, [question_id], state.locale)).get(question_id)
+    if question is None:
+        return []
+    hints = question.body.get("hints", [])
+    if hints:
+        return [Message(kind="hint", question_id=question_id, text=str(text),
+                        is_draft=question.is_draft) for text in hints]
+    steps = await load_items(db, state.plan.steps, state.locale)
+    return [Message(kind="hint", question_id=question_id, text=str(steps[key].body["text"]),
+                    is_draft=steps[key].is_draft) for key in state.plan.steps
+            if key in steps and steps[key].body.get("text")]
+
+
+async def next_lesson(db: AsyncSession, sess: LessonSession) -> dict[str, Any] | None:
+    student = await db.get(Student, sess.student_id)
+    assert student is not None
+    skills = (await journey.build(db, student)).skills
+    current = next((skill for skill in skills if skill.lesson_id == sess.lesson_id), None)
+    if current is None:
+        return None
+    following = False
+    mastered = {skill.objective_id for skill in skills if skill.state == "mastered"}
+    for skill in skills:
+        if skill.lesson_id == sess.lesson_id:
+            following = True
+            continue
+        if not following or skill.subject != current.subject or not skill.available:
+            continue
+        if skill.state == "mastered":
+            continue
+        prerequisites = set(await db.scalars(select(ObjectivePrerequisite.prerequisite_id).where(
+            ObjectivePrerequisite.objective_id == skill.objective_id
+        )))
+        if prerequisites <= mastered | {current.objective_id}:
+            return {"lesson_id": skill.lesson_id, "titles": skill.titles}
+    return None
+
+
 async def summary(db: AsyncSession, sess: LessonSession) -> dict[str, Any]:
     """A verified summary: only figures computed from persisted attempts and the checkpoint."""
     state = State.model_validate(sess.state)
-    rows = list(await db.scalars(select(Attempt).where(Attempt.session_id == sess.id)))
+    rows = list(await db.scalars(select(Attempt).where(Attempt.session_id == sess.id)
+                                 .order_by(Attempt.created_at, Attempt.id)))
     graded = [a for a in rows if a.verdict in ("correct", "incorrect", "partial")]
     tags = sorted({a.misconception_tag for a in rows if a.misconception_tag})
     out: dict[str, Any] = {
+        "answers_pending": sum(a.verdict in ("ungraded", "needs_confirmation") for a in rows),
         "answers_graded": len(graded),
         "answers_correct": sum(a.verdict == "correct" for a in graded),
         "misconceptions": tags,
@@ -266,6 +324,11 @@ async def summary(db: AsyncSession, sess: LessonSession) -> dict[str, Any]:
             "total": len(state.plan.test),
         }
     objective_id = await db.scalar(select(Lesson.objective_id).where(Lesson.id == sess.lesson_id))
+    if objective_id:
+        out["titles"] = await db.scalar(
+            select(Objective.titles).where(Objective.id == objective_id)
+        )
+    out["next_action"] = "resume" if state.resume_phase else "today"
     if objective_id and state.kind == "lesson":
         report = await mastery.evaluate(db, sess.student_id, objective_id)
         comp = await db.get(ObjectiveCompletion, (sess.student_id, objective_id))
@@ -278,6 +341,13 @@ async def summary(db: AsyncSession, sess: LessonSession) -> dict[str, Any]:
         out["completion"] = (
             {"done": comp.blocks_completed, "total": comp.blocks_total} if comp else None
         )
+    transfers = [a for a in rows if a.purpose == "transfer"]
+    completed = state.phase in ("SUMMARY", "ENDED") and state.resume_phase in (None, "SUMMARY")
+    successful = (
+        completed and state.kind == "lesson" and bool(transfers)
+        and transfers[-1].verdict == "correct"
+    )
+    out["next_lesson"] = await next_lesson(db, sess) if successful else None
     return out
 
 
@@ -317,17 +387,10 @@ async def render(db: AsyncSession, sess: LessonSession, effects: list[Effect]) -
                     )
                 )
             else:
-                hints = item.body.get("hints", [])
+                hints = await authored_hints(db, state, item.id)
                 level = int(e["level"])
                 if 0 < level <= len(hints):
-                    out.append(
-                        Message(
-                            kind="hint",
-                            question_id=item.id,
-                            text=str(hints[level - 1]),
-                            is_draft=item.is_draft,
-                        )
-                    )
+                    out.append(hints[level - 1])
         elif t == "feedback":
             fb = (await load_items(db, [e["question_id"]], state.locale)).get(e["question_id"])
             line = (fb.body.get("feedback") or {}).get(e["tag"]) if fb else None
@@ -418,6 +481,7 @@ def view(sess: LessonSession, messages: list[Message]) -> View:
         lesson_id=sess.lesson_id,
         mode=sess.mode,
         locale=state.locale,
+        explanation_style=state.explanation_style,
         status=sess.status,
         phase=state.phase,
         tutor_mode=state.mode,
@@ -511,7 +575,9 @@ async def resumable(db: AsyncSession, student: Student, lesson_id: str) -> Lesso
     if latest is None:
         return None
     state = State.model_validate(latest.state)
-    return latest if state.resume_phase is not None else None
+    return latest if state.resume_phase is not None or (
+        latest.status == "active" and state.phase != "SUMMARY"
+    ) else None
 
 
 async def start(
@@ -541,10 +607,13 @@ async def start(
         await _save(db, other, st)
     previous = await resumable(db, student, lesson_id) if resume and kind == "lesson" else None
     if previous is not None:
-        state, effects = transition(resume_from(State.model_validate(previous.state)), Repeat())
+        restored = resume_from(State.model_validate(previous.state))
+        restored.locale = locale
+        restored.explanation_style = "default"
+        state, effects = transition(restored, Repeat())
         effects.insert(0, {"type": "say", "key": "resumed", "params": {}})
     else:
-        plan = await build_plan(db, lesson.objective_id, locale)
+        plan = await build_plan(db, lesson.objective_id, locale, student.id)
         fresh = State(locale=locale, plan=plan, kind=kind, return_lesson=return_to)
         if kind == "revision":
             item = await db.get(RevisionItem, (student.id, lesson.objective_id))
@@ -578,10 +647,19 @@ async def start(
 
 async def apply(db: AsyncSession, redis: Redis, sess: LessonSession, event: Event) -> View:
     """Run one engine event and checkpoint it. Rejected events change nothing."""
-    state, effects = transition(State.model_validate(sess.state), event)
+    previous = State.model_validate(sess.state)
+    if isinstance(event, Hint) and previous.question_id:
+        previous.plan.hints[previous.question_id] = len(
+            await authored_hints(db, previous, previous.question_id)
+        )
+    state, effects = transition(previous, event)
     if effects and all(e["type"] == "rejected" for e in effects):
         return view(sess, [])
     await _save(db, sess, state)
+    if isinstance(event, SetLocale):
+        await db.execute(update(Student).where(Student.id == sess.student_id).values(
+            preferred_locale=state.locale
+        ))
     await db.commit()
     v = view(sess, await render(db, sess, effects))
     await publish(redis, v)

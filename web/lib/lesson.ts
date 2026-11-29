@@ -29,6 +29,7 @@ export type View = {
   seq: number;
   state_version: number;
   draft_badge: string;
+  explanation_style?: "default" | "hinglish";
   grader_available?: boolean;
   test: { index: number; total: number } | null;
   messages: Message[];
@@ -99,7 +100,11 @@ export function applyEnvelope(state: LessonState, e: Envelope, knownBlocks?: Rea
 /** The text the viewer captions for a block at a step (UX-05: per step, never per word). */
 export function captionFor(block: Block | undefined, step: number): string | null {
   if (!block) return null;
-  return block.steps[step] ?? block.caption ?? block.text;
+  const current = block.steps[step] ?? block.text;
+  if (block.illustration_url && block.caption) {
+    return [block.caption, block.steps[step]].filter(Boolean).join(" ");
+  }
+  return block.steps[step] ?? block.caption ?? current;
 }
 
 /** A fresh idempotency key per submission (ENG-05). getRandomValues works in insecure contexts too. */

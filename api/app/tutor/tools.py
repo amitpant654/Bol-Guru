@@ -119,6 +119,8 @@ def say_lines(v: service.View) -> list[str]:
             for key in ("title", "text", "remediation", "problem", "prompt"):
                 if m.body.get(key):
                     out.append(str(m.body[key]))
+            if m.item_kind in {"explanation_step", "worked_example"} and m.body.get("caption"):
+                out.append(str(m.body["caption"]))
             out += [str(s) for s in m.body.get("steps", [])]
             if m.item_kind == "worked_example" and m.body.get("answer"):
                 out.append(f"Answer: {m.body['answer']}")

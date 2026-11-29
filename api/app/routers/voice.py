@@ -35,7 +35,7 @@ from app.models import ParentSession
 from app.ratelimit import hit, throttle
 from app.routers.lessons import Metrics, with_timing
 from app.tutor import service
-from app.tutor.engine import State, Stop
+from app.tutor.engine import SetHinglish, State, Stop
 from app.tutor.tools import tool_definitions
 from app.voice import realtime
 
@@ -62,6 +62,9 @@ class VoiceSessionBody(BaseModel):
     lesson_id: str | None = Field(default=None, max_length=140)  # student_lesson only
     locale: str = Field(max_length=16)
     resume: bool = False
+    explanation_style: Literal["default", "hinglish"] | None = None
+    kind: Literal["lesson", "revision"] = "lesson"
+    return_to: str | None = Field(default=None, max_length=140)
 
 
 class VoiceSession(BaseModel):
@@ -130,16 +133,23 @@ async def create_voice_session(
     )
     try:
         v = await service.start(
-            db, redis, student, body.lesson_id, body.locale, "voice", body.resume
+            db, redis, student, body.lesson_id, body.locale, "voice", body.resume,
+            kind=body.kind, return_to=body.return_to
         )
     except service.NotFound as exc:
         raise HTTPException(404, "Not found") from exc
     sess = await load_lesson_session(db, principal, v.session_id)
     state = State.model_validate(sess.state)
+    if body.explanation_style == "hinglish":
+        if state.mode == "ASSESSMENT":
+            raise HTTPException(409, "Hinglish explanations are unavailable during a chapter test")
+        # Set the style before creating the OpenAI call, so its very first response uses it.
+        v = await service.apply(db, redis, sess, SetHinglish())
+        state = State.model_validate(sess.state)
     deflection = service.ui_text(await service.packs(db), state.locale, "deflection")
     config = realtime.session_config(
         settings,
-        realtime.instructions(state.locale, state.mode, deflection),
+        realtime.instructions(state.locale, state.mode, deflection, state.explanation_style),
         tool_definitions("student_lesson"),
     )
     call = await place_call(config, body.sdp, str(student.id))

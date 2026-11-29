@@ -54,15 +54,28 @@ items:
   # ---------------------------------------------------------------- explanation
   - id: english.c6.past.e2-irregular.step-1
     kind: explanation_step
-    structure: {order: 1}
+    structure:
+      order: 1
+      illustration:
+        file: irregular-past-guide.svg
+        rights: original_authored
+        provenance:
+          author: BoloGuru (original SVG illustration)
+          created: 2026-11-29
+          sources_consulted: ["Authored lesson text; NCERT alignment in docs/research/ncert.md"]
+          notes: Independently drawn. No textbook artwork copied. Needs teacher and native-language review.
     locales:
       en-IN:
+        caption: "Follow each arrow from the present word to its past form: go to went, see to saw, and eat to ate. These verbs change their shape instead of just adding ed."
+        illustration_alt: "Three irregular verb pairs: go becomes went, see becomes saw, and eat becomes ate."
         title: Some verbs do not take -ed
         text: >-
           A few very common verbs change in their own way in the past: go becomes went, eat
           becomes ate, see becomes saw, come becomes came, write becomes wrote. They are called
           irregular verbs.
       hi-IN:
+        caption: "हर तीर के साथ आज वाले शब्द से बीते समय वाले शब्द तक चलो: go से went, see से saw, और eat से ate। इन क्रियाओं में केवल ed जोड़ने के बजाय शब्द का रूप बदलता है।"
+        illustration_alt: "तीन irregular verb की जोड़ियाँ: go से went, see से saw और eat से ate बनता है।"
         title: कुछ क्रियाओं में -ed नहीं लगता
         text: >-
           कुछ बहुत आम क्रियाएँ पास्ट में अपने तरीके से बदलती हैं: go से went, eat से ate, see से saw,
@@ -87,9 +100,19 @@ items:
   - id: english.c6.past.e2-irregular.example-1
     kind: worked_example
     structure:
+      illustration:
+        file: irregular-past-guide.svg
+        rights: original_authored
+        provenance:
+          author: BoloGuru (original SVG illustration)
+          created: 2026-11-29
+          sources_consulted: ["Authored lesson text; NCERT alignment in docs/research/ncert.md"]
+          notes: Independently drawn. No textbook artwork copied. Needs teacher and native-language review.
       answer: {type: form, value: saw}
     locales:
       en-IN:
+        caption: "Follow each arrow from the present word to its past form: go to went, see to saw, and eat to ate. These verbs change their shape instead of just adding ed."
+        illustration_alt: "Three irregular verb pairs: go becomes went, see becomes saw, and eat becomes ate."
         problem: "Change 'We see a peacock.' to talk about last week."
         steps:
           - "Last week is in the past, so the verb must change."
@@ -97,6 +120,8 @@ items:
           - "Last week we saw a peacock."
         answer: "Last week we saw a peacock."
       hi-IN:
+        caption: "हर तीर के साथ आज वाले शब्द से बीते समय वाले शब्द तक चलो: go से went, see से saw, और eat से ate। इन क्रियाओं में केवल ed जोड़ने के बजाय शब्द का रूप बदलता है।"
+        illustration_alt: "तीन irregular verb की जोड़ियाँ: go से went, see से saw और eat से ate बनता है।"
         problem: "'We see a peacock.' को पिछले हफ़्ते (last week) के बारे में बोलो।"
         steps:
           - "Last week बीता हुआ समय है, इसलिए क्रिया बदलेगी।"

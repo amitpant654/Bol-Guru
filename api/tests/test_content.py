@@ -220,7 +220,14 @@ def test_illustration_needs_alt_text_in_every_locale(tree_copy: Path) -> None:
 
 def test_illustrations_are_static_svgs_without_scripts() -> None:
     files = sorted(CONTENT.glob("**/illustrations/*.svg"))
-    assert len(files) == 3
+    assert files
+    tree = load_tree(CONTENT)
+    for objective in tree.objectives.values():
+        assert any(
+            item["structure"].get("illustration")
+            for item in objective.data["items"]
+            if item["kind"] in {"explanation_step", "worked_example"}
+        ), objective.id
     for f in files:
         text = f.read_text()
         assert "<script" not in text and "href" not in text and "<title" in text, f.name

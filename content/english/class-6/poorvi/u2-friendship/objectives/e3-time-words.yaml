@@ -58,14 +58,27 @@ items:
   # ---------------------------------------------------------------- explanation
   - id: english.c6.past.e3-time-words.step-1
     kind: explanation_step
-    structure: {order: 1}
+    structure:
+      order: 1
+      illustration:
+        file: past-time-guide.svg
+        rights: original_authored
+        provenance:
+          author: BoloGuru (original SVG illustration)
+          created: 2026-11-29
+          sources_consulted: ["Authored lesson text; NCERT alignment in docs/research/ncert.md"]
+          notes: Independently drawn. No textbook artwork copied. Needs teacher and native-language review.
     locales:
       en-IN:
+        caption: "Look along the timeline. Last week and yesterday come before today. In the sentence below, “Last Sunday” places the event in the past, so see changes to saw."
+        illustration_alt: "A timeline places last week and yesterday before today. Example: Last Sunday, I saw my grandmother."
         title: Time words tell you to use the past
         text: >-
           Yesterday, last night, last week, two days ago and in 2020 all point to the past. When
           you hear one of them, the verb in that sentence goes into the past form.
       hi-IN:
+        caption: "समय की रेखा देखो। पिछला हफ़्ता और कल, आज से पहले आते हैं। नीचे के वाक्य में “Last Sunday” बीता समय बताता है, इसलिए see से saw बनता है।"
+        illustration_alt: "समय की रेखा में पिछले हफ़्ते और कल, आज से पहले हैं। उदाहरण: Last Sunday, I saw my grandmother."
         title: समय वाले शब्द पास्ट का इशारा करते हैं
         text: >-
           yesterday, last night, last week, two days ago, in 2020: ये सब बीते समय की ओर इशारा करते
@@ -91,9 +104,19 @@ items:
   - id: english.c6.past.e3-time-words.example-1
     kind: worked_example
     structure:
+      illustration:
+        file: past-time-guide.svg
+        rights: original_authored
+        provenance:
+          author: BoloGuru (original SVG illustration)
+          created: 2026-11-29
+          sources_consulted: ["Authored lesson text; NCERT alignment in docs/research/ncert.md"]
+          notes: Independently drawn. No textbook artwork copied. Needs teacher and native-language review.
       answer: {type: form, value: saw}
     locales:
       en-IN:
+        caption: "Look along the timeline. Last week and yesterday come before today. In the sentence below, “Last Sunday” places the event in the past, so see changes to saw."
+        illustration_alt: "A timeline places last week and yesterday before today. Example: Last Sunday, I saw my grandmother."
         problem: "Say 'I see my grandmother.' for last Sunday."
         steps:
           - "Last Sunday is a past-time word, so the verb changes."
@@ -101,6 +124,8 @@ items:
           - "Put the time word first and keep the rest: Last Sunday I saw my grandmother."
         answer: "Last Sunday I saw my grandmother."
       hi-IN:
+        caption: "समय की रेखा देखो। पिछला हफ़्ता और कल, आज से पहले आते हैं। नीचे के वाक्य में “Last Sunday” बीता समय बताता है, इसलिए see से saw बनता है।"
+        illustration_alt: "समय की रेखा में पिछले हफ़्ते और कल, आज से पहले हैं। उदाहरण: Last Sunday, I saw my grandmother."
         problem: "'I see my grandmother.' को पिछले रविवार (last Sunday) के लिए बोलो।"
         steps:
           - "Last Sunday बीते समय वाला शब्द है, इसलिए क्रिया बदलेगी।"

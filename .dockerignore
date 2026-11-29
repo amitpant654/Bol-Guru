@@ -1,0 +1,19 @@
+# Root context is for the remote Vercel image only. Send an explicit source allowlist.
+**
+!Dockerfile.vercel
+!api/
+!api/pyproject.toml
+!api/uv.lock
+!api/alembic.ini
+!api/app/
+!api/app/**
+!api/migrations/
+!api/migrations/**
+!content/
+!content/**
+!config/
+!config/**
+**/__pycache__/
+**/*.pyc
+**/.env
+**/.env.*

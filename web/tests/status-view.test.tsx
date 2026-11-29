@@ -1,37 +1,22 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { Health } from "@/lib/health";
 import { StatusView } from "@/app/status-view";
 
-const healthy: Health = {
-  status: "ok",
-  phase: 0,
-  db: { ok: true, error: null },
-  redis: { ok: true, error: null },
-  worker: { ok: true, last_heartbeat: "2026-11-27T00:00:00+00:00", error: null },
-  voice: { configured: false, reason: "OPENAI_API_KEY is not set on the server" },
-};
-
-describe("StatusView", () => {
-  it("renders each service and the exact voice-unavailable reason", () => {
-    render(<StatusView result={{ kind: "ok", health: healthy }} />);
-    expect(screen.getAllByText("OK")).toHaveLength(3);
-    expect(
-      screen.getByText("Voice unavailable: OPENAI_API_KEY is not set on the server"),
-    ).toBeTruthy();
-    expect(screen.getByText(/Phase 7/)).toBeTruthy();
+describe("Landing page", () => {
+  it("offers onboarding as the main call to action", () => {
+    render(<StatusView />);
+    expect(screen.getByRole("heading", { name: "Small steps. Big discoveries." })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Sign in" })).toBeTruthy();
+    const hero = within(screen.getByRole("region", { name: "Small steps. Big discoveries." }));
+    expect(hero.getByRole("link", { name: "Get your 1st Personal class for free" }).getAttribute("href")).toBe("/signup");
+    expect(hero.queryByRole("link", { name: "Parent sign in" })).toBeNull();
+    expect(hero.queryByRole("link", { name: "Child sign in" })).toBeNull();
   });
 
-  it("shows component errors instead of OK", () => {
-    const degraded: Health = { ...healthy, status: "degraded", db: { ok: false, error: "timeout" } };
-    render(<StatusView result={{ kind: "ok", health: degraded }} />);
-    expect(screen.getByText("Unavailable (timeout)")).toBeTruthy();
-  });
-
-  it("says the API is unreachable rather than showing placeholder status", () => {
-    render(<StatusView result={{ kind: "unreachable", error: "TypeError" }} />);
-    expect(screen.getByRole("alert").textContent).toContain("API unreachable");
-    expect(screen.queryByText("OK")).toBeNull();
+  it("omits the technical service-status panel", () => {
+    render(<StatusView />);
+    expect(screen.queryByRole("list", { name: "Service status" })).toBeNull();
+    for (const label of ["Technical service status", "Database", "Redis", "Worker", "Configured"])
+      expect(screen.queryByText(label)).toBeNull();
   });
 });

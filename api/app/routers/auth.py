@@ -12,7 +12,7 @@ from app.authz import CSRF_COOKIE, REVOKED, SESSION_COOKIE, Principal, require, 
 from app.config import settings
 from app.consent import CONSENT_VERSION
 from app.deps import get_db, get_redis
-from app.models import Consent, Family, Student, User
+from app.models import Consent, Family, OnboardingDraft, Student, User
 from app.ratelimit import throttle
 from app.security import (
     ChildUsername,
@@ -38,6 +38,10 @@ class Credentials(BaseModel):
     password: str = Field(min_length=10, max_length=200)
 
 
+class SignupCredentials(Credentials):
+    onboarding: bool = False  # opt in for the homepage journey; preserve existing API clients
+
+
 class ChildCredentials(BaseModel):
     username: ChildUsername
     password: str = Field(min_length=10, max_length=200)
@@ -50,6 +54,7 @@ class Me(BaseModel):
     student_id: uuid.UUID | None
     consent_current: bool | None = None
     student_display_name: str | None = None
+    onboarding_required: bool = False
 
 
 def set_session(
@@ -93,6 +98,12 @@ async def consent_current(db: AsyncSession, family_id: uuid.UUID) -> bool:
     return bool(count)
 
 
+async def onboarding_required(db: AsyncSession, user_id: uuid.UUID | None) -> bool:
+    return bool(await db.scalar(select(OnboardingDraft.guardian_user_id).where(
+        OnboardingDraft.guardian_user_id == user_id, ~OnboardingDraft.completed,
+    )))
+
+
 def clear_session(response: Response) -> None:
     response.delete_cookie(SESSION_COOKIE, path="/")
     response.delete_cookie(CSRF_COOKIE, path="/")
@@ -104,7 +115,7 @@ def clear_session(response: Response) -> None:
     dependencies=[Depends(throttle("signup", SIGNUP_PER_MINUTE, anonymous=True))],
 )
 async def signup(
-    body: Credentials, response: Response, db: Annotated[AsyncSession, Depends(get_db)]
+    body: SignupCredentials, response: Response, db: Annotated[AsyncSession, Depends(get_db)]
 ) -> Me:
     email = body.email.lower()
     if await db.scalar(select(User.id).where(User.email == email)):
@@ -119,6 +130,9 @@ async def signup(
         family_id=family.id,
     )
     db.add(user)
+    await db.flush()
+    if body.onboarding:
+        db.add(OnboardingDraft(guardian_user_id=user.id, family_id=family.id))
     await db.commit()
     set_session(response, user.id, "guardian", family.id, settings.session_hours)
     return Me(
@@ -127,6 +141,7 @@ async def signup(
         family_id=family.id,
         student_id=None,
         consent_current=False,
+        onboarding_required=body.onboarding,
     )
 
 
@@ -159,6 +174,7 @@ async def login(
         family_id=user.family_id,
         student_id=None,
         consent_current=consent,
+        onboarding_required=await onboarding_required(db, user.id) if role == "guardian" else False,
     )
 
 
@@ -233,6 +249,7 @@ async def me(
     )
     if principal.role == "guardian" and principal.family_id:
         out.consent_current = await consent_current(db, principal.family_id)
+        out.onboarding_required = await onboarding_required(db, principal.user_id)
     if principal.role == "student":
         student = await db.scalar(students_query(principal))
         if student is None:  # profile deleted, or its password reset, while signed in

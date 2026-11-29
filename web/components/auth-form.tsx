@@ -3,8 +3,17 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { SetupProgress } from "@/components/setup-progress";
+import { Brandbar } from "@/components/brandbar";
 import { api, errorMessage, homeFor, type Me } from "@/lib/api";
 import type { Health } from "@/lib/health";
+
+const DEMO_ROLES: Record<string, string> = {
+  guardian: "Manage child profiles, study schedules, and progress reports.",
+  child: "Learn by voice, practise questions, and track learning progress.",
+  reviewer: "Check lesson content and approve or reject each language version.",
+  admin: "Review content, view audit logs, and create staff accounts.",
+};
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
@@ -18,6 +27,13 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
   useEffect(() => {
     if (mode === "login") api<Health>("/api/health").then((h) => setDemo(h.demo ?? null)).catch(() => undefined);
+  }, [mode]);
+
+  useEffect(() => {
+    // "/login#child" (home page and footer links) opens the Child tab.
+    if (mode !== "login" || window.location.hash !== "#child") return;
+    const id = requestAnimationFrame(() => setWho("child"));
+    return () => cancelAnimationFrame(id);
   }, [mode]);
 
   async function submit(form: FormData) {
@@ -40,10 +56,14 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
   const signup = mode === "signup";
   return (
-    <main>
+    <>
+    <Brandbar />
+    <main className="auth">
+      {signup && <SetupProgress step={0} />}
+      <p className="eyebrow">{signup ? "For parents and guardians" : "Welcome back"}</p>
       <h1>{signup ? "Create a guardian account" : "Sign in"}</h1>
       {!signup && (
-        <div className="row-actions" role="group" aria-label="Who is signing in?">
+        <div className="segmented" role="group" aria-label="Who is signing in?">
           {(["adult", "child"] as const).map((w) => (
             <button
               key={w}
@@ -101,12 +121,30 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           {signup ? "Create account" : "Sign in"}
         </button>
       </form>
+
+      <p>
+        {signup ? (
+          <>
+            Already have an account? <Link href="/login">Sign in</Link>
+          </>
+        ) : (
+          <>
+            New guardian? <Link href="/signup">Create an account</Link>. Children get their sign-in from their
+            guardian.
+          </>
+        )}
+      </p>
       {demo && demo.accounts.length > 0 && (
         <section className="panel" aria-labelledby="demo-h">
           <h2 id="demo-h">Demo accounts</h2>
           <p className="note">
             Synthetic demo data for trying BoloGuru locally. These accounts exist only in development; they are refused
-            in production.
+            in production.{" "}
+            {demo.password ? (
+              <>
+                Every demo password is <code>{demo.password}</code>.
+              </>
+            ) : null}
           </p>
           <table className="demo-accounts">
             <thead>
@@ -125,6 +163,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
                   <td>{a.role}</td>
                   <td>
                     <code>{a.email}</code>
+                    <p className="demo-role-description">{DEMO_ROLES[a.role]}</p>
                   </td>
                   <td>{demo.password ? <code>{demo.password}</code> : "the DEMO_PASSWORD set on the server"}</td>
                   <td>
@@ -146,18 +185,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           </table>
         </section>
       )}
-      <p>
-        {signup ? (
-          <>
-            Already have an account? <Link href="/login">Sign in</Link>
-          </>
-        ) : (
-          <>
-            New guardian? <Link href="/signup">Create an account</Link>. Children get their sign-in from their
-            guardian.
-          </>
-        )}
-      </p>
     </main>
+    </>
   );
 }

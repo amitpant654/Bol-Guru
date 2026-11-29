@@ -38,6 +38,7 @@ from app.models import (
     Textbook,
     Topic,
 )
+from app.report_details import SubjectProgress, TestScore, build_details
 from app.tutor.mastery import BLOCK_KINDS
 from app.tutor.revision import mastered_at
 
@@ -85,6 +86,10 @@ class Report(BaseModel):
     window: Window
     generated_at: datetime
     figures: list[Figure]
+    subjects: list[SubjectProgress] = []
+    tests: list[TestScore] = []
+    highlights: list[str] = []
+    suggested_action: str = "Begin a lesson to build a learning record."
 
 
 def window(tz_name: str, start: date, end: date, now: datetime) -> Window:
@@ -349,6 +354,7 @@ async def build(
             ],
         )
     )
+    details = await build_details(db, student, objs, w, subject)
     return Report(
         child_id=student.id,
         grade=student.grade,
@@ -356,7 +362,37 @@ async def build(
         window=w,
         generated_at=now,
         figures=figures,
+        subjects=details.subjects,
+        tests=details.tests,
+        highlights=highlights(figures),
+        suggested_action=suggested_action(figures),
     )
+
+
+def highlights(figures: list[Figure]) -> list[str]:
+    by_key = {f.key: f for f in figures}
+    out: list[str] = []
+    new = by_key.get("mastery_in_window")
+    if new and new.numerator:
+        names = [e.detail for e in new.evidence if e.type == "objective"]
+        out.append(f"Newly mastered in this period: {', '.join(names)}.")
+    score = by_key.get("score")
+    if score and score.denominator:
+        out.append(f"{score.numerator} of {score.denominator} checked answers were correct.")
+    pending = by_key.get("unchecked")
+    if pending and pending.numerator:
+        out.append(f"{pending.numerator} answers still need checking or confirmation.")
+    return out
+
+
+def suggested_action(figures: list[Figure]) -> str:
+    for f in figures:
+        if f.key == "revision_due" and f.numerator:
+            return "Open Today for a short review of a previously mastered skill."
+    for f in figures:
+        if f.key.startswith("misconception:") and f.numerator:
+            return f"Practise {f.label.lower()} together. Ask your learner to explain each step."
+    return "Open Today for the next activity, then ask your learner to explain one example."
 
 
 async def misconception_labels(db: AsyncSession, ids: list[str], tags: list[str]) -> dict[str, str]:
