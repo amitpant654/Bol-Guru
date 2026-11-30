@@ -1,5 +1,12 @@
 # Phase status
 
+### 2026-11-30: Reliability-first performance improvements
+
+- Reduced the two raster course covers from 6.0 MB to 0.68 MB combined using pre-generated WebP at the original dimensions. Retained original artwork files and direct static image serving.
+- Replaced per-objective student progress queries with seven batch queries, preserving student scope, the existing mastery rule, recorded mastery and revision behavior. No migration, shared user-data cache, connection-pool change or voice-engine change.
+- Validation: 74 frontend tests and 38 isolated backend tests pass, plus frontend ESLint/TypeScript and backend Ruff/mypy. Staged production responses for both demo students exactly matched eight pre-change progress/reward/material responses. Browser course-image, sign-in, progress-table/chart and sign-out checks passed. Database/Redis/worker health passed and voice remained configured.
+- A four-request warm comparison measured progress median 0.573 s before and 0.410 s after; this is a small network-inclusive sample. Tested deployment `dpl_9ZGwffK83aQHmf2kJJ31G586nbPb` was promoted to the public URL. Docker integration and full live audio tests were not repeated. Details: [performance measurements](metrics/performance-2026-11-30.md).
+
 ### 2026-11-30: Docker submission entry point
 
 - Added `docker-compose.yml` as a symbolic link to the existing `compose.yaml`, preserving the original Compose contract and one source of configuration. The explicit command is `docker compose -f docker-compose.yml up --build`; the web service maps port 3000 by default and runs the actual Next.js application.
