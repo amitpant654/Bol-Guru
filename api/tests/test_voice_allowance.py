@@ -1,92 +1,79 @@
-"""Exercise allowance reservations against real Redis, without provider calls."""
+"""Voice starts have no weekly cap; duplicate pending starts remain protected."""
 
 import asyncio
 import uuid
-from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import HTTPException
-from redis.asyncio import Redis
 
-from app.config import Settings, settings
-from app.voice.allowance import voice_allowance, week_window
+from app.config import Settings
+from app.voice.allowance import RELEASE, START_TIMEOUT_S, voice_start_reservation
 
-type AllowanceEnv = tuple[Redis, Settings, uuid.UUID, list[uuid.UUID]]
-
-
-@pytest.fixture
-async def allowance_env() -> AsyncIterator[AllowanceEnv]:
-    redis = Redis.from_url(settings.redis_url)
-    cfg = settings.model_copy(update={"app_env": "production", "app_timezone": "Asia/Kolkata"})
-    family = uuid.uuid4()
-    sessions = [uuid.uuid4() for _ in range(20)]
-    try:
-        yield redis, cfg, family, sessions
-    finally:
-        keys = [key async for key in redis.scan_iter(match=f"voice:allowance:{family}:*")]
-        keys += [f"voice:start:{s}" for s in sessions]
-        keys += [f"voice:charged-session:{s}" for s in sessions]
-        await redis.delete(*keys)
-        await redis.aclose()
+pytestmark = pytest.mark.asyncio
+CFG = Settings().model_copy(update={"app_env": "production"})
 
 
-def test_week_resets_at_monday_in_india() -> None:
-    sunday = datetime(2026, 11, 29, 18, 29, tzinfo=UTC)
-    monday = datetime(2026, 11, 29, 18, 30, tzinfo=UTC)
-    assert week_window(sunday, "Asia/Kolkata") == ("2026-11-23", int(monday.timestamp()))
-    assert week_window(monday, "Asia/Kolkata")[0] == "2026-11-30"
-
-
-async def test_failed_starts_do_not_consume_allowance(allowance_env: AllowanceEnv) -> None:
-    redis, cfg, family, sessions = allowance_env
-    for session in sessions[:3]:
-        with pytest.raises(RuntimeError):
-            async with voice_allowance(redis, cfg, family, session):
-                raise RuntimeError("failed provider start")
-    for session in sessions[:3]:
-        async with voice_allowance(redis, cfg, family, session):
+async def test_more_than_three_successful_sessions_are_allowed() -> None:
+    redis = AsyncMock()
+    redis.set.return_value = True
+    for _ in range(20):
+        async with voice_start_reservation(redis, CFG, uuid.uuid4()):
             pass
-    with pytest.raises(HTTPException) as exc:
-        async with voice_allowance(redis, cfg, family, sessions[3]):
-            pass
-    assert exc.value.status_code == 429
+    assert redis.set.await_count == 20 and redis.eval.await_count == 20
+    assert all(c.args[0].startswith("voice:start:") for c in redis.set.await_args_list)
+    # Old weekly allowance counters are never read or updated.
+    redis.scard.assert_not_awaited()
+    redis.sadd.assert_not_awaited()
 
 
-async def test_reconnecting_same_lesson_does_not_count_again(allowance_env: AllowanceEnv) -> None:
-    redis, cfg, family, sessions = allowance_env
-    for _ in range(5):
-        async with voice_allowance(redis, cfg, family, sessions[0]):
-            pass
-    for session in sessions[1:3]:
-        async with voice_allowance(redis, cfg, family, session):
-            pass
-    with pytest.raises(HTTPException):
-        async with voice_allowance(redis, cfg, family, sessions[3]):
-            pass
-
-
-async def test_concurrent_starts_cannot_exceed_three(allowance_env: AllowanceEnv) -> None:
-    redis, cfg, family, sessions = allowance_env
-
-    async def start(session: uuid.UUID) -> bool:
-        try:
-            async with voice_allowance(redis, cfg, family, session):
-                await asyncio.sleep(0.03)
-            return True
-        except HTTPException as exc:
-            assert exc.status_code == 429
-            return False
-
-    assert sum(await asyncio.gather(*(start(s) for s in sessions))) == 3
-
-
-async def test_duplicate_pending_start_is_rejected(allowance_env: AllowanceEnv) -> None:
-    redis, cfg, family, sessions = allowance_env
-    async with voice_allowance(redis, cfg, family, sessions[0]):
-        with pytest.raises(HTTPException) as exc:
-            async with voice_allowance(redis, cfg, family, sessions[0]):
-                pass
-        assert exc.value.status_code == 409
-    async with voice_allowance(redis, cfg, family, sessions[0]):
+async def test_failed_start_releases_reservation_and_can_retry() -> None:
+    redis = AsyncMock()
+    redis.set.return_value = True
+    session = uuid.uuid4()
+    with pytest.raises(RuntimeError, match="provider failed"):
+        async with voice_start_reservation(redis, CFG, session):
+            raise RuntimeError("provider failed")
+    async with voice_start_reservation(redis, CFG, session):
         pass
+    assert redis.eval.await_count == 2
+    for acquired, released in zip(
+        redis.set.await_args_list, redis.eval.await_args_list, strict=True
+    ):
+        assert acquired.kwargs == {"nx": True, "ex": START_TIMEOUT_S}
+        assert released.args == (RELEASE, 1, acquired.args[0], acquired.args[1])
+    assert redis.set.await_args_list[0].args[1] != redis.set.await_args_list[1].args[1]
+
+
+async def test_duplicate_pending_start_is_rejected_without_releasing_owner() -> None:
+    redis = AsyncMock()
+    redis.set.side_effect = [True, None]
+    session = uuid.uuid4()
+    async with voice_start_reservation(redis, CFG, session):
+        with pytest.raises(HTTPException) as exc:
+            async with voice_start_reservation(redis, CFG, session):
+                pytest.fail("duplicate start was allowed")
+        assert exc.value.status_code == 409
+        assert exc.value.detail["error"] == "voice_start_in_progress"
+        redis.eval.assert_not_awaited()
+    redis.eval.assert_awaited_once()
+
+
+async def test_concurrent_distinct_sessions_have_no_weekly_limit() -> None:
+    redis = AsyncMock()
+    redis.set.return_value = True
+
+    async def start() -> None:
+        async with voice_start_reservation(redis, CFG, uuid.uuid4()):
+            await asyncio.sleep(0)
+
+    await asyncio.gather(*(start() for _ in range(20)))
+    assert redis.set.await_count == 20 and redis.eval.await_count == 20
+
+
+async def test_development_starts_do_not_require_redis() -> None:
+    redis = AsyncMock()
+    async with voice_start_reservation(redis, Settings(), uuid.uuid4()):
+        pass
+    redis.set.assert_not_awaited()
+    redis.eval.assert_not_awaited()

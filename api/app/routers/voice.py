@@ -38,7 +38,7 @@ from app.tutor import service
 from app.tutor.engine import SetHinglish, State, Stop
 from app.tutor.tools import tool_definitions
 from app.voice import realtime
-from app.voice.allowance import voice_allowance
+from app.voice.allowance import voice_start_reservation
 
 log = logging.getLogger("app.voice")
 router = APIRouter(
@@ -174,7 +174,7 @@ async def create_voice_session(
     )
     if state.explanation_only:
         config["instructions"] = str(config["instructions"]) + "\n\n" + realtime.EXPLANATION_ONLY
-    async with voice_allowance(redis, settings, family_id_of(principal), sess.id):
+    async with voice_start_reservation(redis, settings, sess.id):
         call = await place_call(config, body.sdp, str(student.id))
         if not call.ok:
             log.warning(
@@ -211,7 +211,7 @@ async def parent_session(
     config = realtime.session_config(
         settings, await parent_tools.instructions(db, sess), parent_tools.tool_definitions()
     )
-    async with voice_allowance(redis, settings, family_id_of(principal), sess.id):
+    async with voice_start_reservation(redis, settings, sess.id):
         call = await place_call(config, body.sdp, str(principal.user_id))
         if not call.ok:
             log.warning(

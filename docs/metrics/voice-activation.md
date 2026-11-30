@@ -2,6 +2,8 @@
 
 The owner instructed: turn voice on and treat the current lesson content as approved.
 
+Update, 30 November 2026: the owner removed the weekly three-session limit. Student and parent voice starts now use only a short duplicate-start reservation. Existing weekly counters are ignored; no Monday reset or Redis cleanup is required. The historical allowance measurements below describe the earlier release.
+
 ## Changes and approval provenance
 
 - All 262 existing language variants were marked approved: 131 English and 131 Hindi. Each transition has an audit entry containing locale, previous status, body hash and `approval_source: project_owner_instruction_2026-11-30`. Notes identify this as project-owner approval; no teacher identity or native-speaker qualification was invented. Existing native-review flags were preserved.

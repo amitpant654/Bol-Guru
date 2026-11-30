@@ -1,5 +1,11 @@
 # Phase status
 
+### 2026-11-30: Removed weekly voice-session allowance
+
+- Owner requested removal of the three-session weekly voice restriction. Both student and parent assistant starts now ignore previous weekly usage and do not charge weekly counters. The "Voice resets on Monday" denial path was removed.
+- Retained the existing short reservation against duplicate starts of the same session, including token-checked release after success/failure and expiration after a crashed start. Existing voice duration, hourly throttling and worker readiness behavior are unchanged.
+- Regression checks cover 20 sequential starts, 20 concurrent distinct starts, failed-start retry, duplicate pending starts and development mode. Production release verification follows deployment.
+
 ### 2026-11-30: Reliability-first performance improvements
 
 - Reduced the two raster course covers from 6.0 MB to 0.68 MB combined using pre-generated WebP at the original dimensions. Retained original artwork files and direct static image serving.
