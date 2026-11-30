@@ -28,7 +28,7 @@ Every requirement here has a stable ID (`AREA-NN`). Phase plans, tests and repor
 | AUTH-04 | Every data query is scoped by `family_id` through one policy layer. Cross-family access returns 404 and is covered by a test for each route. |
 | AUTH-05 | Guardians configure each child's display name (synthetic), grade (4–10), subjects, preferred language, goals and a weekly schedule. The schedule is stored in the profile timezone, which defaults to `Asia/Kolkata`. |
 | AUTH-06 | Consent: a versioned guardian consent record is required before any student session. Every child profile is flagged `synthetic=true`. Real-data mode is blocked (see SAFE-01). |
-| AUTH-07 | Seeded demo accounts (guardian, two synthetic children, reviewer and admin) exist only when `SEED_DEMO_DATA=true`, and their credentials are listed in the README. They are refused when `APP_ENV=production`. |
+| AUTH-07 | Seeded synthetic demo accounts exist only when `SEED_DEMO_DATA=true`. Production also requires explicit `PUBLIC_DEMO_ACCESS=true` (ADR-0013). The sign-in page lists their credentials; public demo staff are read-only, and demo activity is isolated from private accounts. |
 
 ---
 
@@ -206,7 +206,7 @@ The hierarchy is **Grade → Subject → Textbook/Edition → Chapter → Topic 
 | DEP-01 | The compose services are `db` (Postgres with pgvector), `redis`, `migrate` (one-shot migrations and idempotent seed), `api`, `worker` and `web`. Every long-running service has a healthcheck, and `depends_on` uses conditions. |
 | DEP-02 | `docker compose up --build` from a clean clone gives a working app at http://localhost:3000, with no `.env` file needed (see CLAUDE.md §3). |
 | DEP-03 | Without `OPENAI_API_KEY`, voice, the rubric grader and embeddings are explicitly disabled with a stated reason, and everything else works. |
-| DEP-04 | In `APP_ENV=production`, startup refuses to run with default secrets, demo seed data or `allow_drafts`. |
+| DEP-04 | In `APP_ENV=production`, startup refuses default secrets, `allow_drafts`, and demo seed data without explicit `PUBLIC_DEMO_ACCESS=true` (ADR-0013). |
 | DEP-05 | GitHub Actions runs lint, typecheck, unit and integration tests, Playwright against `docker compose up`, and a secret scan. |
 | DEP-06 | The README covers the one-command quickstart, demo credentials, the full environment variable table, an architecture diagram (Mermaid), the test commands, known limitations and the blockers. |
 
@@ -229,6 +229,7 @@ The hierarchy is **Grade → Subject → Textbook/Edition → Chapter → Topic 
 | `APP_TIMEZONE` | api, worker | No | `Asia/Kolkata` | Default profile timezone |
 | `CONTENT_SERVE_MODE` | api | No | `allow_drafts` (development) | `allow_drafts` or `approved_only` |
 | `SEED_DEMO_DATA` | migrate | No | `true` | Seed synthetic demo accounts |
+| `PUBLIC_DEMO_ACCESS` | api, worker, migrate | No | `false` | Explicit production demo opt-in; shared staff are read-only (ADR-0013) |
 | `DEMO_PASSWORD` | migrate | No | Documented dev value | Password for the seeded demo accounts |
 | `STORE_RAW_AUDIO` | api, worker | No | `false` | Raw audio retention (off) |
 | `TRANSCRIPT_RETENTION_DAYS` | worker | No | `30` | Transcript purge window |

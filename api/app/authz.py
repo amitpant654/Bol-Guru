@@ -16,6 +16,8 @@ from fastapi import HTTPException, Request
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
+from app.demo import demo_action_error, demo_login_disabled
 from app.deps import redis_client
 from app.models import LessonSession, ParentSession, Student
 from app.security import Role, csrf_valid, decode
@@ -30,6 +32,7 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # (method, path) pairs reachable without a session.
 PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/health"),
+    ("GET", "/api/auth/demo-accounts"),
     ("POST", "/api/auth/signup"),
     ("POST", "/api/auth/login"),
     ("POST", "/api/auth/child-login"),
@@ -74,12 +77,23 @@ def require(*roles: Role) -> RoleDep:
         principal = principal_from_request(request)
         if principal is None or await redis_client.exists(REVOKED.format(jti=principal.jti)):
             raise HTTPException(401, "Not signed in")
+        if demo_login_disabled(settings, principal.user_id or principal.student_id):
+            raise HTTPException(401, "Demo access is disabled")
         if request.method not in SAFE_METHODS and not csrf_valid(
             principal.jti, request.headers.get(CSRF_HEADER)
         ):
             raise HTTPException(403, "Missing or invalid CSRF token")
         if principal.role not in roles:
             raise HTTPException(403, "Not allowed for this role")
+        demo_error = demo_action_error(
+            settings,
+            principal.user_id,
+            request.method,
+            request.url.path,
+            str(request.path_params.get("student_id", "")),
+        )
+        if demo_error:
+            raise HTTPException(403, demo_error)
         return principal
 
     dependency.allowed_roles = roles  # type: ignore[attr-defined]  # read by the route meta-test

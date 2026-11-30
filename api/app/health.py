@@ -2,7 +2,7 @@ import asyncio
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from redis.asyncio import Redis
@@ -10,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.config import DEFAULT_DEMO_PASSWORD, Settings, settings
+from app.demo import DEMO_DOMAIN
 from app.deps import get_engine, get_redis
 
 # Written by the worker (worker/worker/main.py); keep the key name in sync.
@@ -44,6 +45,7 @@ class DemoAccount(BaseModel):
 class DemoAccounts(BaseModel):
     accounts: list[DemoAccount]
     password: str | None  # only the documented default; an override is never echoed
+    public_access: bool = False
 
 
 class Health(BaseModel):
@@ -56,13 +58,9 @@ class Health(BaseModel):
     demo: DemoAccounts | None = None  # AUTH-07: only when demo accounts are seeded
 
 
-DEMO_DOMAIN = "demo.bologuru.test"  # the seeded demo accounts (app/seed.py); .test is never real
-
-
 def demo_accounts(cfg: Settings) -> DemoAccounts | None:
-    """The seeded synthetic demo logins, shown on the sign-in page in development only.
-    Never in production (where the demo seed is refused, DEP-04)."""
-    if cfg.is_production or not cfg.seed_demo_data:
+    """Offer seeded synthetic logins; production requires explicit public-demo opt-in."""
+    if (cfg.is_production and not cfg.public_demo_access) or not cfg.seed_demo_data:
         return None
     default = cfg.demo_password.get_secret_value() == DEFAULT_DEMO_PASSWORD
     return DemoAccounts(
@@ -74,6 +72,7 @@ def demo_accounts(cfg: Settings) -> DemoAccounts | None:
             DemoAccount(role="admin", email=f"admin@{DEMO_DOMAIN}"),
         ],
         password=DEFAULT_DEMO_PASSWORD if default else None,
+        public_access=cfg.public_demo_access,
     )
 
 
@@ -123,6 +122,13 @@ async def check_worker(redis: Redis) -> WorkerStatus:
 
 
 router = APIRouter()
+
+
+@router.get("/api/auth/demo-accounts", response_model=DemoAccounts | None)
+async def demo_signins(response: Response) -> DemoAccounts | None:
+    """Sign-in metadata must not depend on database, Redis or worker readiness."""
+    response.headers["Cache-Control"] = "no-store"
+    return demo_accounts(settings)
 
 
 @router.get("/api/health", response_model=Health)

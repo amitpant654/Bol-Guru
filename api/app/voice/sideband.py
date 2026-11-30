@@ -39,8 +39,10 @@ TRANSCRIPT_WAIT_S = 3.0
 DEDUP_TTL_S = 3600
 SILENCE_TICK_S = 0.5
 OPENING = (
-    "Start now: call get_lesson_context, say its text, then call get_next_question with purpose "
-    '"diagnostic" and ask what it returns.'
+    "Start now: call get_lesson_context. If it supplies a current teaching block, explain its "
+    "idea conversationally under the teaching guidance before moving on. If it supplies an "
+    "unanswered question, ask that question exactly. Only at the greeting with no current "
+    'block or question, call get_next_question with purpose "diagnostic" and ask its question.'
 )
 
 
@@ -446,6 +448,13 @@ class CallRunner:
             locale, "ASSESSMENT" if self.mode == "ASSESSMENT" else "TEACHING", deflection,
             state.explanation_style,
         )
+        if state.explanation_only:
+            base += "\n\n" + realtime.EXPLANATION_ONLY
+            if extra == OPENING:
+                extra = (
+                    "Start now: call get_lesson_context and explain its current authored block "
+                    "and illustration caption. Do not advance until the student asks for next."
+                )
         return f"{base}\n\n{extra}" if extra else base
 
     async def _maybe_stop(self, said: str) -> None:

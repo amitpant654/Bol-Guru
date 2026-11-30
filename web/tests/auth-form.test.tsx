@@ -19,7 +19,7 @@ describe("sign-in page (ADR-0012)", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("children sign in with a username, adults with an email", async () => {
-    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(health), { status: 200 }));
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(health.demo), { status: 200 }));
     render(<AuthForm mode="login" />);
     expect(screen.getByLabelText("Email")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Child" }));
@@ -30,7 +30,7 @@ describe("sign-in page (ADR-0012)", () => {
     expect((screen.getByLabelText("Username") as HTMLInputElement).value).toBe("asha-demo");
     fireEvent.click(screen.getByRole("button", { name: "Use guardian" }));
     expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("guardian@demo.bologuru.test");
-    expect(fetch).toHaveBeenCalledWith("/api/health", expect.anything());
+    expect(fetch).toHaveBeenCalledWith("/api/auth/demo-accounts", expect.anything());
   });
 
   it("the signup page has no Child tab (children never sign up)", () => {

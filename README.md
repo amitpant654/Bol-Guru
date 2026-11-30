@@ -4,7 +4,9 @@
 
 A Class 6 learning pilot for NCERT-aligned Maths, English and Science in English and Hindi, including Hinglish. The current curriculum covers fractions, simple past tense and evaporation. The requirements are in [docs/SPEC.md](docs/SPEC.md).
 
-Hosted validation runs without Docker Desktop: see [the Docker-free hosting setup](docs/deploy-without-local-docker.md). Protected Vercel builds, Supabase migrations and API/database/Redis connectivity pass. Voice and the public beta release gates remain pending.
+Hosted deployment runs without Docker Desktop: see [the Docker-free hosting setup](docs/deploy-without-local-docker.md). Vercel builds, Supabase migrations and API/database/Redis connectivity pass; the current live voice status is recorded below.
+
+Live update, 30 November 2026: [BoloGuru](https://bologuru-beta.vercel.app) is publicly accessible, the owner has approved the current 262 lesson variants, and production voice is enabled. A real WebRTC audio smoke test passed. Voice has a three-session weekly allowance per parent/family account and a 20-minute cap per call. The hosted worker remains manually operated for testing windows; see [activation evidence and worker controls](docs/metrics/voice-activation.md). Earlier phase reports below retain their original test scope and dates.
 
 > **Status: Phase 7 (hardening and release readiness), keyless exit gate passed locally.**
 > - Text-mode lessons, deterministic grading, mastery, revision, doubts, language switching and recovery work without a key (Phases 1–5).
@@ -35,18 +37,22 @@ The only requirement is Docker with Compose v2 or later (tested with Docker Comp
 
 ## Demo credentials
 
-These are seeded when `SEED_DEMO_DATA=true` (the default). The seed refuses to create them when `APP_ENV=production` (AUTH-07). Every password is `DEMO_PASSWORD`, default **`bologuru-demo`**.
+These are seeded when `SEED_DEMO_DATA=true` (the local default). Production requires explicit `PUBLIC_DEMO_ACCESS=true` as well (ADR-0013). The sign-in page offers the credentials on hosted/public sites when enabled. Every password is `DEMO_PASSWORD`, default **`bologuru-demo`**. Public demo staff accounts are read-only, the demo admin sees only demo activity, and the original demo child sign-ins stay fixed. Private accounts retain their usual permissions.
 
 | Role | Email | What you can do |
 |---|---|---|
-| Guardian | `guardian@demo.bologuru.test` | Manage the two synthetic children (Asha, Class 6; Kabir, Class 4), their schedules, their sign-ins and deletion |
-| Child | `asha-demo` (Asha, Class 6) or `kabir-demo` (Kabir, Class 4), on the *Child* tab | Learn: lessons, tests, revision and own progress (ADR-0012) |
+| Guardian | `guardian@demo.bologuru.test` | Manage the two synthetic Class 6 children (Asha and Kabir), their schedules and progress |
+| Child | `asha-demo` or `kabir-demo` (both Class 6), on the *Child* tab | Learn: lessons, tests, revision and own progress (ADR-0012) |
 | Reviewer | `reviewer@demo.bologuru.test` | Review content at `/review` |
 | Admin | `admin@demo.bologuru.test` | Read the audit log at `/admin`, and review content |
 
 In development the sign-in page (`/login`) lists these accounts with a one-click *Use* button. It never shows them in production, and it never shows a password you overrode with `DEMO_PASSWORD`. You can also create your own guardian account at `/signup`. All child profiles must be synthetic (SAFE-01).
 
 **New parent signup:** Homepage **Sign up** opens seven steps: parent credentials and consent, child name, class, subjects (with optional goals and starting subject), primary language, schedule confirmation, then child credentials. Classes 4–10 are listed; Class 6 is available and the others are marked Coming soon. The suggested schedule is Monday, Wednesday, and Friday at 17:00 in the profile timezone, 20 minutes per session, and can be customized.
+
+**Teaching material:** Each available course exposes illustrated notes for every lesson at `/student/material/{objectiveId}`. New learning opens the notes before practice; **Teaching material** in the tutor returns to them at any time. Notes include approved explanations, illustrations with captions, worked examples, English/Hindi selection and links between lessons. Reading alone does not award mastery or test scores. The current Class 6 pilot has nine illustrated lessons across Maths, English and Science; profiles see their selected subjects.
+
+**Student progress and rewards:** **My progress** shows a seven-day question graph, subject mastery bars, daily figures and a lesson-by-lesson learning table. Points, levels, badges, streaks and a three-day weekly practice goal come from saved learning evidence: 10 XP per different practice question tried, another 10 XP for its first correct solution and 100 XP per verified mastered skill. Repeats and idle time earn no extra points; points do not certify mastery. Test attempts are excluded from live reward totals. Dates follow the student profile's timezone. The Study page links to these milestones.
 
 The flow saves non-password choices to the parent account and resumes after refresh or sign-in. Final submission creates the child and schedule together. The ready screen offers Parent dashboard and Child sign-in. Existing API clients retain their signup behavior; the homepage opts into the saved journey with `onboarding: true`.
 
@@ -165,7 +171,8 @@ Every variable has a default in `compose.yaml`, so `.env` is optional. [.env.exa
 | `APP_TIMEZONE` | api, worker, migrate | No | `Asia/Kolkata` | Default profile timezone for new child profiles |
 | `CONTENT_SERVE_MODE` | api, worker, migrate | No | `allow_drafts` | `allow_drafts` serves drafts with a "Draft – not yet teacher-reviewed" badge; `approved_only` serves approved variants only. Production refuses `allow_drafts`. |
 | `CONTENT_DIR` | api, migrate | No | `/content` | Where authored content is read from (baked into the image) |
-| `SEED_DEMO_DATA` | migrate | No | `true` | Seed the synthetic demo accounts. Production refuses `true`. |
+| `SEED_DEMO_DATA` | api, worker, migrate | No | `true` | Seed and advertise synthetic demo accounts. Production requires `PUBLIC_DEMO_ACCESS=true`. |
+| `PUBLIC_DEMO_ACCESS` | api, worker, migrate | No | `false` | Explicitly allow production/public demo credentials; shared staff are read-only and original demo child credentials are fixed. |
 | `DEMO_PASSWORD` | migrate | No | `bologuru-demo` | Password for the seeded demo accounts, set only when an account is first created |
 | `STORE_RAW_AUDIO` | api, worker, migrate | No | `false` | Raw audio is never stored; `true` is refused at start in every environment (SAFE-02) |
 | `TRANSCRIPT_RETENTION_DAYS` | worker | No | `30` | The worker purges the child's words (answers, grader quotes, unanswered questions) after this many days; verdicts are kept (SAFE-02) |

@@ -55,6 +55,7 @@ export type Me = {
   consent_current: boolean | null;
   student_display_name: string | null;
   onboarding_required?: boolean;
+  demo_read_only?: boolean;
 };
 
 export const SUBJECTS = ["mathematics", "english", "science"] as const;

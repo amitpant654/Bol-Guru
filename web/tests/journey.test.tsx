@@ -9,6 +9,7 @@ describe("Student journey", () => {
   it("opens revision through the real lesson entry point", () => {
     expect(activityHref(activity)).toBe("/student/lesson/fractions.lesson?revision=1");
     expect(activityHref({ ...activity, kind: "practice" })).toBe("/student/lesson/fractions.lesson");
+    expect(activityHref({ ...activity, kind: "learn" })).toBe("/student/material/fractions");
     expect(activityReason(activity, "hi-IN")).toContain("अभ्यास");
   });
   it("shows pending summary evidence without claiming mastery", () => {

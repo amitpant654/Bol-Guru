@@ -63,8 +63,8 @@ async def test_migration_enabled_pgvector() -> None:
 
 
 def test_demo_logins_are_offered_only_where_they_are_seeded() -> None:
-    """AUTH-07: the sign-in page lists the synthetic demo logins in development; never in
-    production, never without the demo seed, and an overridden DEMO_PASSWORD is never echoed."""
+    """The default production configuration hides demos; the explicit public-demo opt-in
+    is covered separately. Unseeded logins and custom passwords are never advertised."""
     from pydantic import SecretStr
 
     from app.config import settings

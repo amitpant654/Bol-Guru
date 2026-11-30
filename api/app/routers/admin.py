@@ -9,6 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import audit
 from app.authz import Principal, require
+from app.config import settings
+from app.demo import DEMO_USER_IDS, demo_staff_read_only
 from app.deps import get_db
 from app.models import AuditLog, User
 from app.ratelimit import throttle
@@ -42,7 +44,10 @@ class NewStaff(BaseModel):
 async def audit_log(
     principal: Admin, db: Db, limit: Annotated[int, Query(ge=1, le=500)] = 100
 ) -> list[AuditOut]:
-    rows = (await db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(limit))).all()
+    stmt = select(AuditLog)
+    if demo_staff_read_only(settings, principal.user_id):
+        stmt = stmt.where(AuditLog.actor_user_id.in_(DEMO_USER_IDS))
+    rows = (await db.scalars(stmt.order_by(AuditLog.id.desc()).limit(limit))).all()
     return [
         AuditOut(
             id=r.id,

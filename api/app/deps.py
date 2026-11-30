@@ -7,11 +7,18 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+from sqlalchemy.pool import NullPool
 
 from app.config import settings
 
 # Both clients connect lazily, so importing this module never touches the network.
-engine: AsyncEngine = create_async_engine(settings.database_url, pool_pre_ping=True)
+engine: AsyncEngine = create_async_engine(
+    settings.database_url,
+    pool_pre_ping=True,
+    # Hosted instances must release clients instead of each holding an idle pool
+    # against the shared Supabase connection limit. Local Compose keeps pooling.
+    **({"poolclass": NullPool} if settings.is_production else {}),
+)
 SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 redis_client: Redis = Redis.from_url(settings.redis_url)
 

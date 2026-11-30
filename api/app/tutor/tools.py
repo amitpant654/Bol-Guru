@@ -121,6 +121,8 @@ def say_lines(v: service.View) -> list[str]:
                     out.append(str(m.body[key]))
             if m.item_kind in {"explanation_step", "worked_example"} and m.body.get("caption"):
                 out.append(str(m.body["caption"]))
+            if v.tutor_mode != "ASSESSMENT" and isinstance(m.body.get("fraction_visual"), dict):
+                out.append(str(m.body["fraction_visual"]["caption"]))
             out += [str(s) for s in m.body.get("steps", [])]
             if m.item_kind == "worked_example" and m.body.get("answer"):
                 out.append(f"Answer: {m.body['answer']}")

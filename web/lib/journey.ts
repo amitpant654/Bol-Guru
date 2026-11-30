@@ -32,6 +32,7 @@ export function subjectName(subject: string, locale: string): string {
   return words(locale, ...pair);
 }
 export function activityHref(activity: Activity): string {
+  if (activity.kind === "learn") return `/student/material/${encodeURIComponent(activity.lesson_id.replace(/\.lesson$/, ""))}`;
   return `/student/lesson/${encodeURIComponent(activity.lesson_id)}${activity.kind === "revision" ? "?revision=1" : ""}`;
 }
 export function activityReason(activity: Activity, locale: string): string {

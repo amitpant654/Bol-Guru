@@ -2,6 +2,14 @@
 
 This path uses remote Vercel builds; Docker Desktop is not required on the owner's computer. It does not replace the existing Compose development workflow. The accepted beta scope and release gates remain in the [launch brief](research/bologuru-launch-brief.md).
 
+30 November update: the owner requested public demo access. `PUBLIC_DEMO_ACCESS=true` and `SEED_DEMO_DATA=true` now enable the five synthetic logins in Preview and Production. Shared staff accounts are read-only, demo audit scope is restricted, and original child credentials remain fixed. This supersedes the initial no-demo configuration described in the hosting experiment below; see [ADR-0013](decisions/0013-public-demo-access.md) and [current demo verification](metrics/public-demo-access.md). The original hosting results below remain historical evidence.
+
+Current demo sign-in links: [Production](https://bologuru-beta-lz0u036wc-amitpant239-2552s-projects.vercel.app/login) and [Preview](https://bologuru-beta-9two5n69r-amitpant239-2552s-projects.vercel.app/login). All five Production logins and sessions passed through the deployed HTTP API. Deployment authentication remains enabled.
+
+Later on 30 November, the owner explicitly authorized public access without Vercel protection. The stable live address is [bologuru-beta.vercel.app](https://bologuru-beta.vercel.app), and its [sign-in page](https://bologuru-beta.vercel.app/login) offers the demo credentials directly. Vercel Authentication is disabled on Production and Preview; BoloGuru account permissions remain enforced. The protected-deployment descriptions below record the earlier validation setup. Voice and outstanding content-review checks remain incomplete.
+
+Subsequent voice update: the owner approved all current lesson variants and authorized voice. Production now has the server key, a healthy worker and a successful real WebRTC audio test. The three-session weekly allowance and 20-minute call cap apply. See [the current activation report](metrics/voice-activation.md), including manual worker start/stop commands. Earlier no-key/draft-only descriptions below are historical.
+
 ## Prepared source
 
 - `vercel.json` defines the Next.js website, container API and a stopped 1 GiB voice daemon. Vercel Services and Daemons are beta features; cloud acceptance still needs a real build.

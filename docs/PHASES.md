@@ -1,5 +1,73 @@
 # Phase status
 
+### 2026-11-30: Student progress charts and learning rewards
+
+- Replaced the student progress card grid with a seven-day practice/correctness graph and accessible daily table, subject mastery bars, and a lesson table separating material coverage, independent practice and verified mastery. The Study page includes a compact rewards banner linking to the dashboard.
+- Student-scoped `/api/student/activity` derives points, levels, streaks, weekly goals and badges from persisted practice attempts and verified mastery. Rules: 10 XP per distinct question attempted, 10 for its first correct solution, 100 per mastered skill; each 100 XP advances a level. Repeated questions and idle time earn no extra points. Three practice days form the weekly goal; breaks are encouraged after completing it. Longest historical streak preserves an earned consistency badge.
+- Dates use the student's stored timezone. Unchecked answers never count as correct; no-data accuracy is null. Assessment attempts are excluded from reward/accuracy totals so active tests do not leak correctness. Rewards remain separate from mastery and do not modify learning records.
+- Validation: 74 frontend tests, six standalone backend reward tests, frontend TypeScript/ESLint, changed backend Ruff/mypy and whitespace checks pass. Tests cover timezone boundaries, retry farming, empty/pending/future data, retained badges and coverage-versus-mastery presentation. No database migration or paid provider call is required. Docker unavailable locally.
+- Production deployment `dpl_FQByww1ApWfeFYuX7FFphsdzvLu1` was confirmed Ready on the stable public alias. Live account verification (`/private/tmp/bologuru-verify-rewards.py`) was not executed: automatic approval review failed because its usage limit was reached, not because the action was determined unsafe. No alternative network/browser route was used to bypass the check. Live endpoint/role-isolation and visual verification remain pending.
+
+### 2026-11-30: Broken course cover images
+
+- Confirmed the original English/Science PNG cover URLs return HTTP 200 with valid PNG data, while their `/_next/image` optimization URLs return HTTP 404 HTML on the hosted Services deployment. The Maths SVG already loads directly.
+- Course-card images now use Next Image's `unoptimized` option, preserving layout while loading the bundled original assets directly. No replacement artwork or external hosts are needed.
+- Course catalogue tests, frontend TypeScript/ESLint and whitespace checks pass. Production/browser image verification follows deployment.
+- Deployment `dpl_6Yt4voLHLB6cHnW6XyGmWod6syXT` is Ready on the stable public site. Browser verification using Asha confirms all three cover images have `complete=true` and nonzero natural widths, with direct `/courses/...` sources. Screenshot verification shows the English cricket scene, Maths fraction bars and Science evaporation scene all visibly rendered.
+
+### 2026-11-30: Explain concepts instead of reading notes
+
+- Replaced the voice prompt's verbatim-authored-text restriction with source-grounded teaching: explain meaning and reasons in simple conversational language, unpack worked steps, and use illustration captions as context rather than reciting them. Numbers, equations, quoted course sentences and unanswered questions remain exact; unsupported facts/examples and ungraded verdicts remain disallowed.
+- Applied the delivery guidance to English, Hindi and explicit Hinglish, explanation-only sessions and the worker opening. Test questions retain their exact-wording policy.
+- Validation: 30 isolated engine/worker/prompt tests pass, plus changed backend Ruff/mypy and whitespace checks. No frontend changes; no new model, API or credential. Delivery instructions verified by tests; a live audio quality/listening test was not run.
+- Production deployment `dpl_3qvKkFpFSvErdRymYAey4M9sTTTr` is Ready on the stable public site. The active voice daemon reports that exact deployment with one ready instance; health is OK and voice configured. Existing calls need to stop/restart to use a freshly configured session.
+
+### 2026-11-30: Voice explanation above material, practice below
+
+- The teaching reader now opens with an Explain lesson by voice control using the existing server-key OpenAI Realtime connection, followed by the illustrated notes. It includes streamed captions, pause/resume, next-part and stop controls, and highlights the currently explained block/step.
+- A separate explanation-only engine path walks through approved explanations and worked examples; it rejects grading, tests and diagnostic routing. The worker's opening reads the first explanation instead of skipping to a diagnostic. Existing locale, illustration captions, worker readiness, call allowance and timeout behavior are reused.
+- Explanation sessions are excluded from practice-resume selection and journey checkpoint selection, preserving prior question progress. The bottom action is Practise by voice and opens the existing practice tutor, with chapter tests still available below.
+- Validation: 70 frontend tests, 25 isolated engine/worker tests, frontend TypeScript/ESLint and changed backend Ruff pass. Targeted mypy passes for engine, voice route, realtime, sideband and journey; service.py retains the five existing verdict-type errors outside this change. No new model, credential or provider API was introduced. Live paid audio not rerun for this change; browser placement verified on the deployment below. Docker remains unavailable.
+- Deployment `dpl_4QcSZ4F4wb2wS7dxd8edYsyHrPHW` is Ready on the stable public alias. The live browser shows enabled Explain lesson by voice above all teaching blocks and Practise by voice below the worked example. The voice daemon reports this exact deployment ID and one ready instance; health confirms database, Redis, worker and voice configured. No microphone call was started during the placement check.
+
+### 2026-11-30: One course entry button
+
+- Every available course card now has one Start learning action, including courses already started. It opens the next available lesson's illustrated teaching material.
+- Removed the separate Teaching material and Read illustrated notes links from course cards. Course contents remain a readable outline; lesson navigation and the chapter challenge are inside the teaching page alongside tutor practice.
+- Validation: 68 frontend tests, TypeScript, ESLint and whitespace checks pass. No backend or content changes.
+- Production deployment `dpl_Gp6TdGxdqi1XLiJsKtyv1xrvRmFa` is Ready on the stable public site. Browser verification confirms one Start learning link per Kabir course, with no separate material links; clicking it opens the illustrated notes and retains practice/chapter challenge inside.
+
+### 2026-11-30: Illustrated course teaching material
+
+- Added a read-only teaching page for every available objective at `/student/material/{objectiveId}`. It renders approved explanations and worked examples, including canonical illustrations, captions, full steps, English/Hindi selection, a section index and navigation between lessons in the subject.
+- New learning starts at the teaching page before practice. Existing lessons retain a prominent Teaching material link. Course contents are expanded and each lesson has a Read illustrated notes link; resumed practice keeps its checkpoint.
+- The authorized material API now includes typed teaching blocks, with the original grade/subject and content approval checks retained. Reading does not submit attempts or fabricate learning progress.
+- Validation: 68 frontend tests, 3 standalone backend checks, frontend TypeScript/ESLint and changed backend Ruff/mypy pass. Content coverage confirms every one of the nine pilot objectives has teaching text, at least one actual illustration file and both English/Hindi captions. No new paid voice call; Docker unavailable locally.
+- Live coverage on the stable public site verifies all 30 lesson/language combinations: Asha's nine available lessons and Kabir's six, each in English and Hindi, including successful authenticated SVG fetches. Browser/screenshot verification confirms Kabir's visible course links, explanations, worked examples, illustration, caption and English/Hindi switching.
+- During the initial concurrent coverage run the database health probe timed out and some image requests failed. Production now releases idle SQLAlchemy clients using `NullPool` (local Compose unchanged); the final sequential coverage run passes and health returned HTTP 200 with database/Redis/worker healthy. This is functional coverage, not a concurrency/load certification. See `docs/research/hosted-database-pooling.md`.
+- Final production deployment: `dpl_52U7mLphxHdjHNTUikHM1udT21pg`, Ready at `https://bologuru-beta.vercel.app`.
+
+### 2026-11-30: Kabir demo course availability
+
+- Root cause: Kabir's original demo fixture used Class 4, but this pilot has only Class 6 content. Changed the fixture to Class 6 for new databases and corrected only the existing synthetic `kabir-demo` profile through the authorized guardian API (audited `student.updated`). Kept credentials, subject preferences and schedules.
+- Live verification: authenticated as Kabir; `/api/student/me` returns Class 6 and six skills. Browser verification on the stable public site displays English and Maths course cards, each with three lessons, and a working lesson link. Source Ruff and whitespace checks pass. No Class 4 content was invented; ordinary Class 4 profiles remain correctly marked as awaiting content.
+- The hosted profile fix is immediate and requires no app deployment. Existing database seeding remains insert-only for profile preferences, so it preserves guardian edits.
+
+### 2026-11-30: Contextual fraction illustrations
+
+- Teaching questions and worked examples now include original SVG fraction bars derived only from fractions explicitly present in the served prompt. Equal whole sizes and shaded numerator pieces make the quantities visible without calculating the requested answer.
+- English/Hindi captions describe the exact diagram and are included in the voice tool's permitted speech. Existing authored illustrations take priority. Assessment questions do not receive these teaching aids.
+- Validation: 66 frontend tests pass; 6 standalone backend tests pass without accessing the database; frontend TypeScript/ESLint and backend Ruff pass. Mypy passes for the new visual helper and voice tools; checking `tutor/service.py` still reports its five existing verdict-type errors outside this change. Paid audio not rerun; Docker unavailable locally.
+- Deployment `dpl_3HjxQQV7LxL1K7jAFXeAtJdgyE5y` is Ready on the stable public alias. Browser/screenshot verification on Asha's actual equivalent-fractions lesson shows the 1/2 shaded bar and matching caption below the current question. Worker and voice health remain healthy. No answer submitted.
+
+### 2026-11-30: Visible content during voice lessons
+
+- Current questions remain visible while students give answers, explain reasoning, or confirm; a safe manifest prompt restores the question after a resumed reasoning checkpoint.
+- Tutor audio transcripts now stream into a separate explanation card, including during questions. Authored explanations, illustration captions and highlighted steps remain driven by backend lesson state.
+- The voice event connection refreshes the authorized lesson view on open/reconnect; older snapshots cannot replace newer content.
+- Validation: 63 frontend tests pass, including a page-level voice regression covering streaming captions, reasoning, illustrated transitions and reconnect recovery; TypeScript and ESLint pass. Paid live audio has not been rerun for this display change. Docker remains unavailable locally.
+- Production deployment `dpl_2yBUQKkdn41r5o2kNgjxq1XbKMvU` is Ready and serves `https://bologuru-beta.vercel.app`. Health confirms voice configured and worker/Redis healthy. Browser verification with Asha on the stable host restored the equivalent-fractions question; no answer or score was submitted. The voice-specific transitions were verified in the automated page test, not a new paid call.
+
 Claude Code updates this file at the end of every phase. A phase is "done" only after its exit gate passes and the audit prompt finds nothing blocking.
 
 | Phase | Status | Git tag | Report |
@@ -20,6 +88,14 @@ Owner approved the pilot improvement plan. The interface now includes guided set
 Verification and remaining work are recorded in `docs/metrics/class-6-pilot.md`. Teacher review, native Hindi review, live voice evaluation and a real learner pilot require external participation.
 
 ## Current phase
+
+30 November demo-table reliability fix: login metadata is now served independently of health checks, with visible loading/retry behavior. The live Chrome check simulated a failed metadata request and an unavailable health endpoint, then verified all five rows and Asha autofill after retry. Production deployment `dpl_CNo1s51L9QusF4inSafqJR4V96bc` is Ready; voice and worker remain healthy. Verification: 61 frontend tests and 13 backend policy tests, typecheck, lint and targeted Python checks passed. See [demo verification](metrics/public-demo-access.md).
+
+30 November voice activation: the owner approved all current lesson content and requested voice on. All 262 language variants now have owner approval and per-variant audit records. The production OpenAI secret is configured, and one healthy 1 GiB worker is running. Production health is fully `ok`; a real WebRTC call returned 201, received audio, and stopped successfully. Weekly session limits, failed-start/reconnect handling and worker readiness are checked server-side. Six targeted tests passed. Longer live-quality/concurrency checks and existing unrelated type errors remain open. See [voice activation evidence](metrics/voice-activation.md). The owner-operated testing-window plan still applies.
+
+30 November public-access update: the owner authorized removing Vercel protection from all deployments and going live. The verified demo-enabled Production build was promoted to [bologuru-beta.vercel.app](https://bologuru-beta.vercel.app). Unauthenticated sign-in pages now return HTTP 200 instead of redirecting to Vercel. Demo credentials are available publicly; app authorization and shared-staff restrictions remain in force. The worker is still stopped, no OpenAI key is configured, and outstanding voice/content-review checks remain incomplete. Public accessibility does not mark those checks complete.
+
+30 November 2026 demo amendment: the owner requested demo credentials on hosted previews and the eventual public site. ADR-0013 adds an explicit production opt-in, read-only shared staff accounts, demo-only admin audit scope and fixed original child logins. The five accounts are seeded in the synthetic database. All five HTTPS API sign-ins and isolation checks passed, along with 12 policy tests and 59 frontend tests. Disabling production demos also disables their existing sessions. See [public demo verification](metrics/public-demo-access.md). Deployment protection and the remaining public-release gates stay in place.
 
 The owner authorized Docker-free hosting validation and the protected initial build after local Docker stopped responding. The Hobby project `bologuru-beta` is linked and protected on all deployments. After marketplace terms acceptance, Supabase Free and Upstash Free validation resources were created. Remote builds and the database-connected Preview are Ready; Supabase migrations reached `0010`, repeated content refresh and prepared queries passed, and hosted API health confirms database/Redis connectivity. Zero demo users were created; all 262 content variants remain drafts. The worker stays stopped with no OpenAI key, so overall health reports degraded as expected. Local frontend checks (57 tests, typecheck, lint), production API/worker imports, environment documentation checks and content validation pass. Full release checks and live voice remain pending. See [the hosting setup](deploy-without-local-docker.md) and [feasibility evidence](metrics/free-tier-feasibility.md). No public beta opening or paid upgrade has occurred.
 

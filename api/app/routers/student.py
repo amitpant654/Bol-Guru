@@ -3,7 +3,7 @@ authored material. Lessons, questions and grading arrive with the engine in Phas
 
 import asyncio
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -17,18 +17,21 @@ from app.config import settings
 from app.content.serve import DRAFT_BADGE, ServedItem, served_items, supported_locales
 from app.deps import get_db
 from app.models import (
+    Attempt,
     Chapter,
     ContentItem,
+    LessonSession,
     Objective,
     ObjectiveCompletion,
-    LessonSession,
+    ObjectiveMastery,
     RevisionItem,
     Textbook,
     Topic,
 )
 from app.ratelimit import throttle
 from app.tutor import journey as learning_journey
-from app.tutor import mastery, revision
+from app.tutor import mastery, revision, service
+from app.tutor.engagement import AnswerActivity, Engagement, summarize
 
 router = APIRouter(
     prefix="/api/student", tags=["student"], dependencies=[Depends(throttle("student", 120))]
@@ -75,6 +78,7 @@ class Material(BaseModel):
     locale: str
     draft_badge: str
     items: list[ServedItem]
+    blocks: list[service.Block] = []
 
 
 @router.get("/me")
@@ -162,11 +166,15 @@ async def material(objective_id: str, locale: str, principal: StudentP, db: Db) 
     )
     if row.first() is None:
         raise HTTPException(404, "Not found")
+    items = await served_items(db, objective_id, locale)
+    teaching = [item for item in items if item.kind in {"explanation_step", "worked_example"}]
+    loaded = await service.load_items(db, [item.id for item in teaching], locale)
     return Material(
         objective_id=objective_id,
         locale=locale,
         draft_badge=DRAFT_BADGE,
-        items=await served_items(db, objective_id, locale),
+        items=items,
+        blocks=[service._block(loaded[item.id], locale) for item in teaching if item.id in loaded],
     )
 
 
@@ -209,6 +217,20 @@ class ObjectiveProgress(BaseModel):
     completion: Completion
     mastery: MasteryView
     revision: RevisionView | None
+
+
+@router.get("/activity")
+async def activity(principal: StudentP, db: Db) -> Engagement:
+    assert principal.student_id is not None
+    student = await load_student(db, principal, principal.student_id)
+    rows = await db.execute(
+        select(Attempt.question_id, Attempt.verdict, Attempt.created_at)
+        .where(Attempt.student_id == student.id, Attempt.purpose != "assessment")
+    )
+    answers = [AnswerActivity(question_id=q, verdict=v, created_at=at) for q, v, at in rows]
+    mastered = await db.scalar(select(func.count()).select_from(ObjectiveMastery).where(
+        ObjectiveMastery.student_id == student.id, ObjectiveMastery.mastered.is_(True)))
+    return summarize(answers, int(mastered or 0), student.timezone, datetime.now(UTC))
 
 
 @router.get("/progress")
@@ -259,7 +281,9 @@ async def progress(principal: StudentP, db: Db) -> list[ObjectiveProgress]:
                 ),
                 revision=RevisionView(
                     step=rev.step, due_at=rev.due_at, last_reviewed_at=rev.last_reviewed_at,
-                    last_correct=sum(r["verdict"] == "correct" for r in results) if results else None,
+                    last_correct=(
+                        sum(r["verdict"] == "correct" for r in results) if results else None
+                    ),
                     last_total=len(results) if results else None,
                 ) if rev else None,
             )

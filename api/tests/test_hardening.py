@@ -51,6 +51,7 @@ def prod(**over: object) -> list[str]:
         "secret_key": SecretStr(GOOD_SECRET),
         "content_serve_mode": "approved_only",
         "seed_demo_data": False,
+        "public_demo_access": False,
     }
     return unsafe_config(settings.model_copy(update={**base, **over}))
 

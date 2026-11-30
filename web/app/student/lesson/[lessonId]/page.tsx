@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { LessonVoicePanel } from "@/components/lesson-voice-panel";
 import { LessonMessage } from "@/components/lesson-message";
 import { MaterialViewer } from "@/components/material-viewer";
+import { CurrentQuestion } from "@/components/current-question";
 import { useMe } from "@/components/use-me";
 import { api, errorMessage } from "@/lib/api";
 import { acceptView, applyEnvelope, emptyLesson, newAttemptKey, type Block, type Envelope, type LessonState, type View } from "@/lib/lesson";
@@ -88,6 +89,16 @@ function LessonPage() {
     if (!voiceOn || !sessionId) return;
     const known = new Set(Object.keys(blocks));
     const es = new EventSource(`/api/lessons/${sessionId}/events`);
+    let disposed = false;
+    // Pub/sub has no replay. Recover the authored screen after a connection gap.
+    es.onopen = () => {
+      api<View>(`/api/lessons/${sessionId}`).then((view) => {
+        if (!disposed) setLesson((s) => {
+          if (s.view && view.seq <= s.view.seq && view.state_version <= s.view.state_version) return s;
+          return acceptView(s, view);
+        });
+      }, (e) => { if (!disposed) setError(errorMessage(e)); });
+    };
     es.onmessage = (e) => {
       const data = JSON.parse(e.data) as Envelope & { status?: VoiceStatus };
       if (data.type === "voice_status" && data.status) {
@@ -100,7 +111,7 @@ function LessonPage() {
       }
       setLesson((s) => applyEnvelope(s, data, known.size ? known : undefined));
     };
-    return () => es.close();
+    return () => { disposed = true; es.close(); };
   }, [voiceOn, sessionId, blocks]);
 
   // UX-04: offline is a visible state too.
@@ -174,6 +185,11 @@ function LessonPage() {
       (type, event) => {
         setVoiceState((s) => nextVoiceState(s, type));
         // UX-05: the provider's transcript of what the tutor said (research §C), as a caption.
+        if (type === "response.output_item.added" && (event.item as { type?: string } | undefined)?.type === "message") setTutorSaid(null);
+        if (type === "response.output_audio_transcript.delta" && typeof event.delta === "string") {
+          const delta = event.delta;
+          setTutorSaid((previous) => (previous ?? "") + delta);
+        }
         if (type === "response.output_audio_transcript.done" && typeof event.transcript === "string") setTutorSaid(event.transcript);
       },
       (state) => {
@@ -348,6 +364,7 @@ function LessonPage() {
         <Link className="button secondary" href="/student">
           {t("My lessons", "मेरे पाठ")}
         </Link>
+        <Link className="button secondary" href={`/student/material/${encodeURIComponent(lessonId.replace(/\.lesson$/, ""))}`}>{t("Teaching material", "पढ़ने की सामग्री")}</Link>
       </header>
 
       <LessonVoicePanel locale={v?.locale ?? locale} available={voice?.configured ?? null}
@@ -392,7 +409,6 @@ function LessonPage() {
             block={v.block_id ? blocks[v.block_id] : undefined}
             step={v.content_step}
             draftBadge={v.draft_badge}
-            tutorSaid={voiceOn ? tutorSaid : null}
             onNextStep={voiceOn || ended || paused ? undefined : nextStep}
             busy={busy}
             locale={v.locale}
@@ -414,11 +430,12 @@ function LessonPage() {
             {v.messages.filter((m) => m.kind !== "question" && m.kind !== "hint" && !(m.kind === "block" && m.block_id === v.block_id && blocks[v.block_id ?? ""])).map((m, i) => (
               <LessonMessage key={`${v.state_version}-${i}`} m={m} locale={v.locale} draftBadge={v.draft_badge} graderAvailable={v.grader_available ?? false} />
             ))}
-            {v.question_id && v.awaiting === "answer" && (() => {
-              const question = lesson.log.findLast((m) => m.kind === "question" && m.question_id === v.question_id);
-              return question ? <LessonMessage m={question} locale={v.locale} draftBadge={v.draft_badge} graderAvailable={v.grader_available ?? false} /> : null;
-            })()}
+            <CurrentQuestion lesson={lesson} blocks={blocks} />
           </div>
+          {voiceOn && tutorSaid && <section className="card tutor-said" aria-label={t("Tutor explanation", "शिक्षक की व्याख्या")}>
+            <p className="kind">{t("Tutor explanation", "शिक्षक की व्याख्या")}</p>
+            <p>{tutorSaid}</p>
+          </section>}
           {v.awaiting === "answer" && hints.length > 0 && <aside className="lesson-hints" aria-label={t("Hints for this question", "इस सवाल के संकेत")} aria-live="polite">
             {hints.map((hint) => <LessonMessage key={hint.key} m={hint} locale={v.locale} draftBadge={v.draft_badge} />)}
           </aside>}

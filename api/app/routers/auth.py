@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.authz import CSRF_COOKIE, REVOKED, SESSION_COOKIE, Principal, require, students_query
 from app.config import settings
 from app.consent import CONSENT_VERSION
+from app.demo import demo_login_disabled, demo_staff_read_only
 from app.deps import get_db, get_redis
 from app.models import Consent, Family, OnboardingDraft, Student, User
 from app.ratelimit import throttle
@@ -55,6 +56,7 @@ class Me(BaseModel):
     consent_current: bool | None = None
     student_display_name: str | None = None
     onboarding_required: bool = False
+    demo_read_only: bool = False
 
 
 def set_session(
@@ -99,9 +101,14 @@ async def consent_current(db: AsyncSession, family_id: uuid.UUID) -> bool:
 
 
 async def onboarding_required(db: AsyncSession, user_id: uuid.UUID | None) -> bool:
-    return bool(await db.scalar(select(OnboardingDraft.guardian_user_id).where(
-        OnboardingDraft.guardian_user_id == user_id, ~OnboardingDraft.completed,
-    )))
+    return bool(
+        await db.scalar(
+            select(OnboardingDraft.guardian_user_id).where(
+                OnboardingDraft.guardian_user_id == user_id,
+                ~OnboardingDraft.completed,
+            )
+        )
+    )
 
 
 def clear_session(response: Response) -> None:
@@ -160,7 +167,11 @@ async def login(
     if int(await redis.get(key) or 0) >= LOGIN_MAX_FAILURES:
         raise HTTPException(429, "Too many failed sign-in attempts. Try again in 15 minutes.")
     user = await db.scalar(select(User).where(User.email == email))
-    if user is None or not verify_password(user.password_hash, body.password):
+    if (
+        user is None
+        or demo_login_disabled(settings, user.id)
+        or not verify_password(user.password_hash, body.password)
+    ):
         await redis.incr(key)
         await redis.expire(key, LOGIN_WINDOW_S)
         raise HTTPException(401, "Email or password is incorrect")
@@ -194,6 +205,7 @@ async def child_login(
     student = await db.scalar(select(Student).where(Student.username == body.username))
     if (
         student is None
+        or demo_login_disabled(settings, student.id)
         or student.password_hash is None
         or not verify_password(student.password_hash, body.password)
     ):
@@ -246,6 +258,7 @@ async def me(
         user_id=principal.user_id,
         family_id=principal.family_id,
         student_id=principal.student_id,
+        demo_read_only=demo_staff_read_only(settings, principal.user_id),
     )
     if principal.role == "guardian" and principal.family_id:
         out.consent_current = await consent_current(db, principal.family_id)

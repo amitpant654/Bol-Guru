@@ -1519,6 +1519,48 @@ details > summary {
 .viewer-visual-heading a { padding: .5rem 0; font-size: .8rem; }
 .viewer-visual .viewer-illustration { width: 100%; max-height: 540px; object-fit: contain; margin: .75rem 0; }
 .viewer-visual figcaption { max-width: 75ch; color: var(--muted); font-size: .9rem; line-height: 1.6; }
+.fraction-diagram-row { display: flex; align-items: center; gap: 1rem; margin: .85rem 0; }
+.fraction-diagram-row strong { min-width: 3rem; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.fraction-diagram-row svg { display: block; width: 100%; max-width: 660px; min-width: 0; height: auto; }
+.material-reader { max-width: 1000px; }
+.material-reader header { margin: 1.5rem 0; }
+.material-reader article { scroll-margin-top: 7rem; margin: 2rem 0; }
+.material-reader .narrated-block .viewer { outline: 3px solid var(--brand); outline-offset: 4px; }
+.material-voice { margin: 1.5rem 0; border-top: 3px solid var(--brand); }
+.student-dashboard > section { margin: 2rem 0; }
+.learning-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+.learning-stat { padding: 1.4rem; border: 1px solid #ded8f2; background: #fff; border-radius: 20px; }
+.learning-stat > strong { display: block; font-size: 2rem; color: #5145a8; margin: .8rem 0; }
+.learning-stat p, .learning-stat small { color: var(--muted); font-size: .9rem; }
+.learning-stat progress, .subject-progress-bars progress { width: 100%; accent-color: #6554c0; }
+.learning-badges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .9rem; }
+.learning-badge { display: flex; gap: .8rem; padding: 1rem; border: 1px dashed #d4cee5; border-radius: 18px; background: #fff; }
+.learning-badge.earned { border: 1px solid #dcc577; background: #fff9e7; }
+.learning-badge > span { font-size: 2rem; color: #a47b17; }
+.learning-badge h3 { font-size: 1rem; margin: .25rem 0; }
+.learning-badge p, .learning-badge strong { font-size: .8rem; }
+.learning-chart svg { display: block; width: 100%; max-width: 850px; margin: 1.5rem auto; }
+.chart-key { display: flex; gap: 1.5rem; font-size: .9rem; }
+.chart-key span:first-child { color: #6554c0; }
+.chart-key span:last-child { color: #168286; }
+.subject-progress-bars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+.subject-progress-bars p { font-size: .9rem; }
+.student-progress-table { overflow-x: auto; }
+.student-progress-table .report-table { width: 100%; min-width: 780px; }
+.student-progress-table th small { display: block; font-weight: 400; color: var(--muted); margin-top: .4rem; }
+.student-progress-table td p { font-size: .8rem; max-width: 30ch; }
+.reward-banner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 1rem 1.3rem; background: #eeebfa; border-radius: 18px; margin: 1.5rem 0; }
+.reward-banner p { margin: .4rem 0 0; font-size: .9rem; }
+.xp-guide { margin-bottom: 1.5rem; font-size: .9rem; }
+@media (max-width: 1000px) { .learning-stat-grid, .learning-badges { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .subject-progress-bars, .learning-stat-grid, .learning-badges { grid-template-columns: 1fr; } }
+.material-reader .viewer { background: #fff; }
+.material-chapters { display: flex; gap: .65rem; flex-wrap: wrap; margin: 1.5rem 0; }
+.material-chapters a { padding: .7rem 1rem; border: 1px solid var(--border-soft); border-radius: 14px; background: #fff; }
+.material-chapters a[aria-current="page"] { background: #eeeafd; border-color: var(--brand); font-weight: 700; }
+.material-index { padding: 1.25rem; background: #eeebfa; border-radius: 18px; }
+.material-index li { margin-top: .6rem; }
+.course-material-link { display: inline-block; margin-top: .5rem; font-size: .85rem; font-weight: 650; }
 .course-lesson-preview { flex: 0 0 96px; width: 96px; height: 66px; object-fit: cover; border: 1px solid #e9e4f4; border-radius: 8px; background: #f7f6fc; }
 .course-contents li > div { min-width: 0; }
 @media (max-width: 480px) {

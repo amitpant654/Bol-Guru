@@ -22,6 +22,7 @@ export default function AdminPage() {
       <Header title="Admin" links={[{ href: "/review", label: "Content review" }]} />
       <main className="wide">
         <h1>Audit log</h1>
+        {me.demo_read_only && <p role="status">Shared demo account: read-only access to demo activity.</p>}
         <p className="note">Most recent 200 entries. Entries hold ids and statuses only, never names.</p>
         <table>
           <thead>

@@ -171,10 +171,10 @@ async def build_details(
         results = []
         for result in state.get("test_results", []):
             candidates = by_key.get((result["question_id"], result["attempt_key"]), [])
-            attempt = next((a for a in candidates if a.session_id == session.id), None)
-            attempt = attempt or (candidates[0] if candidates else None)
-            if attempt is not None:
-                results.append((attempt, question_objective[attempt.question_id]))
+            matched_attempt = next((a for a in candidates if a.session_id == session.id), None)
+            matched_attempt = matched_attempt or (candidates[0] if candidates else None)
+            if matched_attempt is not None:
+                results.append((matched_attempt, question_objective[matched_attempt.question_id]))
         if not results:
             continue
         # A resumed checkpoint repeats earlier results. Use the first answer's identity
@@ -226,7 +226,7 @@ async def build_details(
             ]
         )
         n_mastered = sum(m.objective_id in subject_ids for m in mastered)
-        completed = sum(t.subject == subject and t.completed for t in ordered)
+        completed_count = sum(t.subject == subject and t.completed for t in ordered)
         summary = (
             f"{answers.correct} of {answers.checked} checked lesson answers were correct "
             f"during this period. {n_mastered} of {len(subject_ids)} skills mastered overall."
@@ -244,7 +244,7 @@ async def build_details(
                 skills_mastered=n_mastered,
                 skills_total=len(subject_ids),
                 answers=answers,
-                tests_completed=completed,
+                tests_completed=completed_count,
                 summary=summary,
             )
         )

@@ -10,17 +10,25 @@ const skills: Skill[] = [
 ];
 
 describe("Course catalogue", () => {
-  it("continues at an available unfinished lesson and reports actual mastery", () => {
+  it("loads course artwork directly without the unavailable image optimizer", () => {
+    const { container } = render(<CourseCatalog skills={[...skills, { ...skills[2], objective_id: "s1", subject: "science" }]} locale="en-IN" grade={6} />);
+    const images = [...container.querySelectorAll<HTMLImageElement>(".course-cover img")];
+    expect(images.map((img) => img.getAttribute("src"))).toEqual([
+      "/courses/maths-visual.svg", "/courses/english-visual.png", "/courses/science-visual.png",
+    ]);
+    expect(images.every((img) => !img.getAttribute("srcset"))).toBe(true);
+  });
+  it("offers one Start learning link into the unfinished lesson's teaching material", () => {
     render(<CourseCatalog skills={skills} locale="en-IN" grade={6} />);
     const maths = screen.getByRole("article", { name: "Maths" });
-    expect(within(maths).getByRole("link", { name: /Continue learning/ }).getAttribute("href")).toBe("/student/lesson/m2.lesson");
+    expect(within(maths).getByRole("link", { name: /Start learning/ }).getAttribute("href")).toBe("/student/material/m2");
+    expect(within(maths).getAllByRole("link")).toHaveLength(1);
     expect(within(maths).getByText("1 of 2 skills mastered")).toBeTruthy();
     const contents = maths.querySelector("details")!;
-    expect(contents.open).toBe(false);
-    fireEvent.click(within(maths).getByText("Course contents"));
     expect(contents.open).toBe(true);
-    expect(within(maths).getByRole("link", { name: "Adding fractions" }).getAttribute("href")).toBe("/student/lesson/m2.lesson");
-    expect(within(maths).getByRole("link", { name: /Take the chapter challenge/ }).getAttribute("href")).toBe("/student/lesson/m2.lesson?test=1");
+    fireEvent.click(within(maths).getByText("Course contents"));
+    expect(contents.open).toBe(false);
+    expect(within(maths).getByText("Adding fractions")).toBeTruthy();
     expect(within(screen.getByRole("article", { name: "English" })).queryByRole("link")).toBeNull();
   });
   it("filters courses by subject and restores all courses", () => {

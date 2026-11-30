@@ -58,6 +58,12 @@ export type Block = {
   illustration_url: string | null;
   illustration_alt: string | null;
   is_draft: boolean;
+  fraction_visual?: FractionVisual | null;
+};
+
+export type FractionVisual = {
+  fractions: { numerator: number; denominator: number }[];
+  caption: string;
 };
 
 export type LessonState = {

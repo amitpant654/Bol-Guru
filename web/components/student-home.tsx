@@ -7,6 +7,7 @@ import { CourseCatalog } from "@/components/course-catalog";
 import { Brandbar } from "@/components/brandbar";
 import { LoadState } from "@/components/load-state";
 import { StudentNav } from "@/components/student-nav";
+import { StudentRewardBanner } from "@/components/student-reward-banner";
 import { useMe } from "@/components/use-me";
 import { api, errorMessage } from "@/lib/api";
 import { activityHref, activityReason, words, type Home } from "@/lib/journey";
@@ -48,6 +49,7 @@ export function StudentHome() {
     <main className="kid wide">
       <header className="kid-bar"><div><p className="eyebrow">{t(`Class ${home.grade} learning journey`, `कक्षा ${home.grade} की सीखने की यात्रा`)}</p><h1>{t(`Hello, ${home.display_name}!`, `नमस्ते, ${home.display_name}!`)}</h1></div><button className="secondary" onClick={signOut}>{t("Sign out", "साइन आउट")}</button></header>
       <StudentNav active="study" locale={locale} />
+      <StudentRewardBanner locale={locale} />
       {error && <p className="error" role="alert">{error}</p>}
       <section className="today-card">
         <div className="today-copy"><p className="eyebrow">{t("Your next adventure", "आपका अगला कदम")}</p>

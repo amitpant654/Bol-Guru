@@ -1,5 +1,6 @@
 import { words } from "@/lib/journey";
 import { captionFor, type Block } from "@/lib/lesson";
+import { FractionDiagram } from "@/components/fraction-diagram";
 
 // UX-01/05: the current authored block with its static illustration and steps. The current
 // step is highlighted (per step, never per word). Driven by content-step events in voice mode
@@ -29,6 +30,7 @@ export function MaterialViewer({
       {block.is_draft && <span className="badge status-draft">{draftBadge}</span>}
       {block.title && <h2>{block.title}</h2>}
       {block.text && <p className="viewer-text">{block.text}</p>}
+      {!block.illustration_url && <FractionDiagram visual={block.fraction_visual} locale={locale} />}
       {block.illustration_url && (
         <figure className="viewer-visual">
           <div className="viewer-visual-heading">

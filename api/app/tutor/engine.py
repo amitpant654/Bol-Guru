@@ -90,6 +90,7 @@ class State(BaseModel):
     mode: Mode = "TEACHING"
     locale: str
     explanation_style: Literal["default", "hinglish"] = "default"
+    explanation_only: bool = False
     plan: Plan
     awaiting: Awaiting | None = "next"
     block_id: str | None = None
@@ -408,6 +409,13 @@ def _graded(s: State, e: Graded) -> list[Effect]:
 def _next(s: State) -> list[Effect]:
     if s.awaiting != "next":
         return [{"type": "rejected", "reason": "awaiting_answer"}]
+    if s.explanation_only:
+        blocks = [*s.plan.steps, *s.plan.examples]
+        s.step_index += 1
+        if s.step_index < len(blocks):
+            return [_show(s, blocks[s.step_index], "EXPLAIN")]
+        s.phase, s.awaiting = "ENDED", None
+        return [{"type": "end", "reason": "completed"}, {"type": "checkpoint"}]
     if s.phase == "GREETING":
         s.diag_index = 0
         if s.kind == "revision":
@@ -499,6 +507,10 @@ def _content_step(s: State, e: ContentStep) -> list[Effect]:
 def transition(state: State, event: Event) -> tuple[State, list[Effect]]:
     s = state.model_copy(deep=True)
     effects: list[Effect]
+    if s.explanation_only and not isinstance(
+        event, Start | Next | Repeat | Pause | Resume | Stop | SetLocale | SetHinglish | ContentStep
+    ):
+        return state, [{"type": "rejected", "reason": "explanation_only"}]
     if s.phase == "ENDED" and not isinstance(event, SetLocale):
         return state, [{"type": "rejected", "reason": "ended"}]
     if s.phase == "PAUSED" and not isinstance(event, Resume | Stop | SetLocale | Repeat):
@@ -507,6 +519,8 @@ def transition(state: State, event: Event) -> tuple[State, list[Effect]]:
         case Start():
             if s.seq != 0:
                 effects = [{"type": "rejected", "reason": "already_started"}]
+            elif s.explanation_only and (blocks := [*s.plan.steps, *s.plan.examples]):
+                effects = [_show(s, blocks[0], "EXPLAIN")]
             else:
                 s.phase, s.awaiting = "GREETING", "next"
                 effects = [_say("greeting")]

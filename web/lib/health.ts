@@ -8,8 +8,8 @@ export type Health = {
   redis: ComponentStatus;
   worker: { ok: boolean; last_heartbeat: string | null; error: string | null };
   voice: { configured: boolean; reason: string | null };
-  // AUTH-07: seeded synthetic demo logins, present only in development with the demo seed.
-  demo?: { accounts: { role: "guardian" | "child" | "reviewer" | "admin"; email: string }[]; password: string | null } | null;
+  // Seeded synthetic logins; hosted availability is an explicit public-demo setting.
+  demo?: { accounts: { role: "guardian" | "child" | "reviewer" | "admin"; email: string }[]; password: string | null; public_access?: boolean } | null;
 };
 
 export type HealthResult =

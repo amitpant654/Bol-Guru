@@ -4,6 +4,10 @@ Plan an adult-only public beta using Vercel Free, Supabase Free, and the user’
 
 ## Agreed scope and preferences
 
+Amendment, 30 November 2026: the owner explicitly requested demo credentials on the preview and public site. [ADR-0013](../decisions/0013-public-demo-access.md) supersedes this plan's earlier demo-account prohibition. Production retains its security settings, with shared demo staff read-only. Public launch and paid voice remain separate gates.
+
+Later on 30 November, the owner explicitly authorized taking the site live and removing all Vercel deployment protection. The demo-enabled build is publicly accessible at `https://bologuru-beta.vercel.app`; the earlier private-access gate is superseded. Outstanding voice, content-review and operational checks remain documented as uncompleted; no paid voice activation or content approval was implied.
+
 - This release is a personal, non-commercial experiment.
 - Public registration for adult testers using fictional student profiles and their own voices. Real children are excluded, and existing synthetic-profile restrictions remain.
 - Expect five adult testers in the first month. Five is a forecast, not an account or voice-access limit.

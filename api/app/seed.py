@@ -4,7 +4,7 @@
    anything if the content linter reports errors.
 2. Upserts everything by stable id. A locale variant keeps its review decision while its body is
    unchanged; if the authored body changes, it goes back to `draft` for re-review.
-3. With SEED_DEMO_DATA=true (refused when APP_ENV=production, AUTH-07), creates the demo
+3. With SEED_DEMO_DATA=true (production requires PUBLIC_DEMO_ACCESS, ADR-0013), creates the demo
    guardian, two synthetic children, a reviewer and an admin. Existing accounts are left alone.
 
 Running it any number of times yields the same rows.
@@ -15,7 +15,6 @@ import hashlib
 import json
 import logging
 import sys
-import uuid
 from datetime import date, time
 from pathlib import Path
 from typing import Any
@@ -28,7 +27,7 @@ from app.config import Settings, refuse_unsafe, settings
 from app.consent import CONSENT_VERSION
 from app.content.lint import lint_tree
 from app.content.loader import CONTAINER_OF, ContentTree, load_tree
-from app.health import DEMO_DOMAIN  # .test is reserved (RFC 2606): never a real mailbox
+from app.demo import DEMO_DOMAIN, demo_id
 from app.logs import configure_logging
 from app.models import (
     Assessment,
@@ -54,8 +53,6 @@ from app.models import (
 from app.security import hash_password
 
 log = logging.getLogger("app.seed")
-
-DEMO_NS = uuid.UUID("6f0b2f4e-0d8f-4e55-9b7c-1c5d3e0a9b10")
 
 
 class SeedError(Exception):
@@ -252,10 +249,14 @@ async def seed_content(conn: AsyncConnection, tree: ContentTree) -> dict[str, in
                     }
                 )
     # Explicit reviewer changes survive later source-content refreshes.
-    authored = set(await conn.scalars(select(AuditLog.entity_id).where(
-        AuditLog.entity_type == "content_item",
-        AuditLog.action.in_(["content.created", "content.edited"]),
-    )))
+    authored = set(
+        await conn.scalars(
+            select(AuditLog.entity_id).where(
+                AuditLog.entity_type == "content_item",
+                AuditLog.action.in_(["content.created", "content.edited"]),
+            )
+        )
+    )
     await conn.execute(
         delete(ContentItem).where(
             ContentItem.objective_id.in_(ids),
@@ -291,10 +292,6 @@ async def seed_content(conn: AsyncConnection, tree: ContentTree) -> dict[str, in
     }
 
 
-def demo_id(name: str) -> uuid.UUID:
-    return uuid.uuid5(DEMO_NS, name)
-
-
 DEMO_CHILDREN = [
     # Clearly synthetic names; grade 6 matches the seeded Maths chapter.
     {
@@ -311,7 +308,7 @@ DEMO_CHILDREN = [
         "key": "child-kabir",
         "username": "kabir-demo",
         "display_name": "Kabir (synthetic)",
-        "grade": 4,
+        "grade": 6,
         "subjects": ["mathematics", "english"],
         "preferred_locale": "en-IN",
         "goals": ["Read aloud every day"],
@@ -321,8 +318,8 @@ DEMO_CHILDREN = [
 
 
 async def seed_demo(conn: AsyncConnection, cfg: Settings) -> dict[str, int]:
-    if cfg.is_production:
-        raise SeedError("SEED_DEMO_DATA=true is refused when APP_ENV=production (AUTH-07)")
+    if cfg.is_production and not cfg.public_demo_access:
+        raise SeedError("Production demo seeding requires PUBLIC_DEMO_ACCESS=true")
     password = hash_password(cfg.demo_password.get_secret_value())
     family_id = demo_id("family")
     await _upsert(conn, Family, [{"id": family_id}], ["id"])

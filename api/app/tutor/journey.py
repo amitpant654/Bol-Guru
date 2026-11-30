@@ -79,6 +79,8 @@ async def build(db: AsyncSession, student: Student) -> Journey:
     ).order_by(LessonSession.started_at.desc(), LessonSession.id))).all()
     latest: dict[str, LessonSession] = {}
     for session in sessions:
+        if session.state.get("explanation_only"):
+            continue
         latest.setdefault(session.lesson_id, session)
     revisions = {r.objective_id: r for r in await db.scalars(select(RevisionItem).where(
         RevisionItem.student_id == student.id, RevisionItem.objective_id.in_(ids)))}
@@ -121,7 +123,9 @@ async def build(db: AsyncSession, student: Student) -> Journey:
             continue
         revision = revisions.get(objective.id)
         if is_mastered and revision and revision.due_at and revision.due_at <= now:
-            activity.kind, activity.reason, activity.due_at = "revision", "review_due", revision.due_at
+            activity.kind, activity.reason, activity.due_at = (
+                "revision", "review_due", revision.due_at
+            )
             candidates.append((1, revision.due_at, position, activity))
         elif followup and followup <= now:
             activity.kind, activity.reason, activity.due_at = "practice", "practice_due", followup

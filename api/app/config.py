@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     content_serve_mode: Literal["allow_drafts", "approved_only"] = "allow_drafts"
     content_dir: str = "/content"
     seed_demo_data: bool = True
+    public_demo_access: bool = False
     demo_password: SecretStr = SecretStr(DEFAULT_DEMO_PASSWORD)
     session_hours: int = 12
     student_session_hours: int = 2
@@ -67,8 +68,10 @@ def unsafe_config(cfg: Settings) -> list[str]:
             )
         if cfg.content_serve_mode == "allow_drafts":
             problems.append("CONTENT_SERVE_MODE=allow_drafts is refused when APP_ENV=production")
-        if cfg.seed_demo_data:
-            problems.append("SEED_DEMO_DATA=true is refused when APP_ENV=production (AUTH-07)")
+        if cfg.seed_demo_data and not cfg.public_demo_access:
+            problems.append("SEED_DEMO_DATA=true requires PUBLIC_DEMO_ACCESS=true in production")
+    if cfg.public_demo_access and not cfg.seed_demo_data:
+        problems.append("PUBLIC_DEMO_ACCESS=true requires SEED_DEMO_DATA=true")
     return problems
 
 

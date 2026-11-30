@@ -30,7 +30,7 @@ from app.authz import (
 from app.config import settings
 from app.content.serve import supported_locales
 from app.deps import get_db, get_redis
-from app.health import voice_status
+from app.health import WORKER_HEARTBEAT_KEY, voice_status
 from app.models import ParentSession
 from app.ratelimit import hit, throttle
 from app.routers.lessons import Metrics, with_timing
@@ -38,6 +38,7 @@ from app.tutor import service
 from app.tutor.engine import SetHinglish, State, Stop
 from app.tutor.tools import tool_definitions
 from app.voice import realtime
+from app.voice.allowance import voice_allowance
 
 log = logging.getLogger("app.voice")
 router = APIRouter(
@@ -63,6 +64,7 @@ class VoiceSessionBody(BaseModel):
     locale: str = Field(max_length=16)
     resume: bool = False
     explanation_style: Literal["default", "hinglish"] | None = None
+    explanation_only: bool = False
     kind: Literal["lesson", "revision"] = "lesson"
     return_to: str | None = Field(default=None, max_length=140)
 
@@ -115,6 +117,16 @@ async def create_voice_session(
 ) -> VoiceSession:
     if (reason := unavailable()) is not None:
         raise HTTPException(503, {"error": "voice_unavailable", "message": reason})
+    if settings.is_production and not await redis.exists(WORKER_HEARTBEAT_KEY):
+        raise HTTPException(
+            503,
+            {
+                "error": "voice_worker_unavailable",
+                "message": (
+                    "Voice is not running right now. Please use text study or try again later."
+                ),
+            },
+        )
     wanted = "student" if body.purpose == "student_lesson" else "guardian"
     if principal.role != wanted:  # PARENT-01: each purpose has its own caller
         raise HTTPException(403, {"error": "purpose_not_allowed", "message": body.purpose})
@@ -133,8 +145,16 @@ async def create_voice_session(
     )
     try:
         v = await service.start(
-            db, redis, student, body.lesson_id, body.locale, "voice", body.resume,
-            kind=body.kind, return_to=body.return_to
+            db,
+            redis,
+            student,
+            body.lesson_id,
+            body.locale,
+            "voice",
+            body.resume and not body.explanation_only,
+            kind=body.kind,
+            return_to=body.return_to,
+            explanation_only=body.explanation_only,
         )
     except service.NotFound as exc:
         raise HTTPException(404, "Not found") from exc
@@ -152,24 +172,27 @@ async def create_voice_session(
         realtime.instructions(state.locale, state.mode, deflection, state.explanation_style),
         tool_definitions("student_lesson"),
     )
-    call = await place_call(config, body.sdp, str(student.id))
-    if not call.ok:
-        log.warning(
-            "realtime call rejected",
-            extra={
-                "session_id": str(sess.id),
-                "status": call.status,
-                "code": realtime.error_code(call.error_body),
-            },
+    if state.explanation_only:
+        config["instructions"] = str(config["instructions"]) + "\n\n" + realtime.EXPLANATION_ONLY
+    async with voice_allowance(redis, settings, family_id_of(principal), sess.id):
+        call = await place_call(config, body.sdp, str(student.id))
+        if not call.ok:
+            log.warning(
+                "realtime call rejected",
+                extra={
+                    "session_id": str(sess.id),
+                    "status": call.status,
+                    "code": realtime.error_code(call.error_body),
+                },
+            )
+            await service.apply(db, redis, sess, Stop(reason="error"))
+            raise call_failed(call)
+        sess.call_id = call.call_id
+        await db.commit()
+        await redis.rpush(
+            ATTACH_QUEUE, json.dumps({"session_id": str(sess.id), "call_id": call.call_id})
         )
-        await service.apply(db, redis, sess, Stop(reason="error"))
-        raise call_failed(call)
-    sess.call_id = call.call_id
-    await db.commit()
-    await redis.rpush(
-        ATTACH_QUEUE, json.dumps({"session_id": str(sess.id), "call_id": call.call_id})
-    )
-    return VoiceSession(sdp_answer=call.sdp_answer, voice_session_id=sess.id, view=v)
+        return VoiceSession(sdp_answer=call.sdp_answer, voice_session_id=sess.id, view=v)
 
 
 async def parent_session(
@@ -188,26 +211,29 @@ async def parent_session(
     config = realtime.session_config(
         settings, await parent_tools.instructions(db, sess), parent_tools.tool_definitions()
     )
-    call = await place_call(config, body.sdp, str(principal.user_id))
-    if not call.ok:
-        log.warning(
-            "realtime call rejected",
-            extra={
-                "session_id": str(sess.id),
-                "status": call.status,
-                "code": realtime.error_code(call.error_body),
-            },
-        )
-        sess.status, sess.ended_at = "ended", datetime.now(UTC)
+    async with voice_allowance(redis, settings, family_id_of(principal), sess.id):
+        call = await place_call(config, body.sdp, str(principal.user_id))
+        if not call.ok:
+            log.warning(
+                "realtime call rejected",
+                extra={
+                    "session_id": str(sess.id),
+                    "status": call.status,
+                    "code": realtime.error_code(call.error_body),
+                },
+            )
+            sess.status, sess.ended_at = "ended", datetime.now(UTC)
+            await db.commit()
+            raise call_failed(call)
+        sess.call_id = call.call_id
         await db.commit()
-        raise call_failed(call)
-    sess.call_id = call.call_id
-    await db.commit()
-    await redis.rpush(
-        ATTACH_QUEUE,
-        json.dumps({"session_id": str(sess.id), "call_id": call.call_id, "purpose": body.purpose}),
-    )
-    return VoiceSession(sdp_answer=call.sdp_answer, voice_session_id=sess.id)
+        await redis.rpush(
+            ATTACH_QUEUE,
+            json.dumps(
+                {"session_id": str(sess.id), "call_id": call.call_id, "purpose": body.purpose}
+            ),
+        )
+        return VoiceSession(sdp_answer=call.sdp_answer, voice_session_id=sess.id)
 
 
 @router.post("/parent/{session_id}/stop", status_code=204)
