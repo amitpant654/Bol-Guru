@@ -3,6 +3,7 @@ authored material. Lessons, questions and grading arrive with the engine in Phas
 
 import asyncio
 import re
+from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
@@ -10,6 +11,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.authz import Principal, load_student, require
@@ -247,22 +249,61 @@ async def progress(principal: StudentP, db: Db) -> list[ObjectiveProgress]:
         .where(Textbook.grade_id == student.grade, Textbook.subject_id.in_(student.subjects))
         .order_by(Chapter.id, Topic.position, Objective.position)
     )
-    out: list[ObjectiveProgress] = []
-    for (obj,) in rows:
-        total = await db.scalar(
-            select(func.count()).where(
-                ContentItem.objective_id == obj.id, ContentItem.kind.in_(mastery.BLOCK_KINDS)
-            )
+    objectives = [obj for (obj,) in rows]
+    ids = [obj.id for obj in objectives]
+    if not ids:
+        return []
+    # Batch each evidence type once. Keep every student filter and use the same pure
+    # mastery rule as evaluate(record=False); a progress read never records mastery.
+    totals = dict((await db.execute(
+        select(ContentItem.objective_id, func.count())
+        .where(ContentItem.objective_id.in_(ids), ContentItem.kind.in_(mastery.BLOCK_KINDS))
+        .group_by(ContentItem.objective_id)
+    )).all())
+    completions = {c.objective_id: c for c in await db.scalars(
+        select(ObjectiveCompletion).where(
+            ObjectiveCompletion.student_id == student.id,
+            ObjectiveCompletion.objective_id.in_(ids),
         )
-        comp = await db.get(ObjectiveCompletion, (student.id, obj.id))
-        report = await mastery.evaluate(db, student.id, obj.id, record=False)
-        recorded = await mastery.mastered(db, student.id, obj.id)
-        rev = await db.get(RevisionItem, (student.id, obj.id))
-        last_revision = await db.scalar(select(LessonSession).where(
+    )}
+    evidence: dict[str, list[mastery.Evidence]] = defaultdict(list)
+    for attempt, objective_id in await db.execute(
+        select(Attempt, ContentItem.objective_id)
+        .join(ContentItem, ContentItem.id == Attempt.question_id)
+        .where(Attempt.student_id == student.id, ContentItem.objective_id.in_(ids))
+        .order_by(Attempt.created_at)
+    ):
+        evidence[objective_id].append(mastery.Evidence(
+            str(attempt.id), attempt.question_id, attempt.purpose, attempt.verdict,
+            attempt.grader, attempt.hints_used, attempt.independent,
+        ))
+    recorded = {m.objective_id: m.mastered for m in await db.scalars(
+        select(ObjectiveMastery).where(
+            ObjectiveMastery.student_id == student.id,
+            ObjectiveMastery.objective_id.in_(ids),
+        )
+    )}
+    revisions = {r.objective_id: r for r in await db.scalars(
+        select(RevisionItem).where(
+            RevisionItem.student_id == student.id, RevisionItem.objective_id.in_(ids),
+        )
+    )}
+    # PostgreSQL DISTINCT ON returns only the latest revision for each lesson instead
+    # of fetching all session histories or running a separate query per objective.
+    latest = {s.lesson_id: s for s in await db.scalars(
+        select(LessonSession).where(
             LessonSession.student_id == student.id,
-            LessonSession.lesson_id == f"{obj.id}.lesson",
+            LessonSession.lesson_id.in_([f"{oid}.lesson" for oid in ids]),
             LessonSession.state["kind"].astext == "revision",
-        ).order_by(LessonSession.started_at.desc()).limit(1))
+        ).ext(distinct_on(LessonSession.lesson_id))
+        .order_by(LessonSession.lesson_id, LessonSession.started_at.desc())
+    )}
+    out: list[ObjectiveProgress] = []
+    for obj in objectives:
+        comp = completions.get(obj.id)
+        report = mastery.rule(obj.id, obj.mastery or {}, evidence[obj.id])
+        rev = revisions.get(obj.id)
+        last_revision = latest.get(f"{obj.id}.lesson")
         results = last_revision.state.get("test_results", []) if last_revision else []
         out.append(
             ObjectiveProgress(
@@ -270,10 +311,10 @@ async def progress(principal: StudentP, db: Db) -> list[ObjectiveProgress]:
                 lesson_id=f"{obj.id}.lesson",
                 titles=obj.titles,
                 completion=Completion(
-                    done=comp.blocks_completed if comp else 0, total=int(total or 0)
+                    done=comp.blocks_completed if comp else 0, total=int(totals.get(obj.id, 0))
                 ),
                 mastery=MasteryView(
-                    mastered=recorded,
+                    mastered=bool(recorded.get(obj.id, False)),
                     practice_correct=report.practice_correct,
                     practice_needed=report.practice_needed,
                     reasoning=report.reasoning,

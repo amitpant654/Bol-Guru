@@ -11,7 +11,7 @@ const COURSES: Record<string, { image: string; title: [string, string]; descript
     ],
   },
   english: {
-    image: "/courses/english-visual.png",
+    image: "/courses/english-visual.webp",
     title: ["Tell a story in the past", "बीते समय की बात कहें"],
     description: [
       "Explore regular verbs, irregular verbs, and the words that bring past events to life.",
@@ -19,7 +19,7 @@ const COURSES: Record<string, { image: string; title: [string, string]; descript
     ],
   },
   science: {
-    image: "/courses/science-visual.png",
+    image: "/courses/science-visual.webp",
     title: ["Discover the science of water", "पानी के विज्ञान को जानें"],
     description: [
       "Find out how evaporation works and connect your discoveries to everyday life.",

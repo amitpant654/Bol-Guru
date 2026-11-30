@@ -14,7 +14,7 @@ describe("Course catalogue", () => {
     const { container } = render(<CourseCatalog skills={[...skills, { ...skills[2], objective_id: "s1", subject: "science" }]} locale="en-IN" grade={6} />);
     const images = [...container.querySelectorAll<HTMLImageElement>(".course-cover img")];
     expect(images.map((img) => img.getAttribute("src"))).toEqual([
-      "/courses/maths-visual.svg", "/courses/english-visual.png", "/courses/science-visual.png",
+      "/courses/maths-visual.svg", "/courses/english-visual.webp", "/courses/science-visual.webp",
     ]);
     expect(images.every((img) => !img.getAttribute("srcset"))).toBe(true);
   });
