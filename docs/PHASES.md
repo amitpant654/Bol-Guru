@@ -1,5 +1,12 @@
 # Phase status
 
+### 2026-11-30: Docker submission entry point
+
+- Added `docker-compose.yml` as a symbolic link to the existing `compose.yaml`, preserving the original Compose contract and one source of configuration. The explicit command is `docker compose -f docker-compose.yml up --build`; the web service maps port 3000 by default and runs the actual Next.js application.
+- Kept the existing optional `.env.example` and all startup defaults. API and web build contexts now exclude `.env` and `.env.*`, while retaining `.env.example`. README documents both startup commands.
+- Validation: Docker Compose v5.1.3 resolves both entry files to identical configurations with `--env-file /dev/null` and no inherited application settings. Verified the web runtime target, port 3000 mapping, empty provider key and enabled automatic demo seeding. Whitespace checks pass.
+- Runtime verification not run: Docker daemon access first returned a socket permission error; an approved retry remained unresponsive and was interrupted. No existing containers or volumes were altered. A clean build and browser check still require a responsive Docker daemon.
+
 ### 2026-11-30: Student progress charts and learning rewards
 
 - Replaced the student progress card grid with a seven-day practice/correctness graph and accessible daily table, subject mastery bars, and a lesson table separating material coverage, independent practice and verified mastery. The Study page includes a compact rewards banner linking to the dashboard.

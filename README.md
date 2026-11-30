@@ -31,6 +31,15 @@ git clone https://github.com/amitpant654/Bol-Guru.git && cd Bol-Guru
 docker compose up --build
 ```
 
+For tools that require the filename `docker-compose.yml`, use:
+
+```sh
+docker compose -f docker-compose.yml up --build
+```
+
+`docker-compose.yml` links to the existing `compose.yaml`, so both commands use the same
+configuration, including the default `3000:3000` web port mapping.
+
 Open http://localhost:3000. You don't need a `.env`, manual migrations or manual seeding. Without `OPENAI_API_KEY`, the page shows **"Voice unavailable: OPENAI_API_KEY is not set on the server"**.
 
 The only requirement is Docker with Compose v2 or later (tested with Docker Compose v5.1.3 and Engine 29.5.2).
