@@ -4,7 +4,7 @@ version = "0.0.0"
 requires-python = ">=3.14,<3.15"
 # Versions verified 2026-11-27: docs/research/docker.md
 dependencies = [
-    "fastapi==0.162.5",
+    "fastapi==0.165.0",
     "uvicorn==0.54.0",
     "pydantic==2.14.3",
     "pydantic-settings==2.16.2",
